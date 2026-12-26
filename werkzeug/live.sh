@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Schreibt den Stand eines Release-Tags auf den Branch `live`: werkzeug/live.sh v1.2.0
-# Dabei kommt die Version in public/index.html, die App zeigt sie in den Einstellungen. .github bleibt weg, weil das
-# Token eines Workflows keine Workflow-Dateien schreiben darf. Der Arbeitsordner bleibt unberührt.
+# Dabei kommt die Version in public/index.html, die App zeigt sie in den Einstellungen. .github/workflows bleibt weg,
+# weil das Token eines Workflows keine Workflow-Dateien schreiben darf. Der Rest von .github muss mit, Cloudflare lässt
+# vor dem Veröffentlichen die Tests laufen, und die brauchen ihn. Der Arbeitsordner bleibt unberührt.
 set -euo pipefail
 tag=${1:-}
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag wie v1.2.0 angeben" >&2; exit 1; }
@@ -15,7 +16,7 @@ blob=$(printf %s "${html/"$leer"/"<meta name=\"version\" content=\"${tag#v}\">"}
 ordner=$(mktemp -d); trap 'rm -rf "$ordner"' EXIT
 export GIT_INDEX_FILE=$ordner/index
 git read-tree "$stand"
-git rm -rqf --cached --ignore-unmatch .github
+git rm -rqf --cached --ignore-unmatch .github/workflows
 git update-index --cacheinfo "100644,$blob,public/index.html"
 baum=$(git write-tree)
 
