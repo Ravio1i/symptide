@@ -19,5 +19,15 @@ test('Gedrehte Seiten: jede Art steht auf genau einer Seite, links oder rechts',
 });
 test('Die Köpfe der Seiten gibt es auch auf Englisch', () => {
   assert.equal(D.seiten.length, 4);
-  for (const k of D.seiten.flat()) assert.ok(Object.hasOwn(EN.texte, k), k);
+  for (const k of D.seiten.flatMap(s => s.slice(0, 2))) assert.ok(Object.hasOwn(EN.texte, k), k);
+});
+test('Abgeschaltete Seiten werden beim Drehen übersprungen, die vordere bleibt', () => {
+  assert.deepEqual(D.an({}), [0, 1, 2, 3]);
+  assert.deepEqual(D.an(undefined), [0, 1, 2, 3]);
+  assert.deepEqual(D.an({ medizin: false, alles: false }), [0, 1, 3]);
+  assert.deepEqual(D.an({ essen: false, medizin: false, stimmung: false }), [0]);
+  assert.deepEqual([D.weiter(1, 1, { medizin: false }), D.weiter(3, -1, { medizin: false }), D.weiter(3, 1, {}), D.weiter(0, -1, { stimmung: false })], [3, 1, 0, 2]);
+  // Steht man auf einer Seite, die es nicht mehr gibt, geht es von vorn weiter
+  assert.equal(D.weiter(2, 1, { medizin: false }), 1);
+  assert.equal(D.weiter(0, 1, { essen: false, medizin: false, stimmung: false }), 0);
 });

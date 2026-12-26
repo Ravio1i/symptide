@@ -154,6 +154,7 @@ function fluss(l) {
 }
 let zacke = false;
 function zeitstrahl() {
+  if (!D.an(meta('seiten')).includes(S.seite)) S.seite = 0; // die Seite wurde gerade abgeschaltet
   const l = log(), f = fluss(l), alt = $('#strahl'), rest = alt ? alt.scrollHeight - alt.scrollTop : null, unten = !alt || alt.scrollHeight - alt.scrollTop - alt.clientHeight < 40;
   zacke = f.zacke;
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}"><div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button><button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button></div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
@@ -172,9 +173,10 @@ function zeitstrahl() {
 const KIPP = w => `perspective(900px) rotateY(${w}deg)`, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let dreht = false, drehZeit = 0;
 function drehKopf() {
-  const k = $('#dreh'), [l, r] = D.seiten[S.seite].map(x => T(x)); if (!k) return;
-  k.innerHTML = `<span>${l}</span><span class="pkt" aria-hidden="true">${D.seiten.map((_, i) => `<i${i === S.seite ? ' class="on"' : ''}></i>`).join('')}</span><span>${r}</span>`;
-  k.setAttribute('aria-label', T`Seite ${S.seite + 1} von ${D.seiten.length}: ${l} und ${r}. Weiterdrehen`);
+  const k = $('#dreh'), [l, r] = D.seiten[S.seite].map(x => T(x)), an = D.an(meta('seiten')); if (!k) return;
+  k.innerHTML = `<span>${l}</span><span class="pkt" aria-hidden="true">${an.length > 1 ? an.map(i => `<i${i === S.seite ? ' class="on"' : ''}></i>`).join('') : ''}</span><span>${r}</span>`;
+  k.disabled = an.length < 2;
+  k.setAttribute('aria-label', an.length < 2 ? `${l}, ${r}` : T`Seite ${an.indexOf(S.seite) + 1} von ${an.length}: ${l} und ${r}. Weiterdrehen`);
 }
 // Beim Wechsel bleibt der Eintrag in der Mitte des Bildes an seiner Stelle, ganz unten bleibt unten
 function drehWechsel(r) {
@@ -182,14 +184,14 @@ function drehWechsel(r) {
   let anker = null;
   if (!unten) for (const z of s.querySelectorAll('.z[data-id]')) { anker = z; if (z.getBoundingClientRect().bottom > mitte) break; }
   const id = anker?.dataset.id, war = anker?.getBoundingClientRect().top;
-  S.seite = (S.seite + r + D.seiten.length) % D.seiten.length; S.wahl = null;
+  S.seite = D.weiter(S.seite, r, meta('seiten')); S.wahl = null;
   zeitstrahl();
   const neu = id && s.querySelector(`.z[data-id="${CSS.escape(id)}"]`);
   if (neu) { s.scrollTop += neu.getBoundingClientRect().top - war; schau(); }
 }
 function drehe(r, von = 0) {
   const s = $('#strahl'), f = $('#fluss');
-  if (dreht || !s || rede) return;
+  if (dreht || !s || rede || D.an(meta('seiten')).length < 2) return;
   if (ruhig() || !f.animate) return drehWechsel(r);
   const achse = () => { f.style.transformOrigin = `50% ${s.scrollTop + s.clientHeight / 2}px`; };
   dreht = true; achse();
@@ -202,7 +204,7 @@ function drehe(r, von = 0) {
 function drehZug(s) {
   let zug = null;
   const f = () => $('#fluss');
-  s.addEventListener('pointerdown', ev => { zug = dreht || rede || !ev.isPrimary || ev.button ? null : { x: ev.clientX, y: ev.clientY, id: ev.pointerId, w: 0, an: false }; });
+  s.addEventListener('pointerdown', ev => { zug = dreht || rede || !ev.isPrimary || ev.button || D.an(meta('seiten')).length < 2 ? null : { x: ev.clientX, y: ev.clientY, id: ev.pointerId, w: 0, an: false }; });
   s.addEventListener('pointermove', ev => {
     if (!zug || ev.pointerId !== zug.id) return;
     const dx = ev.clientX - zug.x, dy = ev.clientY - zug.y;
@@ -932,9 +934,10 @@ function kontoBlatt(seite = '') {
     + ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`)
     + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`))}`, '', zurueck);
+  if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, '', '', ' weg'))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p></div>`, '', zurueck);
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); });
@@ -1009,6 +1012,7 @@ addEventListener('click', async ev => {
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; rueckBlatt(); }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
+  else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
