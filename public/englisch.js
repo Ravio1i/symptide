@@ -24,6 +24,8 @@ globalThis.ENGLISCH = {
     'einzelne feste Klümpchen': 'separate hard lumps', 'wurstförmig, klumpig': 'sausage-shaped, lumpy', 'wurstförmig, rissig': 'sausage-shaped, cracked', 'glatt und weich': 'smooth and soft', 'weiche Klümpchen': 'soft blobs', 'breiig, fransige Ränder': 'mushy, ragged edges', 'flüssig, ohne feste Teile': 'liquid, no solid pieces',
     'Frühstück': 'Breakfast', 'Mittagessen': 'Lunch', 'Snack': 'Snack', 'Abendessen': 'Dinner', 'Getränk': 'Drink',
     // Timeline
+    'Essen': 'Food', 'Trinken': 'Drinks', 'Stimmung': 'Mood', 'Seite {0} von {1}: {2} und {3}. Weiterdrehen': 'Side {0} of {1}: {2} and {3}. Turn further', 'Seiten der Timeline': 'Sides of the timeline', '{0} und {1}': '{0} and {1}', '{0} von {1} an': '{0} of {1} on',
+    'Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.': 'Swipe sideways in the timeline and it turns. Each side shows one part of your entries. What you switch off here still appears on the first side.',
     'Verdauung': 'Digestion', 'Typ': 'Type', 'Typ {0}': 'Type {0}', '{0} bearbeiten': 'Edit {0}', 'mit Notiz': 'with note', 'mit Details': 'with details', 'Mehr dazu': 'Read more',
     'Das kann in der Schwangerschaft ein Warnzeichen sein.': 'This can be a warning sign in pregnancy.', '{0}. Woche beginnt': 'Week {0} begins', '{0}. Woche': 'Week {0}', '{0}. W': 'W{0}', 'Tag {0}': 'Day {0}',
     'Nichts eingetragen. Nachtragen?': 'Nothing logged. Add something?', 'Periode beginnt': 'Period starts', 'Periode endet': 'Period ends',
