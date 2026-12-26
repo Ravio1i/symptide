@@ -163,15 +163,17 @@ globalThis.Nachschlag = (() => {
   function suche(text) {
     const q = klein(text); if (!q) return [];
     const namen = [...Object.keys(W), 'Wann zum Arzt'], extra = { 'Wann zum Arzt': 'notruf notfall 112 116117 ärztin praxis hilfe warnzeichen' };
-    const imNamen = namen.filter(n => klein(n).includes(q));
-    return [...imNamen, ...namen.filter(n => !imNamen.includes(n) && (W[n]?.such || extra[n] || '').includes(q))];
+    // Auf Englisch zählen englische Namen und Wörter, die deutschen gehen weiter
+    const en = Sprachen.ist() === 'en' ? globalThis.ENGLISCH : null, wort = n => klein(en ? nenne(n) + '\n' + n : n);
+    const imNamen = namen.filter(n => wort(n).includes(q));
+    return [...imNamen, ...namen.filter(n => !imNamen.includes(n) && ((W[n]?.such || extra[n] || '') + '\n' + (en?.wissen[n]?.such || '')).includes(q))];
   }
   // Ein Satz für den aufgeklappten Eintrag. Starkes bekommt keinen Alltagstipp, sondern den Weg zu den Warnzeichen
   function tipp(e) {
-    if (e.kind === 'stuhl') return e.typ <= 2 ? { zu: 'Verdauung', text: 'Mehr Ballaststoffe können helfen.' } : e.typ >= 6 ? { zu: 'Verdauung', text: 'Dauert es länger als drei Tage, lass es abklären.' } : null;
-    const w = e.kind === 'symptom' && Object.hasOwn(W, e.name) && !W[e.name].thema && W[e.name];
+    if (e.kind === 'stuhl') return e.typ <= 2 ? { zu: 'Verdauung', text: T`Mehr Ballaststoffe können helfen.` } : e.typ >= 6 ? { zu: 'Verdauung', text: T`Dauert es länger als drei Tage, lass es abklären.` } : null;
+    const w = e.kind === 'symptom' && Object.hasOwn(W, e.name) && !W[e.name].thema && Sprachen.wissen(e.name);
     if (!w) return null;
-    if (e.level === 3 && (w.sofort || w.praxis)) return { zu: e.name, text: 'Stark heute. Schau nach, wann du Hilfe brauchst.', ernst: true };
+    if (e.level === 3 && (w.sofort || w.praxis)) return { zu: e.name, text: T`Stark heute. Schau nach, wann du Hilfe brauchst.`, ernst: true };
     return w.tipp ? { zu: e.name, text: w.tipp } : null;
   }
   return { zuletzt, suche, tipp };

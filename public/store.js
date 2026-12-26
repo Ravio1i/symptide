@@ -106,11 +106,13 @@ window.Konto = (() => {
       leere();
     },
     // Bestandteile einer Mahlzeit als { teile: [...] }
-    zerlege: text => ruf('POST', '/mahlzeit', { text }, 10000),
+    zerlege: (text, sprache) => ruf('POST', '/mahlzeit', { text, sprache }, 10000),
+    // Aufnahme als Base64 in Text, als { text }
+    hoere: (ton, sprache) => ruf('POST', '/ton', { ton, sprache }, 60000),
     // Einträge aus frei Gesprochenem als { eintraege: [...] }
-    verstehe: text => ruf('POST', '/frei', { text }, 25000),
+    verstehe: (text, sprache) => ruf('POST', '/frei', { text, sprache }, 25000),
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
-    empfiehl: zeilen => ruf('POST', '/empfehlungen', { zeilen }, 20000),
+    empfiehl: (zeilen, sprache) => ruf('POST', '/empfehlungen', { zeilen, sprache }, 20000),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
     async allesLoeschen() { await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },

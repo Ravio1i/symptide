@@ -162,6 +162,16 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .tasten{position:relative}
 .reden{position:absolute;left:calc(100% + 18px);top:3px;width:44px;height:44px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s}
 .reden:active{transform:scale(.92)}
+.reden{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.reden.an{background:#FF8A94;border-color:#FF8A94;color:#2A0A10;transform:scale(1.14);animation:pulse 1.4s ease-out infinite}
+#blase{position:absolute;z-index:3;left:50%;bottom:calc(100% + 16px);transform:translateX(-50%);width:min(290px,calc(100vw - 48px));padding:12px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;border-radius:20px;border:1px solid var(--rand);background:var(--sheet);animation:auf .18s}
+#blase:after{content:'';position:absolute;left:calc(50% + 58px);bottom:-7px;width:13px;height:13px;background:inherit;border:solid var(--rand);border-width:0 1px 1px 0;transform:rotate(45deg)}
+.bzeile{display:flex;align-items:center;gap:9px;width:100%;min-height:28px}
+.bzeile b{flex:1}
+.bzeile i{flex:none;width:10px;height:10px;border-radius:50%;background:#FF8A94;animation:tw 1s ease-in-out infinite alternate}
+.bzeile .rund{margin:-8px -10px -8px 0;color:var(--mute)}
+.hoerzu{display:flex;align-items:center;gap:10px}
+.hoerzu i{flex:none;width:10px;height:10px;border-radius:50%;background:#FF8A94;animation:tw 1s ease-in-out infinite alternate}
 .fkopf{display:flex;align-items:center;gap:8px;min-height:28px}
 .fkopf b{flex:1;min-width:0;overflow-wrap:anywhere}
 .fkopf .rund{margin:-8px -12px -8px -6px;color:var(--mute)}
@@ -313,6 +323,7 @@ details[open] summary{margin-bottom:6px}
 .ez .name{font-size:15px;line-height:1.35;font-weight:500;letter-spacing:-.01em;color:#fff}
 .ez>.name{flex:1;min-width:0}
 .ez .cap,.bkopf .cap{display:block}
+.seg.sprache{width:184px;font-size:14px}.seite .seg.sprache{align-self:center;margin-top:14px}.ez .seg button{height:30px}
 .version{margin-top:18px;text-align:center}
 .bkopf .cap{letter-spacing:0;font-weight:500}
 .ez svg{color:var(--mute);width:16px;height:16px}

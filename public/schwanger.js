@@ -34,27 +34,28 @@ globalThis.Schwanger = (() => {
   };
   const KOPF = ['Flimmern oder schlechtes Sehen', 'Schmerzen im Oberbauch', 'Schwellung im Gesicht oder an den Händen'];
   // Hinweis gleich nach dem Eintragen. ab: ab welcher Stärke, re passt auch auf selbst benannte Symptome.
+  // en: dieselben Beschwerden auf Englisch, in jeder Sprache der App geprüft. Selbst Benanntes steht so da, wie es getippt wurde.
   // Die erste passende Regel gilt. Neue Regeln vor die allgemeineren setzen
   const REGELN = [
-    { re: /^(?!.*(nase|zahn|leicht|schmier)).*blutung/i, ab: 3, sofort: 1, text: 'Eine starke Blutung musst du sofort abklären lassen. Fahr in deine Praxis oder in eine Klinik.' },
-    { re: /^(?!.*(nase|zahn)).*blutung/i, text: 'Leichte Blutungen sind am Anfang recht häufig. Lass sie trotzdem immer abklären.', dazu: ['Die Blutung wird stark', 'Schmerzen im Unterbauch'] },
-    { re: /kindsbeweg|baby bewegt/i, sofort: 1, text: 'Bewegt sich dein Baby weniger oder anders als sonst, warte nicht bis morgen. Ruf gleich in deiner Praxis oder im Kreißsaal an.' },
-    { re: /fruchtwasser|blasensprung/i, sofort: 1, text: 'Geht vor der Zeit Fruchtwasser ab, leg dich hin und lass dich in die Klinik bringen.' },
-    { re: /atemnot|brustschmerz|schmerzen in der brust|ohnm(a|ä)cht/i, sofort: 1, text: 'Atemnot, Brustschmerzen und Ohnmacht sind Warnzeichen. Ruf im Zweifel die 112.' },
-    { re: /sehst(ö|oe)r|flimmern|verschwommen|oberbauch/i, sofort: 1, text: 'Sehstörungen und Schmerzen im Oberbauch können Zeichen einer Präeklampsie sein. Ruf in deiner Praxis oder im Kreißsaal an.' },
-    { re: /kopfschmerz|kopfweh|migr(ä|ae)ne/i, ab: 3, sofort: 1, text: 'Starke Kopfschmerzen können in der Schwangerschaft ein Warnzeichen sein. Ruf in deiner Praxis oder im Kreißsaal an, auch wenn du unsicher bist.', dazu: KOPF },
-    { re: /wassereinlagerung|schwellung|geschwollen|(ö|oe)dem/i, ab: 3, sofort: 1, text: 'Eine starke Schwellung im Gesicht oder an den Händen kann ein Warnzeichen sein. Ruf in deiner Praxis oder im Kreißsaal an.', dazu: ['Starke Kopfschmerzen', ...KOPF.slice(0, 2)] },
-    { re: /^kr(ä|ae)mpfe$|unterleib|unterbauch|bauchschmerz|bauchweh|bauchkr(ä|ae)mpf|wehen/i, ab: 3, sofort: 1, text: 'Starke Schmerzen im Unterbauch oder regelmäßige Wehen vor der Zeit musst du sofort abklären lassen. Ruf in deiner Praxis oder im Kreißsaal an.' },
-    { re: /^kr(ä|ae)mpfe$|unterleib|unterbauch|bauchschmerz|bauchweh|bauchkr(ä|ae)mpf|wehen/i, text: 'Krämpfe und Schmerzen im Bauch solltest du in der Schwangerschaft abklären lassen.', dazu: ['Die Schmerzen werden stark oder kommen regelmäßig', 'Eine Blutung', 'Fruchtwasser geht ab'] },
-    { re: /fieber/i, text: 'Ab 38 °C solltest du in der Schwangerschaft noch heute in deiner Praxis anrufen.' },
-    { re: /juck/i, ab: 3, text: 'Starker Juckreiz kann von der Leber kommen, besonders an Handflächen und Fußsohlen. Lass das abklären.' },
-    { re: /wasserlassen|blasenentz/i, text: 'Schmerzen beim Wasserlassen solltest du in der Schwangerschaft abklären lassen.' },
-    { re: /schwindel/i, text: 'Schwindel solltest du in der Schwangerschaft in deiner Praxis ansprechen, auch wenn er leicht ist.', dazu: ['Du wirst ohnmächtig', 'Atemnot oder Brustschmerzen'] },
-    { re: /(ü|ue)belkeit|erbrechen/i, ab: 3, text: 'Erbrichst du ständig oder bleibt nichts drin, ruf noch heute an.' },
-    { re: /r(ü|ue)cken|seitenschmerz|flanke/i, ab: 3, text: 'Starke Rücken- oder Seitenschmerzen solltest du in der Schwangerschaft abklären lassen.', dazu: ['Schmerzen, die regelmäßig kommen und gehen', 'Fieber'] },
-    { re: /sodbrennen/i, ab: 3, text: 'Starkes Sodbrennen solltest du in deiner Praxis ansprechen.', dazu: ['Schmerzen im Oberbauch', 'Starke Kopfschmerzen oder schlechtes Sehen'] },
+    { re: /^(?!.*(nase|zahn|leicht|schmier)).*blutung/i, en: /^(?!.*(nose|gum|light|spotting)).*(bleeding|haemorrhage|hemorrhage)/i, ab: 3, sofort: 1, text: 'Eine starke Blutung musst du sofort abklären lassen. Fahr in deine Praxis oder in eine Klinik.' },
+    { re: /^(?!.*(nase|zahn)).*blutung/i, en: /^(?!.*(nose|gum)).*(bleeding|spotting)/i, text: 'Leichte Blutungen sind am Anfang recht häufig. Lass sie trotzdem immer abklären.', dazu: ['Die Blutung wird stark', 'Schmerzen im Unterbauch'] },
+    { re: /kindsbeweg|baby bewegt/i, en: /(baby|f(o?)etal).*(mov|kick)/i, sofort: 1, text: 'Bewegt sich dein Baby weniger oder anders als sonst, warte nicht bis morgen. Ruf gleich in deiner Praxis oder im Kreißsaal an.' },
+    { re: /fruchtwasser|blasensprung/i, en: /waters? (broke|break|leak)|amniotic/i, sofort: 1, text: 'Geht vor der Zeit Fruchtwasser ab, leg dich hin und lass dich in die Klinik bringen.' },
+    { re: /atemnot|brustschmerz|schmerzen in der brust|ohnm(a|ä)cht/i, en: /short(ness)? of breath|breathless|(trouble|difficulty|can'?t) breath|chest pain|pain in (my |the )?chest|faint(ed|ing)|passed out/i, sofort: 1, text: 'Atemnot, Brustschmerzen und Ohnmacht sind Warnzeichen. Ruf im Zweifel die 112.' },
+    { re: /sehst(ö|oe)r|flimmern|verschwommen|oberbauch/i, en: /blurr(y|ed)|vision|flicker|seeing (stars|spots)|upper (abdom|belly|stomach|tummy)/i, sofort: 1, text: 'Sehstörungen und Schmerzen im Oberbauch können Zeichen einer Präeklampsie sein. Ruf in deiner Praxis oder im Kreißsaal an.' },
+    { re: /kopfschmerz|kopfweh|migr(ä|ae)ne/i, en: /headache|head pain|migraine/i, ab: 3, sofort: 1, text: 'Starke Kopfschmerzen können in der Schwangerschaft ein Warnzeichen sein. Ruf in deiner Praxis oder im Kreißsaal an, auch wenn du unsicher bist.', dazu: KOPF },
+    { re: /wassereinlagerung|schwellung|geschwollen|(ö|oe)dem/i, en: /swelling|swollen|\bo?edema|water retention/i, ab: 3, sofort: 1, text: 'Eine starke Schwellung im Gesicht oder an den Händen kann ein Warnzeichen sein. Ruf in deiner Praxis oder im Kreißsaal an.', dazu: ['Starke Kopfschmerzen', ...KOPF.slice(0, 2)] },
+    { re: /^kr(ä|ae)mpfe$|unterleib|unterbauch|bauchschmerz|bauchweh|bauchkr(ä|ae)mpf|wehen/i, en: /^cramps?$|(abdom|belly|tummy|stomach|pelvi|period|menstrual)\w* ?(pain|ache|cramp)|(pain|cramps?) in (my |the )?(lower )?(abdom|belly|tummy|stomach)|contraction/i, ab: 3, sofort: 1, text: 'Starke Schmerzen im Unterbauch oder regelmäßige Wehen vor der Zeit musst du sofort abklären lassen. Ruf in deiner Praxis oder im Kreißsaal an.' },
+    { re: /^kr(ä|ae)mpfe$|unterleib|unterbauch|bauchschmerz|bauchweh|bauchkr(ä|ae)mpf|wehen/i, en: /^cramps?$|(abdom|belly|tummy|stomach|pelvi|period|menstrual)\w* ?(pain|ache|cramp)|(pain|cramps?) in (my |the )?(lower )?(abdom|belly|tummy|stomach)|contraction/i, text: 'Krämpfe und Schmerzen im Bauch solltest du in der Schwangerschaft abklären lassen.', dazu: ['Die Schmerzen werden stark oder kommen regelmäßig', 'Eine Blutung', 'Fruchtwasser geht ab'] },
+    { re: /fieber/i, en: /fever|high temperature/i, text: 'Ab 38 °C solltest du in der Schwangerschaft noch heute in deiner Praxis anrufen.' },
+    { re: /juck/i, en: /\bitch/i, ab: 3, text: 'Starker Juckreiz kann von der Leber kommen, besonders an Handflächen und Fußsohlen. Lass das abklären.' },
+    { re: /wasserlassen|blasenentz/i, en: /(pain|burn|hurt).*(pee|urin|wee\b)|(pee|urin|wee\b).*(pain|burn|hurt)|bladder infection|\buti\b|cystitis/i, text: 'Schmerzen beim Wasserlassen solltest du in der Schwangerschaft abklären lassen.' },
+    { re: /schwindel/i, en: /dizz|light-?headed|vertigo/i, text: 'Schwindel solltest du in der Schwangerschaft in deiner Praxis ansprechen, auch wenn er leicht ist.', dazu: ['Du wirst ohnmächtig', 'Atemnot oder Brustschmerzen'] },
+    { re: /(ü|ue)belkeit|erbrechen/i, en: /nausea|vomit|throwing up|morning sickness/i, ab: 3, text: 'Erbrichst du ständig oder bleibt nichts drin, ruf noch heute an.' },
+    { re: /r(ü|ue)cken|seitenschmerz|flanke/i, en: /back ?(ache|pain)|(side|flank) pain|pain in (my |the )?(back|side)/i, ab: 3, text: 'Starke Rücken- oder Seitenschmerzen solltest du in der Schwangerschaft abklären lassen.', dazu: ['Schmerzen, die regelmäßig kommen und gehen', 'Fieber'] },
+    { re: /sodbrennen/i, en: /heartburn|acid reflux/i, ab: 3, text: 'Starkes Sodbrennen solltest du in deiner Praxis ansprechen.', dazu: ['Schmerzen im Oberbauch', 'Starke Kopfschmerzen oder schlechtes Sehen'] },
   ];
-  const warnung = e => e.kind === 'symptom' && REGELN.find(r => r.re.test(e.name) && (e.level || 1) >= (r.ab || 1)) || null;
+  const warnung = e => e.kind === 'symptom' && REGELN.find(r => (r.re.test(e.name) || r.en.test(e.name)) && (e.level || 1) >= (r.ab || 1)) || null;
 
   // Nur im Modus in der Auswahl, immer auf der Körper-Seite
   const SYMPTOME = ['Blutung', 'Weniger Kindsbewegungen', 'Wassereinlagerungen', 'Juckreiz', 'Fieber', 'Sodbrennen', 'Brustspannen', 'Wadenkrämpfe'];
@@ -109,5 +110,5 @@ globalThis.Schwanger = (() => {
       kurz: 'Sie kommen meist nachts.', praxis: 'Bevor du Magnesium oder Vitamine einnimmst.', quellen: [Q.bund],
     },
   });
-  return { beginn, termin, stand, zeiten, vorsorge, warnung, SYMPTOME, ZEICHEN, THEMA };
+  return { beginn, termin, stand, zeiten, vorsorge, warnung, REGELN, VORSORGE, SYMPTOME, ZEICHEN, THEMA };
 })();

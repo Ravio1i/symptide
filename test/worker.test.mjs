@@ -135,6 +135,26 @@ test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Vernein
   sagt('Essen | Käsebrot | - | gestern um halb neun | käsebrot\nEssen | Suppe | - | gestern um eins | suppe\nKörper | Krämpfe | - | abends | krämpfe\nKörper | Müdigkeit | - | heute früh | müde');
   assert.deepEqual((await frag('gestern um halb neun käsebrot und um eins suppe abends krämpfe und heute früh müde')).o.eintraege.map(x => x.wann), ['gestern um halb neun', 'gestern um eins', 'gestern abends', 'heute früh']);
 
+  // Mehrere Uhrzeiten: für jede ein Eintrag, Übersehenes wird nachgefragt oder offen gezeigt, Geplantes nicht
+  sagt('Körper | Kopfschmerzen | - | um 9 Uhr | Kopf');
+  assert.deepEqual((await frag('Um 8 Uhr gegessen, um 9 Uhr Kopf und um 10 Uhr Dessens, um 22 Uhr will ich schlafen')).o.eintraege, [
+    { kind: 'essen', teile: [], wann: 'um 8 uhr' }, { kind: 'symptom', name: 'Kopfschmerzen', side: 'k', wann: 'um 9 Uhr' }, { kind: 'offen', worte: 'dessens', wann: 'um 10 uhr' }]);
+  sagt('Essen | Kaffee | - | um 9:30 Uhr | Kaffee\nEssen | Kaffee | - | um 11 | Kaffee');
+  assert.deepEqual((await frag('Um 9.30 Uhr Kaffee und um 11 Uhr nochmal Kaffee')).o.eintraege.map(x => x.wann), ['um 9:30 Uhr', 'um 11']);
+
+  // Umgangssprache und relative Zeiten hängen an der zuletzt genannten Uhrzeit, auch wenn das Modell sie übersieht
+  const kurz = async text => (await frag(text)).o.eintraege.map(x => [x.name || x.kind, x.wann, x.nach]);
+  sagt('Essen | Kaffee | - | heute Morgen um 8 Uhr | Kaffee getrunken\nKörper | Kopfschmerzen | - | - | hatte ich Kopfschmerzen\nKörper | Übelkeit | - | - | mir war übel');
+  assert.deepEqual(await kurz('Ich habe heute Morgen um 8 Uhr Kaffee getrunken und kurz danach auf dem Klo, und dann hatte ich Kopfschmerzen, und mir war übel.'), [
+    ['essen', 'heute Morgen um 8 Uhr', undefined], ['stuhl', 'heute Morgen um 8 Uhr', 10], ['Kopfschmerzen', 'heute Morgen um 8 Uhr', 25], ['Übelkeit', 'heute Morgen um 8 Uhr', 25]]);
+  for (const [wort, nach] of Object.entries({ 'eine Stunde später': 60, 'zwei Stunden danach': 120, 'eine halbe Stunde später': 30, 'zehn Minuten später': 10, 'anderthalb Stunden später': 90, 'kurz davor': -10, 'nach dem Essen': 15, 'kurz nach dem Essen': 10, 'eine Stunde nach dem Essen': 60, dabei: 0 })) {
+    sagt(`Essen | Nudeln | - | um 12 | nudeln\nKörper | Übelkeit | - | ${wort} | übel`);
+    assert.deepEqual((await kurz(`um 12 nudeln ${wort} war mir übel`))[1], ['Übelkeit', 'um 12', nach], wort);
+  }
+  sagt('-');
+  assert.deepEqual(await kurz('um 7 war ich auf Klo'), [['stuhl', 'um 7', undefined]]);
+  for (const t of ['ich war nicht auf dem Klo', 'war auf dem Klo pinkeln', 'ich muss gleich aufs Klo']) assert.deepEqual(await kurz(t), [], t);
+
   // Erfundenes: Stärke, Zeit, Dosis, Lebensmittel und Zitat ohne Beleg im Text
   sagt(['Körper | Müdigkeit | stark | gestern | bin müde', 'Körper | Kopfschmerzen | - | - | kopfschmerzen', 'Körper | Fieber | - | - | bin müde', 'Gefühl | Traurig | - | - | sehr traurig',
     'Medikament | Buscopan | 2 | vor zwei stunden | zwei buscopan', 'Medikament | Buscopan | 400 mg | - | buscopan', 'Medikament | Aspirin | - | - | buscopan', 'Essen | Apfel, Banane | - | - | apfel', 'Verdauung | normal | - | - | klo normal', 'Hier ein Gedicht.'].join('\n'));
@@ -174,4 +194,55 @@ test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () =
   assert.ok((await alle())['log/eigener'] && !(await alle())['log/unslip-b']);
   assert.equal(env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='erste' AND path LIKE 'log/unslip-%'").get().n, 0);
   assert.equal((await ruf('GET /all', null, { authorization: 'Bearer ' + key })).st, 401); // lesen geht damit nicht
+});
+test('Aufnahme: eigene Zustimmung nötig, geht an Mistral in der EU, Stille ergibt keinen Text', async () => {
+  const s = await rein('BBBB'), frag = ton => ruf('POST /ton', { ton }, { s }), echt = globalThis.fetch; let bekam;
+  const sagt = (text, status = 200) => { globalThis.fetch = async (url, o) => { bekam = { url, ...o }; return Response.json({ text }, { status }); }; };
+  try {
+    sagt(' Um 9 Uhr Kopfschmerzen. ');
+    assert.equal((await ruf('POST /ton', { ton: 'QUJD' })).st, 401);
+    await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, { s });
+    assert.equal((await frag('QUJD')).st, 403); // die Zustimmung zum Text reicht nicht für die Stimme
+    await ruf('PUT /doc', { path: 'meta/ki', teil: { ton: true } }, { s });
+    assert.deepEqual([(await frag('QUJD')).o.fehler, bekam], ['schluessel', undefined]); // ohne Schlüssel geht nichts raus
+    env.MISTRAL_KEY = 'geheim';
+    assert.deepEqual((await frag('QUJD')).o, { text: 'Um 9 Uhr Kopfschmerzen.' });
+    assert.match(bekam.url, /^https:\/\/api\.eu\.mistral\.ai\//); assert.equal(bekam.headers.authorization, 'Bearer geheim');
+    assert.equal(bekam.body.get('language'), 'de'); assert.ok(bekam.body.getAll('context_bias').includes('Kopfschmerzen'));
+    assert.equal(await bekam.body.get('file').text(), 'ABC'); assert.equal(bekam.body.get('file').name, 'aufnahme.wav');
+    for (const t of ['', 'kein base64!', null, 'A'.repeat(5.3e6 + 1)]) assert.equal((await frag(t)).st, 400);
+    for (const t of ['', '...', 'Untertitel der Amara.org-Community', 'Vielen Dank.']) { sagt(t); assert.equal((await frag('QUJD')).o.text, ''); }
+    sagt('', 401); assert.equal((await frag('QUJD')).st, 503);
+  } finally { globalThis.fetch = echt; delete env.MISTRAL_KEY; }
+});
+test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur Belegtes', async () => {
+  const s = await rein('BBBB'), frag = (weg, x) => ruf('POST ' + weg, { ...x, sprache: 'en' }, { s }); let system = '';
+  const sagt = response => { env.AI = { run: async (_, o) => { system = o.messages[0].content; return { response }; } }; };
+  await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true, tipps: true } }, { s });
+  const frei = async (text, antwort) => { sagt(antwort); return (await frag('/frei', { text })).o.eintraege; };
+  assert.deepEqual(await frei("Yesterday at 8 I had a bad headache and at 9.30 a.m. two ibuprofen, today I'm feeling good", 'Body | Headache | strong | yesterday at 8 | bad headache\nMedicine | Ibuprofen | 2 | yesterday at 9:30 am | two ibuprofen\nMood | Good | - | today | feeling good\nBody | Fever | - | - | bad headache'), [
+    { kind: 'symptom', name: 'Kopfschmerzen', side: 'k', level: 3, wann: 'yesterday at 8' }, { kind: 'med', name: 'Ibuprofen', dose: '2', wann: 'yesterday at 9:30 am' }, { kind: 'stimmung', level: 4, wann: 'today' }]);
+  assert.match(system, /^You read/);
+  // Verneintes fällt weg, das Nächste bleibt
+  assert.deepEqual((await frei('no headache but nausea and I don’t have any cramps', 'Body | Headache | - | - | headache\nBody | Nausea | - | - | nausea\nBody | Cramps | - | - | cramps')).map(x => x.name), ['Übelkeit']);
+  // Relative Zeiten und das Klo, auch wenn das Modell es übersieht
+  assert.deepEqual(await frei('at 10 I had a tea shortly after I had to go to the loo and an hour later I felt dizzy', 'Food | Tea | - | at 10 | had a tea\nBody | Dizziness | - | an hour later | felt dizzy'), [
+    { kind: 'essen', teile: ['Tea'], wann: 'at 10' }, { kind: 'stuhl', worte: 'to the loo', wann: 'at 10', nach: 10 }, { kind: 'symptom', name: 'Schwindel', side: 'k', wann: 'at 10', nach: 70 }]);
+  assert.deepEqual(await frei('went to the bathroom to pee and I will clean the toilet', '-'), []);
+  // Übersehene Uhrzeiten und der weitergeltende Tag
+  assert.deepEqual(await frei('yesterday at 8 breakfast at 9 desserts and at 10 pm I want to sleep', '-'), [{ kind: 'essen', teile: [], wann: 'yesterday at 8' }, { kind: 'offen', worte: 'desserts and', wann: 'yesterday at 9' }]);
+  // Antwort des echten Modells auf einen erfundenen Text: "really bad" heißt stark
+  assert.deepEqual((await frei("Yesterday at 8 pm I had pizza and a beer, an hour later I got really bad stomach cramps and took two buscopan. Today I'm feeling pretty good.", 'Food | Pizza, Beer | - | yesterday at 8 pm | had pizza and a beer\nBody | Cramps | really bad | an hour later | bad stomach cramps\nMedicine | Buscopan | 2 | an hour later | took two buscopan\nMood | Good | - | today | feeling pretty good')).map(x => [x.name || x.teile?.join() || x.level, x.level, x.dose, x.wann, x.nach]), [
+    ['Pizza,Beer', undefined, undefined, 'yesterday at 8 pm', undefined], ['Krämpfe', 3, undefined, 'yesterday at 8 pm', 60], ['Buscopan', undefined, '2', 'yesterday at 8 pm', 60], [4, 4, undefined, 'today', undefined]]);
+  assert.deepEqual(await frei('I ate that', '-'), [{ kind: 'essen', teile: [] }]);
+
+  sagt('Pasta\nPesto\nEier'); assert.deepEqual((await frag('/mahlzeit', { text: 'pasta with pesto' })).o, { teile: ['Pasta', 'Pesto'] }); assert.match(system, /^You split/);
+  sagt('1: Take a break today.\n2: Take a painkiller.\n3: Try a supplement.'); assert.deepEqual((await frag('/empfehlungen', { zeilen: ['Anger: on 3 days', 'Cramps: on 2 days', 'Sad: on 2 days'] })).o, { tipps: [{ zu: 0, text: 'Take a break today.' }] });
+
+  const echt = globalThis.fetch; let form;
+  try {
+    env.MISTRAL_KEY = 'geheim'; await ruf('PUT /doc', { path: 'meta/ki', teil: { ton: true } }, { s });
+    globalThis.fetch = async (_, o) => { form = o.body; return Response.json({ text: 'Thank you.' }); };
+    assert.equal((await frag('/ton', { ton: 'QUJD' })).o.text, ''); assert.equal(form.get('language'), 'en'); assert.ok(form.getAll('context_bias').includes('Headache'));
+  } finally { globalThis.fetch = echt; delete env.MISTRAL_KEY; }
 });

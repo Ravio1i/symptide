@@ -1,5 +1,9 @@
 # Symptide
 
+[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE) [![Sponsern](https://img.shields.io/badge/Sponsern-GitHub-ea4aaa)](https://github.com/sponsors/Ravio1i)
+
+*Symptoms, meals, medication and cycle on one timeline. An installable web app on Cloudflare Workers, in German and English.*
+
 Symptome, Gefühle, Medikamente, Stuhlgang und Mahlzeiten auf einem Zeitstrahl, dazu ein optionaler Zyklus, der den Himmel färbt. Installierbare PWA, läuft als ein Cloudflare Worker mit D1-Datenbank (EU).
 
 - `public/` App ohne Build-Schritt, `src/worker.js` Server
@@ -7,10 +11,11 @@ Symptome, Gefühle, Medikamente, Stuhlgang und Mahlzeiten auf einem Zeitstrahl, 
 - `public/daten.js` Auswahl, Farben, Texte. `public/bristol.js` wird mit `node werkzeug/bristol.mjs > public/bristol.js` gebaut
 - `public/wissen.js` Texte zu Symptomen und Gefühlen mit Quellen und Lesedatum, fest im Code und nie von der KI. Neues Symptom in `daten.js` heißt auch neuer Text hier, ein Test prüft das
 - `public/schwanger.js` Schwangerschaftsmodus: Wochen, Vorsorge, Warnhinweise nach dem Eintragen und Texte, fest im Code. Gespeichert in `meta/schwanger` (`lauf` solange er an ist, danach `vorbei`, damit die Zeit nicht als Zyklus zählt). Woche und Termin gehen nie an die KI, der Server sperrt im Modus die Empfehlungen. Die Texte sind nicht ärztlich geprüft
-- `public/gesagt.js` deutet gesprochene Zeiten. Beim freien Sprechen schreibt der Browser mit, der Text geht an Workers AI (`POST /frei`, nur nach eigenem Einschalten), der Server verwirft alles ohne Beleg im Text, und die App zeigt es vor dem Eintragen
+- `public/gesagt.js` deutet gesprochene Zeiten. Zum freien Sprechen hält man das Mikrofon oder tippt es zweimal an. Dabei geht die Aufnahme direkt an Mistral (`POST /ton`, Voxtral über den EU-Zugang, braucht das Secret `MISTRAL_KEY` je Umgebung), der Text danach an Mistral auf Workers AI (`POST /frei`), beides nur nach eigenem Einschalten. Der Server speichert davon nichts, verwirft alles ohne Beleg im Text, und die App zeigt es vor dem Eintragen
+- `public/sprache.js` und `public/englisch.js`: Deutsch und Englisch, je Person umschaltbar (`meta/sprache`). Gespeichert werden immer die deutschen Namen, übersetzt wird beim Anzeigen. Neuer Text in der Oberfläche steht in ``T`…` `` und bekommt eine Zeile in `englisch.js`, ein Test prüft das. Die englischen Regeln für die KI und das freie Sprechen stehen in `src/englisch.js`. Die englischen Gesundheitstexte sind eigene Übersetzungen und nicht ärztlich geprüft
 - `public/store.js` Einträge liegen auf dem Server und als Kopie auf dem Gerät, ohne Netz wird gesammelt. Geladen werden die letzten 5000 Einträge, der Download in den Einstellungen enthält alle
 - Zuletzt Gegessenes und Genommenes kommt aus den Einträgen selbst, dafür gibt es keinen eigenen Speicher
-- `npm run dev` startet lokal, `npm test` prüft Zyklus, Schwangerschaft, Rückblick, Wissen und Server
+- `npm run dev` startet lokal, `npm test` prüft Zyklus, Schwangerschaft, Rückblick, Wissen, Sprache und Server
 - Zwei Umgebungen in `wrangler.jsonc`, veröffentlicht von Cloudflare Workers Builds, jeweils erst nach bestandenem `npm test`:
   - **Dev** `dev.symptide.workers.dev`: jede Änderung auf `main`, sofort. Worker `dev`, Deploy command `npm run deploy:dev`, eigene Datenbank `symptide-dev`, nur erfundene Einträge. Die App heißt dort „Symptide Dev“
   - **Prod** `app.symptide.workers.dev`: der Branch `live`, also nur nach einem Release. Worker `app`, Deploy command `npx wrangler deploy`, Datenbank `symptide` mit den echten Einträgen. Von Hand: `npm run deploy`
@@ -21,4 +26,14 @@ Symptome, Gefühle, Medikamente, Stuhlgang und Mahlzeiten auf einem Zeitstrahl, 
 - Einträge aus der Rücken-App Unslip kommen über `POST /api/unslip` mit einem Schlüssel (Secret `UNSLIP_KEY`, gleicher Wert wie `SYMPTIDE_KEY` in Unslip). Er darf nur `log/unslip-…` der Person mit `unslip = 1` in `personen` schreiben und löschen, lesen darf er nichts. Schmerz wird zum Symptom „Rückenschmerzen“, Einheiten bekommen die Art `unslip`. In den Einstellungen abschaltbar (`meta/unslip` `an`): Dann nimmt der Server nichts an und die App blendet Vorhandenes aus. Ganz abschalten: Secret löschen
 - Gesundheitsdaten und Codes gehören nicht in dieses Repository
 
-Schrift: Inter, SIL Open Font License (`inter-LICENSE.txt`), auf deutsche Zeichen und die Stärken 500 bis 600 verkleinert. Icons: `node werkzeug/icons.mjs`.
+Schrift: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), auf deutsche Zeichen und die Stärken 500 bis 600 verkleinert. Icons: `node werkzeug/icons.mjs`.
+
+## Mitmachen
+
+Fragen und Ideen gehören in die [Discussions](https://github.com/Ravio1i/symptide/discussions), Fehler in die [Issues](https://github.com/Ravio1i/symptide/issues/new/choose). Wie du mitentwickelst, steht in [CONTRIBUTING.md](CONTRIBUTING.md), der Umgang miteinander im [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md). Wenn dir die App hilft, freue ich mich über [Unterstützung](https://github.com/sponsors/Ravio1i).
+
+Symptide ersetzt keine ärztliche Beratung, die Texte zur Gesundheit sind noch nicht ärztlich geprüft. Bei starken oder neuen Beschwerden bitte ärztlich abklären lassen.
+
+## Lizenz
+
+Copyright 2026 Luka (@Ravio1i) und Beitragende. [AGPL-3.0-only](LICENSE). Die Lizenz gibt kein Recht, unter dem Namen dieser App aufzutreten. Die Schrift Inter steht unter der SIL Open Font License (`licenses/Inter-OFL.txt`).

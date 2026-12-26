@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import '../public/sprache.js';
 import '../public/zyklus.js';
 import '../public/daten.js';
 import '../public/wissen.js';

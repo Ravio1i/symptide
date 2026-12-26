@@ -15,6 +15,7 @@
   "ratelimits": [{ "name": "BREMSE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
   // Mistral für die Mahlzeiten, im kostenlosen Tarif mit Tageskontingent
   "ai": { "binding": "AI" },
+  // Spracherkennung beim freien Sprechen: Secret MISTRAL_KEY, je Umgebung eigens im Dashboard hinterlegt. Ohne geht nur Tippen
   "observability": { "enabled": true },
   // Dev: dev.symptide.workers.dev, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
   // Umgebung nicht, darum stehen sie hier noch einmal. Ohne UNSLIP_KEY nimmt Dev nichts aus Unslip an

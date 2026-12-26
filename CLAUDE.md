@@ -7,3 +7,16 @@ Symptide, Aufbau und Betrieb: siehe `README.md`. Texte, Kommentare und Commits a
 - Die Version steht nur im Git-Tag. `<meta name="version" content="">` in `public/index.html` bleibt auf `main` leer, nichts von Hand eintragen. Der Branch `live` gehört dem Workflow `release`, nie selbst darauf schreiben.
 - `main` geht sofort auf Dev (`dev.symptide.workers.dev`, eigene Datenbank), Prod (`app.symptide.workers.dev`, echte Einträge) erst mit einem Release. Ein Release startet nur, wenn der Inhaber es will.
 - Neue Bindungen in `wrangler.jsonc` immer auch unter `env.dev` eintragen, eine Umgebung erbt sie nicht.
+
+## Datenschutz, geht vor allem anderen
+
+- Nie Namen echter Personen, Zugangscodes (auch nicht als Hash), E-Mail-Adressen oder Gesundheitsdaten in Code, Tests, Konfiguration, Commit-Texte, Branch-Namen, Issues, Pull Requests oder Release-Notizen. Personen heißen „Test“ oder sind erfunden. Personenlisten gehören in ein Cloudflare-Secret.
+- Vor dem ersten Commit `git config core.hooksPath .githooks`. Die Prüfung nie umgehen (`--no-verify`, Regeln lockern). Schlägt sie an: Wert entfernen, auch aus schon gemachten Commits, und Luka fragen.
+- Ist etwas schon auf GitHub, reicht Löschen nicht: sofort Luka sagen, Code oder Schlüssel ersetzen.
+
+## Entscheidungen und Issues
+
+- Vor größerer Arbeit `docs/adr/README.md` lesen, dazu das passende Issue (`gh api repos/Ravio1i/symptide/issues?state=open`).
+- Entscheidungen mit längerer Wirkung (Dienst, Daten, Sicherheit, Geld, Grundprinzip) bekommen eine ADR im selben Pull Request. Den Status „Angenommen“ setzt nur der Inhaber.
+- Was offen bleibt, wird ein Issue mit prüfbaren Punkten unter „Fertig, wenn“, vorher nach einem gleichen suchen. Der Pull Request nennt sein Issue mit „Erledigt #n“, aber nur, wenn alle Punkte erfüllt sind, sonst „Teil von #n“.
+- Issues, ADRs und Pull Requests so schreiben, dass sie öffentlich werden können: keine Namen, Gesundheitsdaten, Codes oder Geheimnisse.

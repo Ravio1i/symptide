@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../public/sprache.js';
 import '../public/zyklus.js';
 import '../public/rueckblick.js';
 const R = globalThis.Rueckblick, ST = ['Lausig', 'Schlecht', 'Ok', 'Gut', 'Super'], H = '2026-12-20';
