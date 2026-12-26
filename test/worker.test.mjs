@@ -155,6 +155,17 @@ test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Vernein
   assert.deepEqual(await kurz('um 7 war ich auf Klo'), [['stuhl', 'um 7', undefined]]);
   for (const t of ['ich war nicht auf dem Klo', 'war auf dem Klo pinkeln', 'ich muss gleich aufs Klo']) assert.deepEqual(await kurz(t), [], t);
 
+  // Sex: Angaben als gesagte Worte dazu, auch wenn das Modell ihn oder den Schutz übersieht. Verneintes, Gewünschtes und "sechs Uhr" nicht
+  sagt('Sex | ohne kondom | - | gestern um 22 uhr | sex ohne kondom\nSex | - | - | - | der sex\nKörper | Krämpfe | - | eine stunde später | krämpfe');
+  assert.deepEqual((await frag('gestern um 22 Uhr Sex ohne Kondom, der Sex war gut und eine Stunde später Krämpfe')).o.eintraege, [
+    { kind: 'sex', worte: 'sex ohne kondom, ohne kondom, ohne kondom', wann: 'gestern um 22 uhr' }, { kind: 'symptom', name: 'Krämpfe', side: 'k', wann: 'gestern um 22 uhr', nach: 60 }]);
+  sagt('-');
+  assert.deepEqual(await kurz('um 22 Uhr mit meinem Freund geschlafen'), [['sex', 'um 22 uhr', undefined]]);
+  assert.deepEqual(await kurz('ohne Kondom Sex gehabt'), [['sex', undefined, undefined]]);
+  assert.deepEqual(await kurz('um 9 Kaffee und kurz danach Sex').then(l => l.at(-1)[0]), 'sex');
+  sagt('Sex | Sex | - | - | geschlafen\nSex | Sex | - | - | sex');
+  for (const t of ['heute kein Sex', 'keine Lust auf Sex', 'ich will heute noch Sex', 'wir haben nicht miteinander geschlafen', 'Sex hatten wir keinen', 'gut geschlafen', 'bis Sex Uhr geschlafen']) assert.deepEqual(await kurz(t), [], t);
+
   // Erfundenes: Stärke, Zeit, Dosis, Lebensmittel und Zitat ohne Beleg im Text
   sagt(['Körper | Müdigkeit | stark | gestern | bin müde', 'Körper | Kopfschmerzen | - | - | kopfschmerzen', 'Körper | Fieber | - | - | bin müde', 'Gefühl | Traurig | - | - | sehr traurig',
     'Medikament | Buscopan | 2 | vor zwei stunden | zwei buscopan', 'Medikament | Buscopan | 400 mg | - | buscopan', 'Medikament | Aspirin | - | - | buscopan', 'Essen | Apfel, Banane | - | - | apfel', 'Verdauung | normal | - | - | klo normal', 'Hier ein Gedicht.'].join('\n'));
@@ -229,6 +240,9 @@ test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur B
   assert.deepEqual(await frei('at 10 I had a tea shortly after I had to go to the loo and an hour later I felt dizzy', 'Food | Tea | - | at 10 | had a tea\nBody | Dizziness | - | an hour later | felt dizzy'), [
     { kind: 'essen', teile: ['Tea'], wann: 'at 10' }, { kind: 'stuhl', worte: 'to the loo', wann: 'at 10', nach: 10 }, { kind: 'symptom', name: 'Schwindel', side: 'k', wann: 'at 10', nach: 70 }]);
   assert.deepEqual(await frei('went to the bathroom to pee and I will clean the toilet', '-'), []);
+  assert.deepEqual(await frei('last night had sex without a condom and an hour later cramps', 'Sex | without a condom | - | last night | had sex without a condom\nBody | Cramps | - | an hour later | cramps'), [
+    { kind: 'sex', worte: 'had sex without a condom, without a condom, without a condom', wann: 'last night' }, { kind: 'symptom', name: 'Krämpfe', side: 'k', wann: 'last night', nach: 60 }]);
+  for (const t of ['no sex today', "we didn't have sex", 'I want to have sex', 'not in the mood for sex', 'slept well', 'low sex drive']) assert.deepEqual(await frei(t, 'Sex | sex | - | - | sex'), [], t);
   // Übersehene Uhrzeiten und der weitergeltende Tag
   assert.deepEqual(await frei('yesterday at 8 breakfast at 9 desserts and at 10 pm I want to sleep', '-'), [{ kind: 'essen', teile: [], wann: 'yesterday at 8' }, { kind: 'offen', worte: 'desserts and', wann: 'yesterday at 9' }]);
   // Antwort des echten Modells auf einen erfundenen Text: "really bad" heißt stark

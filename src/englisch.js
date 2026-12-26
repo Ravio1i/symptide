@@ -22,6 +22,7 @@ Mood: how the person is overall, at most one line: ${STIMMUNG.join(', ')}.
 Food: one line per meal, foods and drinks separated by commas. Ate, but did not say what: ?
 Medicine: name, plus the dose if said.
 Digestion: bowel movement, with the spoken words for it. Also colloquial: was on the toilet, had to go to the loo, had a poo. Just peeing does not count.
+Sex: had sex or slept with someone. As What the spoken words about protection, desire and pain during it, separated by commas, otherwise: sex. Pain during sex gets no line of its own. Just sleeping does not count.
 Time: day and time in the spoken words, for example yesterday at half past eight. If a day said earlier still applies, add it. Shortly after, before that, an hour later or after eating also belong in the time. Every spoken time gets its own line, even in shortened sentences.
 The quote is word for word the short passage the line comes from, including the word for the strength.
 Only take what the person has now or had earlier. Negated things, plans and other people are dropped. Do not guess anything.
@@ -34,6 +35,7 @@ const BEISPIELE = [
   ['i ate that earlier and tomorrow i am going to the gym', 'Food | ? | - | earlier | ate that earlier'],
   ['at 7 breakfast at 8 my head and at 11 another tea', 'Food | ? | - | at 7 | breakfast\nBody | Headache | - | at 8 | my head\nFood | Tea | - | at 11 | another tea'],
   ['at 10 i had a tea shortly after i had to go to the loo and then i felt dizzy', 'Food | Tea | - | at 10 | had a tea\nDigestion | to the loo | - | shortly after | had to go to the loo\nBody | Dizziness | - | then | then i felt dizzy'],
+  ['last night had sex without a condom it hurt a bit afterwards cramps and slept well', 'Sex | without a condom, hurt a bit | - | last night | had sex without a condom it hurt a bit\nBody | Cramps | - | afterwards | afterwards cramps'],
 ];
 
 const ZAHL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], STUNDE = '(?:\\d{1,2}(?::\\d\\d)?|' + ZAHL.slice(1).join('|') + ')';
@@ -54,8 +56,10 @@ function klo(da) {
     return [{ pos: m.index, ende: m.index + m[0].length, worte: (m[0] + ' ' + nach.split(/(?:^| )(?:and|then|after|at)(?: |$)/)[0]).trim() }];
   });
 }
+const SEX = /(?<= )(?:sex|intercourse|made love|slept (?:together|with (?:him|her|(?:my|the) (?:boyfriend|girlfriend|husband|wife|partner))))(?= )/g;
+const SEX_NEIN = / (?:no|not|never|without|t|mood for|wants?|wanted) \|| (?:t|not|never|wants?|wanted|will|ll|going|gonna|would) (?:to )?(?:have|had) (?:\p{L}+ )?\||\|sex (?:drive|education|life|o clock) /u;
 // "shortly after", "an hour later", "before that", "after eating": Minuten ab der zuletzt genannten Zeit. Ohne Zahl nur grob
-const ESSEN = '(?:the |my )?(?:eating|drinking|meal|food|breakfast|lunch|dinner|coffee|tea|espresso|toilet|loo)';
+const ESSEN = '(?:the |my )?(?:eating|drinking|meal|food|breakfast|lunch|dinner|coffee|tea|espresso|toilet|loo|sex)';
 const REL = new RegExp(`(?<= )(?:(half an hour|quarter of an hour|three quarters of an hour|an hour and a half|(?:a )?couple of hours|(?:a )?few hours|(?:a )?few minutes)|(\\d{1,2}|an?|${ZAHL.slice(1).join('|')}|fifteen|twenty|thirty) (minutes?|hours?))? ?(shortly |right |straight |just |soon |immediately |directly )?(at the same time|meanwhile|during ${ESSEN}|with ${ESSEN}|after ?wards?|after that|after ${ESSEN}|after|later|then|before that|before ${ESSEN}|before ?hand|before|earlier)(?= )`, 'g');
 const FEST = { 'half an hour': 30, 'quarter of an hour': 15, 'three quarters of an hour': 45, 'an hour and a half': 90, 'couple of hours': 120, 'few hours': 180, 'few minutes': 10 };
 function versatz(worte) {
@@ -71,14 +75,14 @@ export const FREI = {
   regel: REGEL, beispiele: BEISPIELE,
   // 9.30 am und 8 p.m. in eine Schreibweise bringen
   vorher: t => t.replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m)/gi, '$1:$2').replace(/(\d) ?([ap])\.?m\b\.?/gi, (_, z, x) => `${z} ${x.toLowerCase()}m`),
-  arten: { Body: 'k', Feeling: 'g', Mood: 'stimmung', Food: 'essen', Medicine: 'med', Digestion: 'stuhl' },
+  arten: { Body: 'k', Feeling: 'g', Mood: 'stimmung', Food: 'essen', Medicine: 'med', Digestion: 'stuhl', Sex: 'sex' },
   namen: { k: KOERPER, g: GEFUEHL }, stimmung: STIMMUNG, stufen: ['mild', 'medium', 'strong'], zahl: ZAHL,
   // Das Modell übernimmt auf Englisch oft das gesagte Wort, "really bad" statt strong
   stark: STARK, stufe: x => STARK.findIndex(r => r.test(glatt(x))) + 1,
   verneint: (vor, z) => / (no|without)( \p{L}+)? $/u.test(vor.replace(/ (but|and) $/, ' . ')) || /^ (no|without) | (don|didn|doesn|haven|hasn|isn|wasn) t (have|had|get|feel) |^ (not had|never had) /.test(z) || / (don|didn|doesn|haven|hasn) t (have|had|get|got|feel|eat|eaten|take|taken|drink)( any| a| an| my| much)? $| (not|never) (had|have|having|taken|eaten)( any| a| an)? $/.test(vor),
   mitTag, uhr: new RegExp(`(?<= )(?:at (?:(?:about|around|half|quarter|past|to|five|ten|twenty) )*?${STUNDE}(?: (?:past|to) ${STUNDE})?(?: (?:o clock|am|pm))?|${STUNDE} (?:o clock|am|pm))(?= )`, 'g'),
   uhrKern: x => x.replace(/^at (about |around )?/, '').replace(/ (o clock|am|pm)$/, ''), nichtUhr: / (no|not|nothing|will|ll|want|wanna|going to|gonna|tomorrow|t) /, gegessen: / (ate|eaten|eating|drank|breakfast|lunch|dinner) /,
-  klo, versatz, jetzt: / (now|currently|still) /,
+  klo, sex: { wort: SEX, nein: SEX_NEIN, bezug: / (?:the|during|after|before|while having) $/ }, schutz: /(?:(?:without|no|with|used|using) (?:an? |any )?)?(?:condoms?|protection)(?: (?:broke|ripped|slipped))?|(?:not )?(?:un)?protected/g, versatz, jetzt: / (now|currently|still) /,
   ohneNamen: da => / (ate|eaten|eat) (it|that|this|something) /.test(da) && !/ (not|t|never) (ate|eaten|eat) /.test(da),
 };
 

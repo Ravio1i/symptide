@@ -142,6 +142,7 @@ Stimmung: wie es der Person insgesamt geht, höchstens eine Zeile: ${FREI_STIMMU
 Essen: eine Zeile je Mahlzeit, Lebensmittel und Getränke mit Komma getrennt. Gegessen, aber nicht gesagt was: ?
 Medikament: Name, dazu die Dosis, falls gesagt.
 Verdauung: Stuhlgang, mit den gesagten Worten dazu. Auch umgangssprachlich: auf dem Klo gewesen, aufs Klo gemusst, groß gemacht. Nur pinkeln zählt nicht.
+Sex: Sex gehabt oder miteinander geschlafen. Als Was die gesagten Worte zu Verhütung, Lust und Schmerzen dabei, mit Komma getrennt, sonst: Sex. Schmerzen beim Sex bekommen keine eigene Zeile. Nur schlafen zählt nicht.
 Zeit: Tag und Uhrzeit mit den gesagten Worten, zum Beispiel gestern um halb neun. Gilt ein vorher gesagter Tag weiter, schreib ihn dazu. Auch kurz danach, davor, eine Stunde später oder nach dem Essen gehört in die Zeit. Zu jeder gesagten Uhrzeit gehört eine eigene Zeile, auch bei verkürzten Sätzen.
 Das Zitat ist wörtlich die kurze Stelle, aus der die Zeile stammt, samt Wort für die Stärke.
 Übernimm nur, was die Person jetzt oder vorhin selbst hatte. Verneintes, Pläne und andere Personen fallen weg. Rate nichts dazu.
@@ -154,6 +155,7 @@ const FREI_BEISPIELE = [
   ['hab das vorhin gesessen und morgen gehe ich zum sport', 'Essen | ? | - | vorhin | hab das vorhin gesessen'],
   ['um 7 uhr gegessen um 8 uhr kopf und um 11 nochmal tee', 'Essen | ? | - | um 7 uhr | gegessen\nKörper | Kopfschmerzen | - | um 8 uhr | kopf\nEssen | Tee | - | um 11 | nochmal tee'],
   ['um 10 einen tee getrunken kurz danach musste ich aufs klo und dann war mir schwindelig', 'Essen | Tee | - | um 10 | einen tee getrunken\nVerdauung | aufs klo | - | kurz danach | musste ich aufs klo\nKörper | Schwindel | - | dann | dann war mir schwindelig'],
+  ['gestern abend sex gehabt ohne kondom hat ein bisschen wehgetan danach krämpfe und gut geschlafen', 'Sex | ohne kondom, ein bisschen wehgetan | - | gestern abend | sex gehabt ohne kondom hat ein bisschen wehgetan\nKörper | Krämpfe | - | danach | danach krämpfe'],
 ];
 const FREI_STARK = [/leicht|bisschen|bissl|bisl|etwas|schwach|wenig/, /mittel|mäßig|ziemlich/, /stark|heftig|schlimm|sehr|total|extrem|richtig|übel|höllisch|furchtbar/];
 const FREI_ZAHL = ['null', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn'];
@@ -177,9 +179,18 @@ const kloStellen = da => [...da.matchAll(FREI_KLO)].flatMap(m => {
   if (/(^| )(kein\p{L}*|nicht|nie|ohne|will|muss|möchte|werde|gehe) /u.test(vor + ' ') || /^(\p{L}+ )?(nicht|geputzt|putzen|geh|gehen)( |$)/u.test(nach) || /pinkel|pipi|puller|piss|wasser lassen/.test(vor + ' ' + nach)) return [];
   return [{ pos: m.index, ende: m.index + m[0].length, worte: (m[0] + ' ' + nach.split(/(?:^| )(?:und|dann|danach|um)(?: |$)/)[0]).trim() }];
 });
+// Sex zählt nur, wenn es wirklich dasteht: nicht Verneintes, Gewünschtes oder ein als "Sex" verstandenes "sechs Uhr".
+// "beim Sex" und "der Sex war" meinen den schon erzählten und zählen nur, wenn es sonst keinen gibt
+function sexStellen(da, { wort, nein, bezug }) {
+  const alle = [...da.matchAll(wort)].map(m => ({ pos: m.index, ende: m.index + m[0].length, vor: da.slice(0, m.index) })).filter(x => !nein.test(' ' + x.vor.split(' ').slice(-6).join(' ') + '|' + da.slice(x.pos, x.ende + 40)));
+  const neu = alle.filter(x => !bezug.test(x.vor)), l = neu.length ? neu : alle.slice(0, 1);
+  return l.map(({ pos, ende }, i) => ({ pos, ende, von: i ? Math.max(l[i - 1].ende, da.lastIndexOf(' ', pos - 20)) : 0, bis: l[i + 1] ? Math.max(ende, da.lastIndexOf(' ', l[i + 1].pos - 20)) : da.length }));
+}
+const FREI_SEX = /(?<= )(?:sex|geschlechtsverkehr|(?:miteinander|mit (?:ihm|ihr|(?:meine[mr]|dem|der) (?:freund|freundin|mann|frau|partner|partnerin))) geschlafen|liebe gemacht|gevögelt|gefickt)(?= )/g;
+const FREI_SEX_NEIN = / (?:kein\p{L}*|nicht|ohne|nie|um|gegen|halb|viertel|(?:lust|bock) auf) \|| nicht \p{L}+ \|(?!sex)| (?:will|wollte\p{L}*|möchte\p{L}*|werde|würde\p{L}*) (?:\p{L}+ ){0,3}\||\|sex (?:uhr|(?:hatte|hatten|gab|gabs) (?:\p{L}+ ){0,2}(?:keinen|nicht) )/u;
 // "kurz danach", "eine Stunde später", "davor", "nach dem Essen": Minuten ab der zuletzt genannten Zeit. Ohne Zahl nur grob, die App zeigt die Uhrzeit zum Ändern
 const FREI_ZEHN = { ein: 1, eine: 1, einer: 1, anderthalb: 1.5, eineinhalb: 1.5, paar: 0 }, FREI_DAUER = '(?:(halbe|halben|viertel|dreiviertel) ?stunde|(\\d{1,2}|\\p{L}+) (minuten?|stunden?)) ';
-const FREI_REL = new RegExp(`(?<= )(?:${FREI_DAUER})?(?:(kurz|gleich|direkt|sofort|unmittelbar|bald) )?(danach|darauf|drauf|später|anschließend|hinterher|dann|davor|vorher|dabei|währenddessen|gleichzeitig|(?:nach|vor|bei) (?:dem|der) (?:essen|trinken|kaffee|tee|espresso|klo|toilette)|(?:nachm|vorm|beim) (?:essen|trinken|kaffee|tee|espresso|klo))(?= )`, 'gu');
+const FREI_REL = new RegExp(`(?<= )(?:${FREI_DAUER})?(?:(kurz|gleich|direkt|sofort|unmittelbar|bald) )?(danach|darauf|drauf|später|anschließend|hinterher|dann|davor|vorher|dabei|währenddessen|gleichzeitig|(?:nach|vor|bei) (?:dem|der) (?:essen|trinken|kaffee|tee|espresso|klo|toilette|sex)|(?:nachm|vorm|beim) (?:essen|trinken|kaffee|tee|espresso|klo|sex))(?= )`, 'gu');
 function versatz(worte) {
   const m = [...worte.matchAll(FREI_REL)].filter(x => x[1] || x[2] || x[4] || !/^dr?a?rauf$|^drauf$/.test(x[5])).at(-1); if (!m) return null;
   if (/^(dabei|währenddessen|gleichzeitig|bei)/.test(m[5])) return 0;
@@ -190,13 +201,13 @@ function versatz(worte) {
 // Alles, was an der deutschen Sprache hängt. EN.FREI in englisch.js hat dieselben Felder
 const FREI = {
   regel: FREI_REGEL, beispiele: FREI_BEISPIELE, vorher: text => text.replace(/\b(\d{1,2})\.(\d\d)(?= ?uhr)/gi, '$1:$2'), // 9.30 Uhr
-  arten: { Körper: 'k', Gefühl: 'g', Stimmung: 'stimmung', Essen: 'essen', Medikament: 'med', Verdauung: 'stuhl' },
+  arten: { Körper: 'k', Gefühl: 'g', Stimmung: 'stimmung', Essen: 'essen', Medikament: 'med', Verdauung: 'stuhl', Sex: 'sex' },
   // [Name in der Antwort, gespeicherter Name]
   namen: { k: FREI_KOERPER.map(n => [n, n]), g: FREI_GEFUEHL.map(n => [n, n]) }, stimmung: FREI_STIMMUNG, stufen: ['leicht', 'mittel', 'stark'], stark: FREI_STARK, zahl: FREI_ZAHL,
   // Verneintes: "kein" im Zitat oder direkt davor
   verneint: (vor, z) => / kein(e|en|er|erlei)? /.test(' ' + vor.split(' ').slice(-2).join(' ') + z),
   mitTag: mitTagDe, uhr: FREI_UHR, uhrKern: x => x.replace(/^(um|gegen) /, '').replace(/ uhr.*/, ''), nichtUhr: / (kein\p{L}*|nicht|nichts|will|muss|werde|möchte|morgen) /u, gegessen: / (gegessen|gesessen|getrunken) /,
-  klo: kloStellen, versatz, jetzt: / (jetzt|gerade|aktuell|inzwischen|noch) /,
+  klo: kloStellen, sex: { wort: FREI_SEX, nein: FREI_SEX_NEIN, bezug: / (?:der|beim|vom|nachm|vorm|(?:nach|vor|bei) dem) $/ }, schutz: /(?:(?:ohne|kein\p{L}*|mit) )?(?:kondom\p{L}*|gummi|verhütung)(?: (?:nicht|vergessen|gerissen|geplatzt|abgerutscht))?|(?:nicht )?(?:un)?geschützt|(?:nicht )?verhütet/gu, versatz, jetzt: / (jetzt|gerade|aktuell|inzwischen|noch) /,
   // "hab das gegessen" ohne Lebensmittel, oft als "gesessen" verstanden
   ohneNamen: da => / hab(e|en)?( gerade| vorhin| eben)? (das|es|was|etwas)( gerade| vorhin| eben| auch| schon)* gegessen /.test(da.replace(/gesessen/g, 'gegessen')),
 };
@@ -217,7 +228,7 @@ function haengeAn(l, da, { versatz, jetzt }) {
   }
 }
 function pruefeFrei(antwort, text, P) {
-  const { mitTag } = P, da = glatt(text), l = [], uhren = [], schon = new Set(), leer = x => !x || x === '-';
+  const { mitTag } = P, da = glatt(text), l = [], uhren = [], schon = new Set(), sex = sexStellen(da, P.sex), leer = x => !x || x === '-';
   const gesagt = x => glatt(x).trim() && da.includes(glatt(x));
   const belegt = x => (x.toLowerCase().match(/\p{L}{3,}/gu) || []).some(w => da.includes(w.slice(0, 4)));
   for (const roh of String(antwort || '').split('\n')) {
@@ -225,7 +236,8 @@ function pruefeFrei(antwort, text, P) {
     const [wort, was, zusatz, wann, zitat] = f, z = glatt(zitat), art = Object.hasOwn(P.arten, wort) && P.arten[wort];
     if (!leer(wann)) uhren.push(glatt(wann));
     if (leer(was) || was.length > 200 || leer(zitat) || !gesagt(zitat)) continue;
-    if (P.verneint(da.slice(0, da.indexOf(z) + 1), z)) continue;
+    // Verneintes prüft sexStellen selbst, "kein Kondom" und "keine Schmerzen" gehören dazu
+    if (art !== 'sex' && P.verneint(da.slice(0, da.indexOf(z) + 1), z)) continue;
     const zeit = !leer(wann) && glatt(wann).trim().split(' ').every(w => da.includes(` ${w} `)) ? { wann: mitTag(wann, da) } : {}; let x = null;
     if (art === 'k' || art === 'g') {
       const side = art, fest = P.namen[side].find(([n]) => n.toLowerCase() === was.toLowerCase())?.[1];
@@ -242,15 +254,23 @@ function pruefeFrei(antwort, text, P) {
       const passt = !leer(zusatz) && zusatz.length <= 40 && glatt(zusatz).trim().split(' ').every(w => da.includes(w) || P.zahl[w] && da.includes(' ' + P.zahl[w]));
       x = { kind: 'med', name: was, ...(passt && { dose: zusatz }) };
     } else if (art === 'stuhl') x = { kind: 'stuhl', worte: gesagt(was) && !z.includes(glatt(was)) ? zitat + ' ' + was : zitat };
+    else if (art === 'sex') {
+      const wo = da.indexOf(z), s = sex.find(s => s.pos < wo + z.length + 25 && s.ende > wo - 25 && !s.worte);
+      if (s) Object.assign(s, zeit, { worte: [zitat, ...was.split(',').filter(gesagt)].join(', ') });
+      continue;
+    }
     if (!x) continue;
     const k = x.kind === 'stimmung' ? x.kind : JSON.stringify([x.kind, x.name, x.teile, x.worte, zeit.wann]);
     if (!schon.has(k)) { schon.add(k); l.push({ ...x, ...zeit, pos: da.indexOf(z), ende: da.indexOf(z) + z.length }); }
   }
   for (const { pos, ende, worte } of P.klo(da)) if (!l.some(x => x.kind === 'stuhl' && x.pos < ende + 25 && x.ende > pos - 25)) l.push({ kind: 'stuhl', worte, pos, ende });
+  // Was zum Schutz gesagt wurde, kommt aus dem Text, auch wenn die KI es weglässt
+  for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann } of sex) l.push({ kind: 'sex', worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
   // Uhrzeiten, zu denen keine Zeile kam: Essen ohne Namen wird nachgefragt, der Rest geht als offen zurück, damit nichts still verschwindet
   for (const u of uhrTeile(da, P.uhr)) {
     if (!u.worte || uhren.some(x => x.includes(` ${P.uhrKern(u.wann)} `)) || P.nichtUhr.test(` ${u.worte} `)) continue;
-    if (l.some(x => x.kind === 'stuhl' && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30)) { l.find(x => x.kind === 'stuhl' && !x.wann && x.pos >= u.ende).wann = mitTag(u.wann, da); continue; }
+    const nah = l.find(x => ['stuhl', 'sex'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
+    if (nah) { nah.wann = mitTag(u.wann, da); continue; }
     l.push(P.gegessen.test(` ${u.worte} `) ? { kind: 'essen', teile: [], wann: mitTag(u.wann, da), pos: u.pos, ende: u.ende } : { kind: 'offen', worte: u.worte, wann: mitTag(u.wann, da), pos: u.pos, ende: u.ende });
   }
   // Gegessen, ohne zu sagen was, übersieht das Modell gern. Die App fragt dann, was es war
