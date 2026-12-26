@@ -33,7 +33,10 @@ const heute = () => Z.tag(new Date()), neueId = () => Date.now().toString(36) + 
 // Ist Unslip in den Einstellungen aus, bleiben dessen Einträge gespeichert, zählen aber nirgends mit
 const mitUnslip = () => meta('unslip').an !== false;
 const log = () => { const u = mitUnslip(); return db.sammlung('log').filter(e => e.t && !isNaN(new Date(e.t)) && (u || !e.id.startsWith('unslip-'))).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.id < b.id ? -1 : 1); };
-const meta = k => { const { id, ...d } = db.sammlung('meta').find(d => d.id === k) || {}; return d; };
+// metaFest: In der Fahrt wird für jeden Tag die Phase gefragt. Damit dann nicht jedes Mal alle Einträge durchsucht werden, gilt dort der Stand vom Start
+let metaFest = null;
+const liesMeta = k => { const { id, ...d } = db.sammlung('meta').find(d => d.id === k) || {}; return d; };
+const meta = k => metaFest ? metaFest[k] ||= liesMeta(k) : liesMeta(k);
 const mitZyklus = () => !!meta('zyklus').an, perioden = () => meta('perioden');
 // Schwangerschaft: lauf ist der Termin, solange der Modus an ist. Frühere bleiben als Zeitraum, damit sie nicht als Zyklus zählen
 const G = Schwanger, lauf = () => meta('schwanger').lauf?.termin || null, zeiten = () => G.zeiten(meta('schwanger'));
@@ -278,7 +281,7 @@ function springe(t) {
 function drift() {
   const l = log().filter(e => new Date(e.t) <= Date.now()), p = mitZyklus() ? perioden() : {}, marken = {}; if (!l.length) return;
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
-  if (rede) redeFertig(); S.wahl = null; app.inert = true;
+  if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({
     log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [augen(n), MUND[n - 1]], faerbe,
     tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
@@ -287,7 +290,7 @@ function drift() {
     kopf: t => { const k = titelTag(t); return [k, phasenText(t, phase(t), k)]; },
     karte: e => `<b>${E(wort(e))}${e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>${mehr(e)}`,
     // Zurück in der Timeline steht man an dem Tag, bis zu dem man gefahren ist
-    zu: (t, von) => { app.inert = false; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); },
+    zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); },
   });
 }
 
