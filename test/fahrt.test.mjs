@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-for (const f of ['zyklus', 'fahrt']) await import(`../public/${f}.js`);
+for (const f of ['zyklus', 'daten', 'fahrt']) await import(`../public/${f}.js`);
 const { Fahrt } = globalThis, um = (tag, zeit) => new Date(`${tag}T${zeit}:00`).toISOString();
 // Erfundene Einträge, aufsteigend nach Zeit
 const LOG = [
@@ -28,11 +28,39 @@ test('Körper liegt links, Gefühl rechts, Essen und Medizin in der Mitte, die S
   assert.equal(tage[2].mond.id, 'b'); assert.equal(tage[0].mond, null);
   for (const l of Object.values(je)) assert.ok(Math.abs(l.x) <= 1);
 });
-test('Die Welle hebt sich, wo etwas war, und Starkes hebt sie höher', () => {
+test('Unter jeder Beschwerde steht ein Berg, Starkes hebt ihn höher, Gutes hebt nichts', () => {
   const { tage } = Fahrt.baue(LOG), t = tage[1], stark = t.lichter.find(l => l.e.id === 'c'), leicht = t.lichter.find(l => l.e.id === 'd');
+  assert.ok(stark.hoch > leicht.hoch && leicht.hoch > 0);
   assert.ok(Fahrt.hoehe(t, stark.x) > Fahrt.hoehe(t, leicht.x));
-  assert.ok(Fahrt.hoehe(t, leicht.x) > 2 * Math.abs(Fahrt.hoehe(t, 0)));
   assert.ok(t.gipfel >= stark.hoch);
+  const gut = Fahrt.baue([{ id: 'g', t: um('2026-04-02', '10:00'), kind: 'symptom', side: 'g', name: 'Gut gelaunt', level: 3 }, { id: 'e', t: um('2026-04-02', '12:00'), kind: 'essen', name: 'Brot' }]).tage[0];
+  assert.deepEqual(gut.lichter.map(l => l.hoch), [0, 0]);
+});
+test('Ein ruhiger, guter Tag ist eine flache Welle, ein heftiger türmt sich auf', () => {
+  const tag = (stimmung, n) => Fahrt.baue([{ id: 's', t: um('2026-04-03', '21:00'), kind: 'stimmung', level: stimmung }, ...Array.from({ length: n }, (_, i) => ({ id: 'k' + i, t: um('2026-04-03', '1' + i + ':00'), kind: 'symptom', side: 'k', name: 'Test', level: 3 }))]).tage[0];
+  const hub = t => { let a = 1, b = -1; for (let x = -1.5; x <= 1.5; x += .01) { const y = Fahrt.hoehe(t, x); a = Math.min(a, y); b = Math.max(b, y); } return [b - a, b]; };
+  const still = tag(5, 0), mittel = tag(3, 1), sturm = tag(1, 4);
+  assert.equal(still.r, 0); assert.ok(sturm.r > .9); assert.ok(mittel.r > still.r && mittel.r < sturm.r);
+  assert.ok(hub(still)[0] < .04, 'stille See ist fast glatt');
+  assert.ok(hub(sturm)[1] > 5 * hub(still)[1]);
+  // auch ohne Berge, nur durch schlechte Stimmung, geht die See höher
+  assert.ok(hub(tag(1, 0))[0] > 2 * hub(still)[0]);
+});
+test('Aufruhr: Beschwerden und schwere Gefühle zählen, gute Gefühle, Essen und Medizin nicht', () => {
+  const D = globalThis.DATEN, e = (kind, x = {}) => ({ kind, ...x });
+  assert.equal(D.last(e('symptom', { side: 'k', name: 'Test', level: 3 }), null), 3);
+  assert.equal(D.last(e('symptom', { side: 'k', name: 'Test' }), null), 2);
+  assert.equal(D.last(e('symptom', { side: 'g', name: 'Wut', level: 1 }), 5), 1);
+  assert.equal(D.last(e('symptom', { side: 'g', name: 'Gut gelaunt', level: 3 }), 1), 0);
+  for (const k of ['essen', 'med', 'stimmung', 'unslip']) assert.equal(D.last(e(k, { name: 'Test', level: 1 }), 1), 0, k);
+  assert.equal(D.last(e('stuhl', { typ: 4 }), null), 0); assert.equal(D.last(e('stuhl', { typ: 7 }), null), 1);
+  // ein eigenes Gefühl zählt nur, wenn die Stimmung des Tages nicht gut war
+  assert.equal(D.last(e('symptom', { side: 'g', name: 'Erfunden' }), 5), 0); assert.equal(D.last(e('symptom', { side: 'g', name: 'Erfunden' }), 2), 1);
+  for (const n of D.ruhig) assert.ok(D.gefuehl.includes(n), n);
+  assert.equal(D.aufruhr([]), 0); assert.equal(D.aufruhr([e('stimmung', { level: 5 }), e('essen', { name: 'Brot' })]), 0);
+  assert.ok(D.aufruhr([e('stimmung', { level: 1 })]) > D.aufruhr([e('stimmung', { level: 3 })]));
+  const viel = Array.from({ length: 30 }, () => e('symptom', { side: 'k', name: 'Test', level: 3 }));
+  assert.ok(D.aufruhr([e('stimmung', { level: 1 }), ...viel]) <= 1 && D.aufruhr(viel) > .95);
 });
 test('Mehrere Einträge einer Seite stehen nebeneinander, der spätere weiter außen', () => {
   const l = ['08:00', '12:00', '18:00', '21:00'].map((z, i) => ({ id: 'k' + i, t: um('2026-04-01', z), kind: 'symptom', side: 'k', name: 'Test', level: 2 }));

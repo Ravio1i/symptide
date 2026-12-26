@@ -1,9 +1,10 @@
 // Drift: eine Fahrt durch die eigene Vergangenheit, gezeichnet als Gezeiten. Jeder Tag ist eine Welle, die auf einen zurollt.
-// Wo etwas war, hebt sie sich: Körper links, Gefühl rechts, je stärker, desto höher. Der Kamm trägt die Farbe der Stimmung,
-// die Stimmung selbst steht als Mond darüber, Essen und Medizin sind kleine Lichter in der Mitte.
+// Ihre Höhe ist der Aufruhr des Tages (DATEN.aufruhr): Ein ruhiger, guter Tag ist eine flache, glatte Welle, in der sich der Mond spiegelt,
+// ein heftiger türmt sich auf, wird kabbelig und trägt Gischt. Unter jeder Beschwerde steht ein eigener Berg, Körper links, Gefühl rechts.
+// Der Kamm trägt die Farbe des Gefühls, die Stimmung steht als Mond darüber, Essen und Medizin sind kleine Lichter in der Mitte.
 // baue() legt nur die Strecke fest und läuft auch ohne Browser. auf() zeichnet sie auf eine Leinwand, ohne fremde Bibliothek
 globalThis.Fahrt = (() => {
-  const Z = Zyklus, ABSTAND = .36, VORN = .2, WEIT = 9, BODEN = .7, MUTE = '#D5D1EC', TREIBEN = .06, EILE = 8;
+  const Z = Zyklus, D = DATEN, ABSTAND = .36, VORN = .2, WEIT = 7.5, BODEN = .7, MUTE = '#D5D1EC', TREIBEN = .06, EILE = 8;
   const ort = e => e.kind === 'stimmung' ? 'o' : ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? e.side === 'g' ? 'g' : 'k' : 'u';
 
   // log: Einträge aufsteigend nach Zeit. marken: { Tag: Text }, etwa der Beginn einer Periode.
@@ -15,20 +16,24 @@ globalThis.Fahrt = (() => {
     for (const t of Object.keys(marken)) je[t] ||= [];
     let s = VORN, vor = null;
     for (const t of Object.keys(je).sort().reverse()) {
-      const l = je[t], pause = vor ? Z.abstand(t, vor) - 1 : 0, nach = { k: [], g: [], u: [], o: [] }, lichter = [];
+      const l = je[t], pause = vor ? Z.abstand(t, vor) - 1 : 0, nach = { k: [], g: [], u: [], o: [] }, lichter = [], r = D.aufruhr(l), laune = l.findLast(e => e.kind === 'stimmung')?.level || null;
+      // Nur was belastet, hebt einen Berg. Gutes und Unauffälliges liegt als Licht auf der Welle
+      const berg = e => { const n = D.last(e, laune); return n ? (.06 + n * .055) * (.7 + .5 * r) : 0; };
       if (vor) s += ABSTAND + Math.min(.3, pause * .04);
       for (const e of l) nach[ort(e)].push(e);
-      for (const o of ['k', 'g']) nach[o].forEach((e, j) => lichter.push({ e, ort: o, reihe: j, x: (o === 'k' ? -1 : 1) * (.16 + (j + .5) / Math.max(nach[o].length, 3) * .8), hoch: .1 + (e.kind === 'symptom' && e.level || 2) * .07 }));
+      for (const o of ['k', 'g']) nach[o].forEach((e, j) => lichter.push({ e, ort: o, reihe: j, x: (o === 'k' ? -1 : 1) * (.16 + (j + .5) / Math.max(nach[o].length, 3) * .8), hoch: berg(e) }));
       nach.u.forEach((e, j) => lichter.push({ e, ort: 'u', reihe: j, x: (j - (nach.u.length - 1) / 2) * .07, hoch: 0 }));
-      tage.push({ t, s, nr: tage.length, pause, l, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, gipfel: Math.max(0, ...lichter.map(x => x.hoch)) });
+      tage.push({ t, s, nr: tage.length, pause, l, r, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, gipfel: .1 * r + .05 * r * r + Math.max(0, ...lichter.map(x => x.hoch)) });
       vor = t;
     }
     return { tage, ende: s };
   }
-  // Höhe der Welle an der Stelle x: eine leichte Dünung, und ein Berg unter jedem Eintrag
+  // Höhe der Welle an der Stelle x. Je mehr Aufruhr (tag.r), desto höher die See, desto stärker die Dünung
+  // und desto spitzer die kleinen Kämme darauf. Dazu ein Berg unter jeder Beschwerde.
   // woge schiebt die Dünung weiter, so rollt die Welle während der Fahrt
   function hoehe(tag, x, woge = 0) {
-    let y = .03 * Math.sin(x * 3.1 + tag.nr * 1.7 + woge) + .018 * Math.sin(x * 7.3 + tag.nr - woge * 1.6);
+    const r = tag.r, spitz = 1 - Math.abs(Math.sin(x * 9.5 + tag.nr * 2.3 + woge * 1.3));
+    let y = .05 * r + (.012 + .05 * r) * Math.sin(x * 3.1 + tag.nr * 1.7 + woge) + (.006 + .02 * r) * Math.sin(x * 7.3 + tag.nr - woge * 1.6) + .05 * r * r * spitz * Math.sqrt(spitz);
     for (const l of tag.lichter) if (l.hoch) { const q = (x - l.x) / .085; if (q > -3 && q < 3) y += l.hoch * Math.exp(-q * q); }
     return y;
   }
@@ -59,11 +64,11 @@ globalThis.Fahrt = (() => {
     const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches, { tage, ende } = baue(o.log, o.marken), max = Math.max(0, ende - VORN + .06);
     const el = document.createElement('div'); el.id = 'fahrt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T`Drift`);
     el.innerHTML = `<canvas aria-hidden="true"></canvas><header><div><h1 class="h1" id="ftag"></h1><div class="lab ac" id="fphase"></div></div><button type="button" class="rund" data-fzu aria-label="${T`Drift verlassen`}">${icon('zu')}</button></header>
-    <div class="spalten lab"><span>${T`Körper`}</span><span>${T`Gefühl`}</span></div><div class="funten"><div class="card infos" id="fkarte" hidden></div><p class="cap" id="fhinweis">${T`Zieh nach unten, um in die Vergangenheit zu fahren.`}</p><button type="button" class="flauf" data-flauf aria-pressed="false" aria-label="${T`Treiben lassen`}">${icon('los')}</button></div>`;
+    <div class="spalten lab"><span>${T`Körper`}</span><span>${T`Gefühl`}</span></div><div class="funten"><div class="card infos" id="fkarte" hidden></div><p class="cap" id="fhinweis">${T`Zieh nach unten, um in die Vergangenheit zu fahren.`}<br>${T`Ruhige Tage sind flache Wellen, heftige türmen sich auf.`}</p><button type="button" class="flauf" data-flauf aria-pressed="false" aria-label="${T`Treiben lassen`}">${icon('los')}</button></div>`;
     document.body.append(el); document.body.classList.add('faehrt');
-    const cv = el.querySelector('canvas'), c = cv.getContext('2d'), hol = s => el.querySelector(s);
+    const cv = el.querySelector('canvas'), c = cv.getContext('2d', { alpha: false }), hol = s => el.querySelector(s);
     const start = tage.find(x => x.t <= o.start) || tage[tage.length - 1];
-    let b = 0, h = 0, dpr = 1, F = 300, hor = 300, cx = 150, W = 180, cam = Math.min(max, Math.max(0, start.s - VORN)), v = 0, zieht = null, laeuft = false, rahmen = 0, zuletzt = 0, tag = null, gefaerbt = null, farbZeit = 0, wahl = null, treffer = [], kopfUnten = 100, woge = 0, schwenk = 0, neig = 0;
+    let b = 0, h = 0, dpr = 1, F = 300, hor = 300, cx = 150, W = 180, cam = Math.min(max, Math.max(0, start.s - VORN)), v = 0, zieht = null, laeuft = false, rahmen = 0, zuletzt = 0, tag = null, gefaerbt = null, farbZeit = 0, wahl = null, treffer = [], kopfUnten = 100, woge = 0, schwenk = 0, neig = 0, grund = null;
     if (!ruhig && cam > .3) { cam -= .25; v = .4; }
 
     const sterne = Array.from({ length: 150 }, () => ({ x: Math.random() * 10 - 5, y: Math.random() * 5 - 4.6, z: Math.random() * 24, g: Math.random() < .25 ? 1.6 : 1 }));
@@ -105,27 +110,35 @@ globalThis.Fahrt = (() => {
     const breit = d => W * (.46 + .54 * Math.min(1.25, .7 / d)), mitte = d => cx + schwenk * .7 / d;
     // unten: bis wohin der Körper gefüllt wird. Was die nächste Welle ohnehin zudeckt, wird nicht gemalt. vt, vd: die Welle davor
     function welle(t, d, a, unten, vt, vd) {
-      const s = stil(t), y0 = hor + BODEN * F / d, m = F / Math.max(d, .62), nah = grenze((1.02 - d) / .16) * grenze((d - .5) / .1), mondA = t.mond ? grenze((2 - d) / .5) * grenze((d - .5) / .1) : 0, gr = Math.min(1.25, .7 / d), schritt = d > 3 ? 12 : 6;
+      const s = stil(t), y0 = hor + BODEN * F / d, m = F / Math.max(d, .62), nah = grenze((1.02 - d) / .16) * grenze((d - .5) / .1), mondA = t.mond ? grenze((2 - d) / .5) * grenze((d - .5) / .1) : 0, gr = Math.min(1.25, .7 / d), schritt = d > 3 ? 14 : d > 1.4 ? 9 : 6;
       const Wd = breit(d), mx = mitte(d), kamm = rgb(s.kamm);
       // Körper der Welle deckt alles dahinter zu, der Kamm leuchtet im Gefühl des Tages
       c.globalAlpha = Math.min(1, a * 1.6); c.beginPath(); c.moveTo(-4, unten);
       for (let px = -4; px <= b + schritt; px += schritt) c.lineTo(px, y0 - hoehe(t, (px - mx) / Wd, woge) * m);
       c.lineTo(b + schritt, unten); c.closePath(); c.fillStyle = s.bg; c.fill();
       c.globalAlpha = a;
-      if (d < 5) {
+      if (d < 3.4) {
         // Licht von oben: der Hang unter dem Kamm ist hell, zum Tal hin fällt er in den Schatten der nächsten Welle
         const oben = y0 - (t.gipfel + .05) * m, tal = Math.min(unten, y0 + .5 * m), lauf = c.createLinearGradient(0, oben, 0, tal), k = (y0 - oben) / (tal - oben);
         lauf.addColorStop(0, css(kamm, .3)); lauf.addColorStop(Math.min(.98, k + .12), css(kamm, .1)); lauf.addColorStop(1, 'rgba(3,2,14,.42)');
         c.fillStyle = lauf; c.fill();
         // Netz über die Fläche: Linien laufen vom Kamm nach vorn zur nächsten Welle
-        if (vt && d < 3.2) {
+        if (vt && d < 2.4) {
           const Wv = breit(vd), mv = mitte(vd), yv = hor + BODEN * F / vd, mvh = F / Math.max(vd, .62);
           c.strokeStyle = css(kamm, .16); c.lineWidth = 1; c.beginPath();
           for (let x = -1.8; x <= 1.81; x += .2) { c.moveTo(mx + x * Wd, y0 - hoehe(t, x, woge) * m); c.lineTo(mv + x * Wv, yv - hoehe(vt, x, woge) * mvh); }
           c.stroke();
         }
         c.beginPath(); for (let px = -4; px <= b + schritt; px += schritt) c.lineTo(px, y0 - hoehe(t, (px - mx) / Wd, woge) * m);
-        c.strokeStyle = css(kamm, .22); c.lineWidth = Math.min(9, 5 / d); c.lineJoin = 'round'; c.stroke();
+        if (d < 1.9) { c.strokeStyle = css(kamm, .22); c.lineWidth = Math.min(9, 5 / d); c.lineJoin = 'round'; c.stroke(); }
+        // Stille See spiegelt den Mond, raue trägt Gischt auf den Kämmen
+        if (t.mond && t.r < .4 && d < 2.2) { const R = 34 * gr; c.globalAlpha = a * (.4 - t.r) * 1.1; c.drawImage(schein(s.mond), mx - R, y0 - hoehe(t, 0, woge) * m + 2, R * 2, R * 5); c.globalAlpha = a; }
+        if (t.r > .45 && d < 2.6) {
+          c.fillStyle = '#fff'; c.globalAlpha = a * (t.r - .45) * 1.5; const g = Math.max(.7, 1.1 / d); c.save(); c.beginPath();
+          for (let i = -14; i <= 14; i++) { const x = (i + .5 * Math.sin(i * 7.1 + t.nr)) / 11, px = mx + x * Wd; if (px < -5 || px > b + 5) continue; const y = y0 - hoehe(t, x, woge) * m - 3 * g - (i * i * 7 + t.nr * 3) % 5 * g; c.moveTo(px + g, y); c.arc(px, y, g, 0, 7); c.moveTo(px + 6 * g, y - 3 * g); c.arc(px + 5 * g, y - 3 * g, g * .7, 0, 7); }
+          c.fill(); c.restore(); c.globalAlpha = a;
+          c.beginPath(); for (let px = -4; px <= b + schritt; px += schritt) c.lineTo(px, y0 - hoehe(t, (px - mx) / Wd, woge) * m);
+        }
       } else { c.beginPath(); for (let px = -4; px <= b + schritt; px += schritt) c.lineTo(px, y0 - hoehe(t, (px - mx) / Wd, woge) * m); }
       c.strokeStyle = t.marke ? '#FF9DB0' : s.kamm; c.lineWidth = Math.max(.8, Math.min(2.6, 2.2 / d)); c.lineJoin = 'round'; c.stroke();
       if (nah || mondA) fertig(t);
@@ -173,7 +186,9 @@ globalThis.Fahrt = (() => {
     function bild() {
       if (!b) return;
       const eile = ruhig ? 0 : Math.min(1.6, Math.abs(v) * .5);
-      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, b, h);
+      // Der Himmel wird hier gemalt und wechselt weich von Phase zu Phase. Die Seite dahinter bleibt in Ruhe, das hält die Fahrt flüssig
+      const ziel = rgb(stil(tag || tagBei(tage, cam + VORN + .12)).bg); grund ||= ziel; grund = grund.map((x, i) => Math.abs(ziel[i] - x) < .6 ? ziel[i] : x + (ziel[i] - x) * .09);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1; c.fillStyle = css(grund.map(Math.round)); c.fillRect(0, 0, b, h);
       // Sterne ziehen vorbei, bei schneller Fahrt als Striche
       c.strokeStyle = c.fillStyle = '#fff'; c.lineCap = 'round';
       for (const st of sterne) {
@@ -197,8 +212,9 @@ globalThis.Fahrt = (() => {
     // Kopfzeile und Himmel folgen dem Tag, in dem man gerade ist. Bei sehr schneller Fahrt wechselt die Farbe nicht bei jedem Ring
     function stand(sicher) {
       const t = tagBei(tage, cam + VORN + .12);
-      if (t !== tag) { tag = t; const [titel, phase] = o.kopf(t.t); hol('#ftag').textContent = titel; hol('#fphase').textContent = phase; }
-      if (tag !== gefaerbt && (sicher || performance.now() - farbZeit > 260)) { gefaerbt = tag; farbZeit = performance.now(); o.faerbe(stil(tag).hex); }
+      if (t !== tag) { tag = t; const [titel, phase] = t.kopf ||= o.kopf(t.t); hol('#ftag').textContent = titel; hol('#fphase').textContent = phase; hol('#fphase').style.color = stil(t).ac; }
+      // Die Farben der Seite ziehen erst nach, wenn die Fahrt steht
+      if (sicher && tag !== gefaerbt) { gefaerbt = tag; o.faerbe(stil(tag).hex); }
       if (wahl && Math.abs((wahl.tag || wahl).s - cam - VORN) > .55) waehle(null);
     }
     function takt(jetzt) {
@@ -208,7 +224,7 @@ globalThis.Fahrt = (() => {
         cam += v * dt; neig *= Math.exp(-dt * 3);
         if (cam <= 0 || cam >= max) { cam = Math.min(max, Math.max(0, cam)); v = 0; if (laeuft) treibe(false); }
       }
-      const weiter = zieht || laeuft || Math.abs(v) > .001 || Math.abs(neig) > .3;
+      const z = grund && rgb(stil(tag || start).bg), weiter = zieht || laeuft || Math.abs(v) > .001 || Math.abs(neig) > .3 || z && z.some((x, i) => x !== grund[i]);
       if (!weiter) v = 0;
       stand(!weiter); bild();
       if (weiter) los();

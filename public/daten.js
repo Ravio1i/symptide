@@ -28,5 +28,22 @@ globalThis.DATEN = {
     e.kind === 'essen' ? (e.art === 'Getränk' ? 'g' : 'k') : '',
     e.kind === 'med' ? 'k' : e.kind === 'stuhl' ? 'g' : '',
     e.kind === 'stimmung' ? 'k' : e.kind === 'symptom' && e.side === 'g' ? 'g' : ''][n],
+  // Aufruhr: Wie sehr ein Tag aufgewühlt war, bestimmt die Höhe seiner Welle, in der Fahrt wie in der Timeline.
+  // Gefühle aus dieser Liste wühlen nicht auf
+  ruhig: ['Gut gelaunt'],
+  // Last eines Eintrags von 0 bis 3. Beschwerden und schwere Gefühle zählen nach ihrer Stärke, auffällige Verdauung leicht.
+  // Ein eigenes Gefühl, dessen Art die App nicht kennt, zählt nur an Tagen ohne gute Stimmung. laune: Stimmung des Tages 1 bis 5 oder null
+  last(e, laune) {
+    if (e.kind === 'stuhl') return e.typ <= 2 || e.typ >= 6 ? 1 : 0;
+    if (e.kind !== 'symptom') return 0;
+    if (e.side !== 'g') return +e.level || 2;
+    if (DATEN.ruhig.includes(e.name)) return 0;
+    return DATEN.gefuehl.includes(e.name) ? +e.level || 2 : laune >= 4 ? 0 : +e.level || 1;
+  },
+  // Aufruhr eines Tages von 0 (stille See) bis 1 (Sturm), aus der letzten Stimmung und der Last aller Einträge
+  aufruhr(l) {
+    const laune = l.findLast(e => e.kind === 'stimmung')?.level || null, last = 1 - Math.exp(-l.reduce((s, e) => s + DATEN.last(e, laune), 0) / 5);
+    return laune ? Math.min(1, (5 - laune) / 8 + .65 * last) : last;
+  },
   bristol: ['einzelne feste Klümpchen', 'wurstförmig, klumpig', 'wurstförmig, rissig', 'glatt und weich', 'weiche Klümpchen', 'breiig, fransige Ränder', 'flüssig, ohne feste Teile'],
 };

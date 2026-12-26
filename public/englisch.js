@@ -33,7 +33,7 @@ globalThis.ENGLISCH = {
     'Schwangerschaft': 'Pregnancy', 'Zyklus': 'Cycle',
     // Drift
     'Drift': 'Drift', 'Drift: durch deine Vergangenheit fahren': 'Drift: travel through your past', 'Drift verlassen': 'Leave drift', 'Treiben lassen': 'Let it drift', 'Anhalten': 'Pause',
-    'Zieh nach unten, um in die Vergangenheit zu fahren.': 'Drag down to travel into the past.', 'Hier beginnt, was du eingetragen hast.': 'This is where your entries begin.',
+    'Zieh nach unten, um in die Vergangenheit zu fahren.': 'Drag down to travel into the past.', 'Ruhige Tage sind flache Wellen, heftige türmen sich auf.': 'Calm days are flat waves, rough ones tower up.', 'Hier beginnt, was du eingetragen hast.': 'This is where your entries begin.',
     // Kalender und Vorhersage
     'Nächste Periode': 'Next period', 'Noch keine Vorhersage': 'No prediction yet', 'Sie kommt wieder, sobald du deine nächste Periode einträgst.': 'It comes back once you log your next period.',
     'am ehesten um den {0}': 'most likely around {0}', 'in einem Tag': 'in one day', 'in {0} Tagen': 'in {0} days', 'kann jetzt jeden Tag kommen': 'could start any day now',
