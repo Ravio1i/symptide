@@ -1,0 +1,17 @@
+// App-Dateien: erst Netz, sonst Kopie. So kommt jede neue Version sofort an und die App läuft auch offline.
+// Antwortet das Netz 3 Sekunden lang nicht, kommt die Kopie.
+const C = 'symptide-1', GEDULD = 3000;
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/app.css', '/zyklus.js', '/rueckblick.js', '/daten.js', '/wissen.js', '/schwanger.js', '/gesagt.js', '/bristol.js', '/store.js', '/app.js', '/inter.woff2', '/manifest.webmanifest', '/icon-192.png'])).then(() => skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
+  const kopie = async () => await caches.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' ? await caches.match('/') : null);
+  const netz = fetch(e.request).then(async r => {
+    if (r.ok) { const k = r.clone(); await caches.open(C).then(c => c.put(e.request, k)).catch(() => {}); }
+    return r;
+  });
+  e.waitUntil(netz.catch(() => {}));
+  const warte = new Promise(f => setTimeout(f, GEDULD)).then(kopie);
+  e.respondWith(Promise.race([netz.catch(async () => await kopie() || Response.error()), warte.then(k => k || netz)]).catch(() => Response.error()));
+});

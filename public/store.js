@@ -1,0 +1,119 @@
+// Einträge liegen auf dem Server und als Kopie auf dem Gerät. Ohne Netz wird
+// hier gesammelt und später nachgereicht, damit kein Eintrag verloren geht.
+window.Konto = (() => {
+  // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
+  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', hoerer = new Set();
+  const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
+  const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
+  const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
+  const schluessel = () => Object.keys(localStorage).filter(k => k.startsWith(W)).sort();
+  let docs = lies(KOPIE, {}), ich = lies(ICH, null), nurHier = [], laeuft = null, raus = () => {}, frisch = false, nr = 0;
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+  async function ruf(m, pfad, body, ms = 15000) {
+    const kopf = body ? { 'content-type': 'application/json' } : {};
+    if (ich?.id) kopf['x-ich'] = ich.id; // Der Server lehnt ab, wenn inzwischen jemand anderes angemeldet ist
+    const r = await fetch('/api' + pfad, { method: m, headers: kopf, body: body && JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+    const o = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(o.fehler || 'server'), { status: r.status });
+    return o;
+  }
+  // Nur die genannten Felder ändern, null löscht. Genauso rechnet json_patch auf dem Server
+  const istO = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const mische = (a, b) => { if (!istO(b)) return b; const o = istO(a) ? { ...a } : {}; for (const k in b) if (b[k] === null) delete o[k]; else o[k] = mische(o[k], b[k]); return o; };
+  const setze = w => { if (w.teil) docs = { ...docs, [w.path]: mische(docs[w.path], w.teil) }; else if (w.data) docs = { ...docs, [w.path]: w.data }; else { docs = { ...docs }; delete docs[w.path]; } };
+  const wartet = () => [...schluessel().map(k => ({ k, ...lies(k, {}) })), ...nurHier].filter(w => w.path && (!w.ich || !ich || w.ich === ich.id));
+  wartet().forEach(setze);
+
+  const melde = () => { merke(KOPIE, docs); hoerer.forEach(f => f()); };
+  async function abgleich() {
+    for (let w; (w = wartet()[0]);) {
+      const { k, ich: _, ...x } = w;
+      try { await (w.data || w.teil ? ruf('PUT', '/doc', x) : ruf('DELETE', '/doc', x)); }
+      catch (e) { if (e.status !== 400) throw e; } // ungültiges würde sonst alles Weitere aufhalten
+      if (k) weg(k); else nurHier = nurHier.filter(n => n !== w);
+    }
+    const neu = await ruf('GET', '/all');
+    ich = neu.ich; merke(ICH, ich); weg(ZU); docs = neu.docs; wartet().forEach(setze); frisch = true; melde();
+  }
+  // Immer nur ein Abgleich gleichzeitig, auch über mehrere Fenster
+  const einzeln = f => navigator.locks ? navigator.locks.request('symptide-abgleich', f) : f();
+  // Abgemeldet: Die Kopie verschwindet, Ungesendetes bleibt verdeckt liegen, bis dieselbe Person wieder da ist
+  const sperre = () => { docs = {}; frisch = false; weg(KOPIE); merke(ZU, 1); };
+  const versuch = () => laeuft ??= einzeln(abgleich).finally(() => { laeuft = null; });
+  const zu = e => e.status === 401 || e.status === 409;
+  // Bleibt etwas liegen, kommt von selbst ein neuer Versuch: nach 3 Sekunden, dann immer seltener bis einmal pro Minute
+  let wieder = 0, pause = 3000;
+  const sync = () => versuch().then(() => { pause = 3000; return true; }, e => {
+    if (zu(e)) { sperre(); raus(); }
+    else if (wartet().length) { clearTimeout(wieder); wieder = setTimeout(sync, pause); pause = Math.min(pause * 2, 6e4); }
+    return false;
+  });
+  let spaeter = 0;
+  function aendere(w, warte = 0) {
+    setze(w);
+    const x = { ...w, ich: ich?.id }, k = W + Date.now().toString(36).padStart(9, '0') + '-' + String(nr++).padStart(5, '0') + '-' + Math.random().toString(36).slice(2, 6);
+    let ok = merke(k, x);
+    if (!ok) { weg(KOPIE); ok = merke(k, x); } // Ungesendetes ist wichtiger als die Kopie
+    if (!ok) nurHier.push(x);
+    melde();
+    clearTimeout(spaeter); spaeter = setTimeout(() => (laeuft || Promise.resolve()).then(sync, sync), warte);
+    return ok;
+  }
+  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ICH, ZU, ...schluessel()].forEach(weg); };
+  // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
+  const drin = r => { const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
+  addEventListener('online', sync);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  addEventListener('storage', e => { if (e.key?.startsWith(W) && e.newValue) { const w = JSON.parse(e.newValue); if (!w.ich || w.ich === ich?.id) { setze(w); hoerer.forEach(f => f()); } } });
+
+  return {
+    sync, setze: (path, data) => aendere({ path, data }), loesche: path => aendere({ path, data: null }),
+    // teil enthält nur die geänderten Felder, damit ein altes Gerät nichts Neueres überschreibt
+    ergaenze: (path, teil, warte) => aendere({ path, teil }, warte),
+    beobachte: f => { hoerer.add(f); f(); },
+    sammlung: k => Object.entries(docs).filter(([p]) => p.startsWith(k + '/')).map(([p, d]) => ({ ...d, id: p.slice(k.length + 1) })),
+    ich: () => ich || {},
+    offen: () => wartet().length,
+    // Hat dieses Gerät seit dem Öffnen den Stand vom Server? Erst dann darf die App von selbst etwas ändern
+    frisch: () => frisch,
+    // true angemeldet, false abgemeldet, null ohne Netz und keine Kopie, die gezeigt werden darf
+    async start(beiAbmeldung) {
+      raus = beiAbmeldung;
+      if (ich && !lies(ZU, 0) && Object.keys(docs).length) { sync(); return true; } // Kopie sofort zeigen, Abgleich läuft daneben
+      try { await versuch(); return true; }
+      catch (e) { if (zu(e)) { sperre(); return false; } return null; }
+    },
+    // Beim Startcode kommt der neue eigene Code zurück, sonst nichts
+    async code(code) { const r = await ruf('POST', '/code', { code }); drin(r); ich ??= { id: r.ich }; return r.code; },
+    async login() {
+      const { challenge } = await ruf('POST', '/login/start', {});
+      const c = await navigator.credentials.get({ publicKey: { challenge: unb64(challenge), userVerification: 'required', rpId: location.hostname } });
+      return drin(await ruf('POST', '/login', { id: c.id, client: b64(c.response.clientDataJSON), auth: b64(c.response.authenticatorData), sig: b64(c.response.signature) }));
+    },
+    async passkey() {
+      const { challenge } = await ruf('POST', '/passkey/start', {});
+      const c = await navigator.credentials.create({ publicKey: {
+        challenge: unb64(challenge), rp: { name: 'Symptide', id: location.hostname },
+        user: { id: new TextEncoder().encode(ich.id), name: ich.name, displayName: ich.name },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } });
+      await ruf('POST', '/passkey', { id: c.id, client: b64(c.response.clientDataJSON), spki: b64(c.response.getPublicKey()), alg: c.response.getPublicKeyAlgorithm() });
+    },
+    async abmelden() {
+      await ruf('POST', '/logout', {});
+      leere();
+    },
+    // Bestandteile einer Mahlzeit als { teile: [...] }
+    zerlege: text => ruf('POST', '/mahlzeit', { text }, 10000),
+    // Einträge aus frei Gesprochenem als { eintraege: [...] }
+    verstehe: text => ruf('POST', '/frei', { text }, 25000),
+    // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
+    empfiehl: zeilen => ruf('POST', '/empfehlungen', { zeilen }, 20000),
+    andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
+    neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
+    async allesLoeschen() { await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },
+    sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: (await ruf('GET', '/all?alles', null, 60000)).docs }),
+  };
+})();

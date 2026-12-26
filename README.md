@@ -1,0 +1,24 @@
+# Symptide
+
+Symptome, Gefühle, Medikamente, Stuhlgang und Mahlzeiten auf einem Zeitstrahl, dazu ein optionaler Zyklus, der den Himmel färbt. Installierbare PWA, läuft als ein Cloudflare Worker mit D1-Datenbank (EU).
+
+- `public/` App ohne Build-Schritt, `src/worker.js` Server
+- `public/zyklus.js` Phasenrechnung (Eisprung etwa 14 Tage vor der nächsten Periode, Länge aus den letzten Zyklen). Eine Schätzung, nicht zur Verhütung
+- `public/daten.js` Auswahl, Farben, Texte. `public/bristol.js` wird mit `node werkzeug/bristol.mjs > public/bristol.js` gebaut
+- `public/wissen.js` Texte zu Symptomen und Gefühlen mit Quellen und Lesedatum, fest im Code und nie von der KI. Neues Symptom in `daten.js` heißt auch neuer Text hier, ein Test prüft das
+- `public/schwanger.js` Schwangerschaftsmodus: Wochen, Vorsorge, Warnhinweise nach dem Eintragen und Texte, fest im Code. Gespeichert in `meta/schwanger` (`lauf` solange er an ist, danach `vorbei`, damit die Zeit nicht als Zyklus zählt). Woche und Termin gehen nie an die KI, der Server sperrt im Modus die Empfehlungen. Die Texte sind nicht ärztlich geprüft
+- `public/gesagt.js` deutet gesprochene Zeiten. Beim freien Sprechen schreibt der Browser mit, der Text geht an Workers AI (`POST /frei`, nur nach eigenem Einschalten), der Server verwirft alles ohne Beleg im Text, und die App zeigt es vor dem Eintragen
+- `public/store.js` Einträge liegen auf dem Server und als Kopie auf dem Gerät, ohne Netz wird gesammelt. Geladen werden die letzten 5000 Einträge, der Download in den Einstellungen enthält alle
+- Zuletzt Gegessenes und Genommenes kommt aus den Einträgen selbst, dafür gibt es keinen eigenen Speicher
+- `npm run dev` startet lokal, `npm test` prüft Zyklus, Schwangerschaft, Rückblick, Wissen und Server
+- Zwei Umgebungen in `wrangler.jsonc`, veröffentlicht von Cloudflare Workers Builds, jeweils erst nach bestandenem `npm test`:
+  - **Dev** `dev.symptide.workers.dev`: jede Änderung auf `main`, sofort. Worker `dev`, Deploy command `npm run deploy:dev`, eigene Datenbank `symptide-dev`, nur erfundene Einträge. Die App heißt dort „Symptide Dev“
+  - **Prod** `app.symptide.workers.dev`: der Branch `live`, also nur nach einem Release. Worker `app`, Deploy command `npx wrangler deploy`, Datenbank `symptide` mit den echten Einträgen. Von Hand: `npm run deploy`
+  - Vorschau für andere Zweige ist aus. Tabellen legt der Server selbst an
+- Release: GitHub, Actions, Workflow `release`, Run workflow. semantic-release liest die Commits seit dem letzten Tag (Conventional Commits, siehe `CLAUDE.md`), setzt den Tag `vX.Y.Z` und legt das GitHub-Release mit Änderungsliste an. `dry_run` zeigt nur, was käme. Danach schreibt `werkzeug/live.sh` den Stand mit eingetragener Version auf den Branch `live`, Cloudflare stellt ihn auf Prod. Die App zeigt sie unten in den Einstellungen. Zurück auf eine frühere Version: `live_for_tag` mit deren Tag
+- Bindungen nur in `wrangler.jsonc` ändern, neue Bindungen auch unter `env.dev`, das nächste Veröffentlichen überschreibt Änderungen im Dashboard
+- Anmeldung: Wer die App nutzt, steht nur in der Tabelle `personen`, nie im Repo: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 des Startcodes, base64url>')`. Das wirkt sofort, ohne Release. Der Startcode geht genau einmal und wird dabei durch einen eigenen Code ersetzt, danach reicht ein Passkey. Code verloren: Zeile der Person in `codes` löschen und in `personen` einen neuen `start` eintragen. Lokal geht das mit `npx wrangler d1 execute DB --local --command "…"`
+- Einträge aus der Rücken-App Unslip kommen über `POST /api/unslip` mit einem Schlüssel (Secret `UNSLIP_KEY`, gleicher Wert wie `SYMPTIDE_KEY` in Unslip). Er darf nur `log/unslip-…` der Person mit `unslip = 1` in `personen` schreiben und löschen, lesen darf er nichts. Schmerz wird zum Symptom „Rückenschmerzen“, Einheiten bekommen die Art `unslip`. In den Einstellungen abschaltbar (`meta/unslip` `an`): Dann nimmt der Server nichts an und die App blendet Vorhandenes aus. Ganz abschalten: Secret löschen
+- Gesundheitsdaten und Codes gehören nicht in dieses Repository
+
+Schrift: Inter, SIL Open Font License (`inter-LICENSE.txt`), auf deutsche Zeichen und die Stärken 500 bis 600 verkleinert. Icons: `node werkzeug/icons.mjs`.

@@ -1,0 +1,7 @@
+{
+  "name": "symptide",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy --env=\"\"", "deploy:dev": "werkzeug/dev.sh", "test": "node --test test/*.mjs" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}
