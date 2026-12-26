@@ -29,6 +29,9 @@ globalThis.ENGLISCH = {
     'Nichts eingetragen. Nachtragen?': 'Nothing logged. Add something?', 'Periode beginnt': 'Period starts', 'Periode endet': 'Period ends',
     'Wie geht es dir gerade?': 'How are you right now?', 'Tippe auf das Plus. Was du einträgst, reiht sich hier auf.': 'Tap the plus. Whatever you log lines up here.', 'Eintrag hinzufügen': 'Add entry', 'Frei sprechen und ausfüllen lassen': 'Speak freely and have it filled in',
     'Schwangerschaft': 'Pregnancy', 'Zyklus': 'Cycle',
+    // Drift
+    'Drift': 'Drift', 'Drift: durch deine Vergangenheit fahren': 'Drift: travel through your past', 'Drift verlassen': 'Leave drift', 'Treiben lassen': 'Let it drift', 'Anhalten': 'Pause',
+    'Zieh nach unten, um in die Vergangenheit zu fahren.': 'Drag down to travel into the past.', 'Hier beginnt, was du eingetragen hast.': 'This is where your entries begin.',
     // Kalender und Vorhersage
     'Nächste Periode': 'Next period', 'Noch keine Vorhersage': 'No prediction yet', 'Sie kommt wieder, sobald du deine nächste Periode einträgst.': 'It comes back once you log your next period.',
     'am ehesten um den {0}': 'most likely around {0}', 'in einem Tag': 'in one day', 'in {0} Tagen': 'in {0} days', 'kann jetzt jeden Tag kommen': 'could start any day now',
