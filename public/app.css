@@ -201,7 +201,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #fahrtein{position:absolute;left:24px;bottom:calc(80px + env(safe-area-inset-bottom));width:44px;height:44px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s}
 #fahrtein:active,.flauf:active{transform:scale(.92)}
 #fahrtein[hidden]{display:none}
-.faehrt #app{visibility:hidden}
+.faehrt #app{visibility:hidden;content-visibility:hidden}
 .faehrt .sky{display:none}
 #fahrt{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:none;user-select:none;-webkit-user-select:none;animation:fahrtda .6s ease-out}
 #fahrt canvas{position:absolute;inset:0;width:100%;height:100%}

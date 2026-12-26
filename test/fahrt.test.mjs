@@ -13,39 +13,49 @@ const LOG = [
   { id: 'f', t: um('2026-03-10', '07:30'), kind: 'stuhl', typ: 4 },
 ];
 
-test('Die Strecke führt von heute in die Vergangenheit: erst der Ring des Tages, dann Abend vor Morgen', () => {
-  const { dinge, tage, ende } = Fahrt.baue(LOG);
+test('Die Strecke führt von heute in die Vergangenheit, je Tag eine Welle', () => {
+  const { tage, ende } = Fahrt.baue(LOG);
   assert.deepEqual(tage.map(x => x.t), ['2026-03-10', '2026-03-09', '2026-03-02']);
-  assert.deepEqual(dinge.map(d => d.art === 'tag' ? d.t : d.e?.id || d.art), ['2026-03-10', 'f', '2026-03-09', 'e', 'd', 'c', '2026-03-02', 'b', 'a', 'ende']);
-  for (let i = 1; i < dinge.length; i++) assert.ok(dinge[i].s > dinge[i - 1].s, 'Weg wächst bei ' + i);
-  assert.equal(ende, dinge.at(-1).s);
+  for (let i = 1; i < tage.length; i++) assert.ok(tage[i].s > tage[i - 1].s, 'Weg wächst bei ' + i);
+  assert.equal(ende, tage.at(-1).s);
   assert.deepEqual(tage.map(x => x.pause), [0, 0, 6]);
+  assert.deepEqual(tage.map(x => x.lichter.map(l => l.e.id).sort().join('')), ['f', 'cde', 'a']);
 });
-test('Körper liegt links, Gefühl rechts, Stimmung oben, Essen und Medizin unten an der Linie', () => {
-  const je = Object.fromEntries(Fahrt.baue(LOG).dinge.filter(d => d.e).map(d => [d.e.id, d]));
-  assert.ok(je.c.x < 0 && je.f.x < 0 && je.d.x > 0);
-  assert.ok(je.b.x === 0 && je.b.y < -.5);
-  assert.ok(je.a.x === 0 && je.a.y > 0 && je.e.y > 0);
+test('Körper liegt links, Gefühl rechts, Essen und Medizin in der Mitte, die Stimmung ist der Mond', () => {
+  const { tage } = Fahrt.baue(LOG), je = Object.fromEntries(tage.flatMap(t => t.lichter).map(l => [l.e.id, l]));
+  assert.ok(je.c.x < -.1 && je.f.x < -.1 && je.d.x > .1);
+  assert.ok(Math.abs(je.a.x) < .1 && Math.abs(je.e.x) < .1 && !je.a.hoch);
+  assert.equal(tage[2].mond.id, 'b'); assert.equal(tage[0].mond, null);
+  for (const l of Object.values(je)) assert.ok(Math.abs(l.x) <= 1);
 });
-test('Dicht aufeinander Eingetragenes liegt näher beisammen als eine lange Pause, und die Pause wird nicht endlos', () => {
-  const { dinge, tage } = Fahrt.baue(LOG), s = id => dinge.find(d => d.e?.id === id).s;
-  assert.ok(s('c') - s('d') < s('d') - s('e'));
-  const lang = Fahrt.baue([{ id: 'x', t: um('2020-01-01', '08:00'), kind: 'essen', name: 'Brot' }, ...LOG]).tage;
-  assert.ok(lang[3].s - lang[2].s < 2 * (tage[2].s - tage[1].s));
+test('Die Welle hebt sich, wo etwas war, und Starkes hebt sie höher', () => {
+  const { tage } = Fahrt.baue(LOG), t = tage[1], stark = t.lichter.find(l => l.e.id === 'c'), leicht = t.lichter.find(l => l.e.id === 'd');
+  assert.ok(Fahrt.hoehe(t, stark.x) > Fahrt.hoehe(t, leicht.x));
+  assert.ok(Fahrt.hoehe(t, leicht.x) > 2 * Math.abs(Fahrt.hoehe(t, 0)));
+  assert.ok(t.gipfel >= stark.hoch);
+});
+test('Mehrere Einträge einer Seite stehen nebeneinander, der spätere weiter außen', () => {
+  const l = ['08:00', '12:00', '18:00', '21:00'].map((z, i) => ({ id: 'k' + i, t: um('2026-04-01', z), kind: 'symptom', side: 'k', name: 'Test', level: 2 }));
+  const x = Fahrt.baue(l).tage[0].lichter.map(q => q.x);
+  for (let i = 1; i < x.length; i++) assert.ok(x[i] < x[i - 1] - .15);
+});
+test('Eine lange Pause rückt die nächste Welle nur ein Stück weiter weg', () => {
+  const { tage } = Fahrt.baue(LOG), lang = Fahrt.baue([{ id: 'x', t: um('2020-01-01', '08:00'), kind: 'essen', name: 'Brot' }, ...LOG]).tage;
+  assert.ok(tage[2].s - tage[1].s > tage[1].s - tage[0].s);
+  assert.ok(lang[3].s - lang[2].s < 2 * (tage[1].s - tage[0].s));
 });
 test('Marken stehen an ihrem Tag, auch wenn dort sonst nichts eingetragen ist', () => {
-  const { dinge, tage } = Fahrt.baue(LOG, { '2026-03-05': 'Periode beginnt', '2026-03-09': 'Periode endet' });
-  assert.deepEqual(tage.map(x => x.t), ['2026-03-10', '2026-03-09', '2026-03-05', '2026-03-02']);
-  assert.deepEqual(dinge.filter(d => d.art === 'marke').map(d => [d.tag.t, d.text]), [['2026-03-09', 'Periode endet'], ['2026-03-05', 'Periode beginnt']]);
+  const { tage } = Fahrt.baue(LOG, { '2026-03-05': 'Periode beginnt', '2026-03-09': 'Periode endet' });
+  assert.deepEqual(tage.map(x => [x.t, x.marke]), [['2026-03-10', ''], ['2026-03-09', 'Periode endet'], ['2026-03-05', 'Periode beginnt'], ['2026-03-02', '']]);
 });
-test('Der Tag zur Stelle ist der, dessen Ring zuletzt durchfahren wurde', () => {
+test('Der Tag zur Stelle ist der, dessen Welle zuletzt erreicht wurde', () => {
   const { tage } = Fahrt.baue(LOG);
   assert.equal(Fahrt.tagBei(tage, 0).t, '2026-03-10');
   assert.equal(Fahrt.tagBei(tage, tage[1].s).t, '2026-03-09');
   assert.equal(Fahrt.tagBei(tage, tage[2].s - .01).t, '2026-03-09');
   assert.equal(Fahrt.tagBei(tage, 1e6).t, '2026-03-02');
 });
-test('Ohne Einträge gibt es nur das Ende', () => assert.deepEqual(Fahrt.baue([]).dinge.map(d => d.art), ['ende']));
+test('Ohne Einträge gibt es keine Welle', () => assert.deepEqual(Fahrt.baue([]).tage, []));
 test('Eine Notiz wird auf zwei kurze Zeilen gekürzt', () => {
   assert.deepEqual(Fahrt.zeilen('Kurz'), ['Kurz']);
   const l = Fahrt.zeilen('Seit dem Mittag, nach dem Trinken etwas besser, abends dann wieder deutlich schlechter geworden');
