@@ -17,6 +17,7 @@ const I = {
   konto: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
   med: '<rect x="2.5" y="7.5" width="19" height="9" rx="4.5" transform="rotate(-35 12 12)"/><path d="M12 7.5v9" transform="rotate(-35 12 12)"/>',
   trinken: '<path d="M5 8h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 2.500v2.500M12.500 2.500v2.500"/>',
+  sex: '<path d="M12 20C6.500 16 3.500 12.700 3.500 9.200A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 8.500 1.600C20.500 12.700 17.500 16 12 20z"/>',
   notiz: '<path d="M5 7h14M5 12h14M5 17h8"/>',
   essen: '<path d="M6 3v7a2.3 2.3 0 0 0 4.600 0V3M8.300 3v18M17.500 21V3c-2.300 1.500-3.800 4.500-3.800 8.300h3.800"/>',
   mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
@@ -62,7 +63,7 @@ const trenne = (text, max = 1) => {
   return l.length && l.every(x => x.replace(/^\d+\s+/, '').split(/\s+/).length <= max) ? einzeln(l.map(x => x[0].toUpperCase() + x.slice(1))) : null;
 };
 const essen = e => e.teile?.length ? e.teile : trenne(e.name, /[,;\n]/.test(e.name) ? 3 : 1) || [e.name];
-const wort = e => e.kind === 'stuhl' ? T`Verdauung` : e.kind === 'stimmung' ? T(D.stimmen[e.level - 1][0]) : e.kind === 'essen' ? essen(e).join(', ') : e.kind === 'symptom' ? nenne(e.name) : e.name;
+const wort = e => e.kind === 'stuhl' ? T`Verdauung` : e.kind === 'sex' ? T`Sex` : e.kind === 'stimmung' ? T(D.stimmen[e.level - 1][0]) : e.kind === 'essen' ? essen(e).join(', ') : e.kind === 'symptom' ? nenne(e.name) : e.name;
 const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side === 'g' && D.stimmung[e.name];
 
 // Sterne: jede Ebene liegt doppelt untereinander, damit das Driften nahtlos ist
@@ -109,10 +110,12 @@ const ichBubble = () => `<button type="button" class="ich" data-konto aria-label
 /* ---------- Zeitstrahl ---------- */
 const nav = () => `<nav class="seg" aria-label="${T`Hauptnavigation`}">${[['zeit', T`Timeline`], ['kal', T`Kalender`], ['wissen', T`Wissen`]].map(([k, n]) => `<button type="button" data-tab="${k}"${S.tab === k ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
 const st = n => `<span class="st" role="img" aria-label="${T(D.stark[n - 1])}">${[1, 2, 3].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span>`;
+// Nur was angetippt wurde, etwa Geschützt und Viel Lust
+const sexWorte = e => Object.entries(D.sex).flatMap(([k, [, l]]) => l.filter(x => x[0] === e[k]).map(x => T(x[2])));
 // Kompakt eine Zeile je Eintrag. Alles Weitere steht im aufgeklappten Teil
 function mehr(e) {
   const chips = l => `<span class="bissen">${l.map(x => `<b>${E(x)}</b>`).join('')}</span>`;
-  return `<span class="auf"><span><span class="drin"><span class="wie"><span class="num">${uhr(new Date(e.t))}</span>${e.level && e.kind === 'symptom' ? st(e.level) + T(D.stark[e.level - 1]) : ''}</span>${e.kind === 'stuhl' ? `<span>${T`Typ ${+e.typ}`}: ${E(T(D.bristol[e.typ - 1]))}</span>` : ''}${e.kind === 'essen' && (e.art || essen(e).length > 1) ? chips(essen(e)) : ''}${e.tags ? chips(e.tags) : ''}${e.note ? `<span class="text">${E(e.note)}</span>` : ''}</span></span></span>`;
+  return `<span class="auf"><span><span class="drin"><span class="wie"><span class="num">${uhr(new Date(e.t))}</span>${e.level && e.kind === 'symptom' ? st(e.level) + T(D.stark[e.level - 1]) : ''}</span>${e.kind === 'stuhl' ? `<span>${T`Typ ${+e.typ}`}: ${E(T(D.bristol[e.typ - 1]))}</span>` : ''}${e.kind === 'essen' && (e.art || essen(e).length > 1) ? chips(essen(e)) : ''}${e.kind === 'sex' && sexWorte(e).length ? chips(sexWorte(e)) : ''}${e.tags ? chips(e.tags) : ''}${e.note ? `<span class="text">${E(e.note)}</span>` : ''}</span></span></span>`;
 }
 // Der Tipp hängt unter dem offenen Eintrag und ist ein eigener Knopf ins Wissen
 const tippZu = e => { const t = imLauf(Z.tag(e.t)) && G.warnung(e) ? { zu: G.ZEICHEN, text: T`Das kann in der Schwangerschaft ein Warnzeichen sein.`, ernst: true } : Nachschlag.tipp(e); return t ? `<button type="button" class="tipp${t.ernst ? ' ernst' : ''}" data-wissen="${E(t.zu)}"><span>${E(t.text)}</span><b>${T`Mehr dazu`}</b></button>` : ''; };
@@ -507,7 +510,7 @@ const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend cla
 const eigene = s => Object.entries(meta('eigene')).filter(([, x]) => x === s).map(([n]) => n);
 const zuletzt = (kind, n) => { const da = new Set(), l = []; for (const e of log().reverse()) { const k = e.kind === kind && (e.name + '|' + (e.dose || '')).toLowerCase(); if (k && !da.has(k)) { da.add(k); l.push(e); if (l.length === n) break; } } return l; };
 const gegessen = n => einzeln(log().reverse().filter(e => e.kind === 'essen').flatMap(essen).reverse()).reverse().slice(0, n);
-const TITEL = { symptom: 'Was ist gerade?', med: 'Was genommen?', stuhl: 'Wie war es?', essen: 'Was gab es?' };
+const TITEL = { symptom: 'Was ist gerade?', med: 'Was genommen?', stuhl: 'Wie war es?', essen: 'Was gab es?', sex: 'Wie war es?' };
 // Art der Mahlzeit: vorgeschlagen nach Uhrzeit, nur Getränke als Getränk. Selbst gewählt (B.artFest) gilt. Alte Einträge haben keine
 const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen', 'Getränk'];
 const TRINKEN = /(kaffee|espresso|cappuccino|macchiato|latte|tee|wasser|cola|saft|schorle|limo|limonade|bier|wein|sekt|milch|kakao|smoothie|shake|mate|spezi|fanta|sprite)( \S+)?$|\b(coffee|tea|water|juice|milk|beer|wine|lemonade|soda|coke|cocoa|hot chocolate|squash|gin|cider)$/i;
@@ -643,6 +646,8 @@ function innenteil() {
     const l = B.id ? [] : gegessen(16);
     return `${gruppe(T`Was war es?`, ARTEN.map(x => radio('art', x, art() === x, T(x))).join(''))}<div class="gr">${kopfOhr('name', `<label class="lab" for="text">${T`Einfach drauflos schreiben`}</label>`)}<textarea id="text" class="card feld" name="name" maxlength="500" placeholder="${T`Zum Beispiel morgens Käsebrot und Kaffee, dann eine Banane`}">${E(B.name)}</textarea><div class="gr" id="teile">${teileInnen()}</div></div>${l.length ? `<div class="gr"><div class="lab">${T`Zuletzt`}</div><div class="reihe">${l.map(x => `<button type="button" class="c${B.extra?.includes(x) ? ' on' : ''}" data-iss="${E(x)}" aria-pressed="${!!B.extra?.includes(x)}">${E(x)}</button>`).join('')}</div></div>` : ''}`;
   }
+  // Ein zweites Tippen nimmt die Angabe wieder weg
+  if (B.kind === 'sex') return Object.entries(D.sex).map(([k, [titel, l]]) => `<div class="gr" role="group" aria-label="${T(titel)}"><div class="lab">${T(titel)}</div><div class="reihe drei">${l.map(([w, n]) => `<button type="button" class="c${B[k] === w ? ' on' : ''}" data-sex="${k} ${w}" aria-pressed="${B[k] === w}">${T(n)}</button>`).join('')}</div></div>`).join('') + `<p class="cap">${T`Alles freiwillig. Diese Angaben gehen nie an die KI für Empfehlungen.`}</p>`;
   // Aus der Rücken-App Unslip. Der Inhalt wird dort geändert, hier gehen Zeit und Notiz
   if (B.kind === 'unslip') return `<div class="gr"><div class="lab">${T`Aus Unslip`}</div><b>${E(B.name)}</b>${B.tags ? `<span class="cap">${E(B.tags.join(', '))}</span>` : ''}</div>`;
   const l = B.id ? [] : zuletzt('med', 5);
@@ -650,11 +655,11 @@ function innenteil() {
   <div class="gr"><label class="lab" for="med">${B.id ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${lauf() ? `<p class="cap">${T`Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei`} <a href="https://www.embryotox.de/" target="_blank" rel="noopener noreferrer">Embryotox</a>${T`, dem Infoportal der Charité.`}</p>` : ''}</div>`;
 }
 const fertig = () => voll() || !B.id && !!B.stim;
-const voll = () => B.kind === 'stimmung' ? !!B.stim : B.kind === 'symptom' ? B.id ? !!(B.frei ? freie().length : B.name) : !!gewaehlt().length : B.kind === 'stuhl' ? !!B.typ : !!B.name?.trim() || B.kind === 'essen' && !!B.extra?.length;
+const voll = () => B.kind === 'stimmung' ? !!B.stim : B.kind === 'symptom' ? B.id ? !!(B.frei ? freie().length : B.name) : !!gewaehlt().length : B.kind === 'stuhl' ? !!B.typ : B.kind === 'sex' || !!B.name?.trim() || B.kind === 'essen' && !!B.extra?.length;
 function zeigeBlatt(fokus) {
   if (B.kind === 'frei') return freiBlatt(fokus);
   const pos = $('.binnen')?.scrollTop || 0;
-  const reiter = `<div class="seg vier" role="radiogroup" aria-label="${T`Art`}">${[['symptom', T`Symptom`], ['med', T`Medizin`], ['stuhl', T`Verdauung`], ['essen', T`Mahlzeit`]].map(([k, n]) => radio('kind', k, B.kind === k, n, '')).join('')}</div>`;
+  const reiter = `<div class="seg arten" role="radiogroup" aria-label="${T`Art`}">${[['symptom', T`Symptom`], ['med', T`Medizin`], ['stuhl', T`Verdauung`], ['essen', T`Mahlzeit`], ['sex', T`Sex`]].map(([k, n]) => radio('kind', k, B.kind === k, n, '')).join('')}</div>`;
   const innen = B.id ? innenteil() + zeitFeld() + (B.kind === 'symptom' ? staerke() : '') + notiz()
     : (B.zeit ? raeder() : '') + stimmReihe() + reiter + (B.kind === 'symptom' ? zyklusChips() : '') + innenteil() + (B.kind === 'symptom' ? staerke() : '') + notiz();
   oeffne(B.id ? T`Eintrag bearbeiten` : T(TITEL[B.kind]), B.id ? `<button type="button" class="link" data-weg>${T`Löschen`}</button>` : `<button type="button" class="link num" data-zeit aria-expanded="${!!B.zeit}">${wann()}${B.zeit ? '' : ' ' + T`ändern`}</button>`, innen, `<button type="button" class="btn" data-ok${fertig() ? '' : ' disabled'}>${okText()}</button>`);
@@ -692,7 +697,7 @@ function speichere() {
     if (x.quelle && !D[x.side === 'k' ? 'koerper' : 'gefuehl'].includes(x.name)) neue[x.name] = x.side;
     dazu({ kind, name: x.name, side: x.side, level: id ? B.level : x.level });
   }
-  else if (voll()) dazu(kind === 'stimmung' ? { kind, level: B.stim } : kind === 'stuhl' ? { kind, typ: B.typ, side: 'k' } : kind === 'essen' ? mahlzeit() : { kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) });
+  else if (voll()) dazu(kind === 'stimmung' ? { kind, level: B.stim } : kind === 'stuhl' ? { kind, typ: B.typ, side: 'k' } : kind === 'essen' ? mahlzeit() : kind === 'sex' ? { kind, ...Object.fromEntries(Object.keys(D.sex).filter(k => B[k]).map(k => [k, B[k]])) } : { kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) });
   const offen = kind === 'essen' && B.stand; clearTimeout(teilUhr);
   const basis = neueId(), ids = l.map((_, i) => id || basis + String(i).padStart(2, '0')), alt = !id && Z.tag(t) !== heute();
   const warn = warnungen(l, id && log().find(e => e.id === id));
@@ -865,7 +870,7 @@ blatt.addEventListener('input', ev => {
   const { name, value: v } = ev.target; if (!B) return;
   if (ev.isTrusted && ohr?.feld === name) ohrZu(); // selbst tippen beendet das Diktat
   if (B.kind === 'frei') return freiEingabe(name, v);
-  if (name === 'kind') { Object.assign(B, { kind: v, name: '', dose: '', typ: null, teile: null, extra: null, artFest: false, stand: '', neuTeil: false, mehr: [], frei: null, neuMed: false }); return zeigeBlatt(`[name=kind][value=${v}]`); }
+  if (name === 'kind') { Object.assign(B, { kind: v, name: '', dose: '', typ: null, teile: null, extra: null, artFest: false, stand: '', neuTeil: false, mehr: [], frei: null, neuMed: false, schutz: null, lust: null, weh: null }); return zeigeBlatt(`[name=kind][value=${v}]`); }
   if (name === 'sym') { const war = B.frei; B.side = v[0]; B.name = v.slice(1); B.frei = null; if (war) return zeigeBlatt('[name=sym]:checked'); }
   else if (name === 'level') B.level = +v;
   else if (/^level\d/.test(name)) { const x = gewaehlt()[+name.slice(5)]; (x.quelle || x).level = +v; }
@@ -977,7 +982,7 @@ const rueckDaten = () => Rueckblick(log(), mitZyklus() ? perioden() : {}, heute(
 function rueckTipps(z) {
   if (lauf()) return `<div class="card infos"><b>${T`Empfehlungen sind aus`}</b><span class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</span></div>`;
   const was = `<details><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
-  if (!meta('ki').tipps) return `<div class="card infos"><b>${T`Empfehlungen dazu?`}</b><span class="cap">${T`Eine KI von Mistral bei Cloudflare schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Notizen, Mahlzeiten und Medikamente nicht. Du kannst es jederzeit wieder ausschalten.`}</span>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div>`;
+  if (!meta('ki').tipps) return `<div class="card infos"><b>${T`Empfehlungen dazu?`}</b><span class="cap">${T`Eine KI von Mistral bei Cloudflare schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</span>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div>`;
   const innen = R.stand === 'laeuft' ? `<p class="cap" role="status">${T`Schreibe Empfehlungen …`}</p>`
     : R.stand === 'fehler' ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Der Rückblick oben gilt trotzdem.`}</p>`
     : R.tipps?.length ? R.tipps.map(x => `<div class="card infos"><span>${E(x.text)}</span><span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></div>`).join('') : `<p class="cap" role="status">${T`Dazu ist gerade keine passende Empfehlung entstanden.`}</p>`;
@@ -1078,6 +1083,10 @@ addEventListener('click', async ev => {
   else if (d.stim) {
     const n = +d.stim; B.stim = B.stim === n && !B.id ? null : n;
     blatt.querySelectorAll('[data-stim]').forEach(x => { const an = +x.dataset.stim === B.stim; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();
+  }
+  else if (d.sex) {
+    const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert;
+    blatt.querySelectorAll(`[data-sex^="${f} "]`).forEach(x => { const an = x === k && !!B[f]; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); });
   }
   else if (d.ohr) diktiere(d.ohr);
   else if (d.ohrja) diktiere(d.ohrja, true);

@@ -4,7 +4,7 @@
 
 *Symptoms, meals, medication and cycle on one timeline. An installable web app on Cloudflare Workers, in German and English.*
 
-Symptome, Gefühle, Medikamente, Stuhlgang und Mahlzeiten auf einem Zeitstrahl, dazu ein optionaler Zyklus, der den Himmel färbt. Installierbare PWA, läuft als ein Cloudflare Worker mit D1-Datenbank (EU).
+Symptome, Gefühle, Medikamente, Stuhlgang, Mahlzeiten und Sex auf einem Zeitstrahl, dazu ein optionaler Zyklus, der den Himmel färbt. Installierbare PWA, läuft als ein Cloudflare Worker mit D1-Datenbank (EU).
 
 - `public/` App ohne Build-Schritt, `src/worker.js` Server
 - `public/zyklus.js` Phasenrechnung (Eisprung etwa 14 Tage vor der nächsten Periode, Länge aus den letzten Zyklen). Eine Schätzung, nicht zur Verhütung

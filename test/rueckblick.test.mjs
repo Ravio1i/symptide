@@ -14,6 +14,10 @@ test('Woche: zählt Tage statt Einträge und vergleicht mit der Woche davor', ()
   assert.deepEqual(r.hier, ['Ibuprofen: an 1 Tag genommen']); // Medikamente gehen nie an die KI
   assert.deepEqual([r.aktiv, r.n, r.hinweise.length], [4, 7, 0]);
 });
+test('Sex steht nie im Rückblick und geht damit nie an die KI', () => {
+  const l = ['2026-12-18', '2026-12-19', '2026-12-20'].flatMap(t => [s(t, 'Müdigkeit'), e(t, { kind: 'sex', schutz: 'ja', lust: 3, weh: 3, note: 'geheim' })]);
+  for (const art of ['woche', 'zyklus']) assert.deepEqual(R(l, { '2026-12-16': {} }, H, art, ST), R(l.filter(x => x.kind !== 'sex'), { '2026-12-16': {} }, H, art, ST));
+});
 test('Zu wenige Tage: keine Aussage', () => {
   const r = R([s(H, 'Wut', 3), s(H, 'Krämpfe', 3), s('2026-12-19', 'Wut', 3)], {}, H, 'woche', ST);
   assert.ok(r.wenig); assert.deepEqual([r.zeilen, r.hinweise], [[], []]);

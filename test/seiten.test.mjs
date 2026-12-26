@@ -15,6 +15,7 @@ test('Gedrehte Seiten: jede Art steht auf genau einer Seite, links oder rechts',
   // Körper und Einheiten aus Unslip stehen nur vorn
   assert.deepEqual(wo({ kind: 'symptom', side: 'k', name: 'Schwindel' }), ['', '', '']);
   assert.deepEqual(wo({ kind: 'unslip', name: 'Einheit' }), ['', '', '']);
+  assert.deepEqual(wo({ kind: 'sex', schutz: 'ja' }), ['', '', '']);
   assert.equal(D.ort({ kind: 'essen', name: 'Apfel' }, 0), null);
 });
 test('Die Köpfe der Seiten gibt es auch auf Englisch', () => {

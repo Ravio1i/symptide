@@ -10,6 +10,12 @@ globalThis.DATEN = {
     o: ['#2A1F06', '#FFD77A', 'Eisprung', 'Eisprung'],
     l: ['#14113A', '#B3A6FF', 'Lutealphase', 'Luteal'],
   },
+  // Sex: Angaben zum Antippen, alle freiwillig, je Schlüssel [Titel, [[Wert, Knopf, Wort im Eintrag]]]
+  sex: {
+    schutz: ['Schutz', [['ja', 'Geschützt', 'Geschützt'], ['nein', 'Ungeschützt', 'Ungeschützt']]],
+    lust: ['Lust', [[1, 'Wenig', 'Wenig Lust'], [2, 'Mittel', 'Mittlere Lust'], [3, 'Viel', 'Viel Lust']]],
+    weh: ['Schmerzen', [[1, 'Leichte', 'Leichte Schmerzen'], [2, 'Mittlere', 'Mittlere Schmerzen'], [3, 'Starke', 'Starke Schmerzen']]],
+  },
   // Himmel in der Schwangerschaft, je Drittel [Grundfarbe, Akzent]
   schwanger: [['#0B1D36', '#9AD0FF'], ['#0A2433', '#8FD9F2'], ['#141F40', '#AFC6FF']],
   // Wie geht's dir? Stufe 1 bis 5, die Farbe ist zugleich der Schein um Jetzt
