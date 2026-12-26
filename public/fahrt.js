@@ -66,8 +66,8 @@ globalThis.Fahrt = (() => {
     if (!ruhig && cam > .3) { cam -= .25; v = .4; }
 
     const sterne = Array.from({ length: 150 }, () => ({ x: Math.random() * 10 - 5, y: Math.random() * 5 - 4.6, z: Math.random() * 24, g: Math.random() < .25 ? 1.6 : 1 }));
-    // Farben eines Tages: Grund und Akzent aus seiner Phase, der Kamm aus der Stimmung
-    const stil = t => t.stil ||= (() => { const [bg, ac, glow] = o.farben(t.t, t.l); return { hex: [bg, ac, glow], bg, ac, kamm: t.mond ? o.stimmen[t.mond.level - 1][1] : glow }; })();
+    // Farben eines Tages: Grund und Akzent aus seiner Phase. Der Kamm trägt wie die Wellen der Timeline das letzte Gefühl des Tages, der Mond die Stimmung
+    const stil = t => t.stil ||= (() => { const [bg, ac, glow] = o.farben(t.t, t.l); return { hex: [bg, ac, glow], bg, ac, kamm: glow, mond: t.mond ? o.stimmen[t.mond.level - 1][1] : glow }; })();
     const scheine = {};
     const schein = hex => scheine[hex] ||= (() => {
       const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = k.height = 128;
@@ -128,11 +128,11 @@ globalThis.Fahrt = (() => {
         l.tag = t; treffer.push({ d: l, x: x - 22, y: y - 36, b: 44, h: 58 });
       }
       // Der Mond: die Stimmung des Tages. Von fern ein Licht, dann ein Gesicht, ganz nah mit Notiz
-      if (t.mond && !mondA && d < 6) { const y = y0 - (t.gipfel + .1) * m - 6 / d, R = Math.min(26, 13 / d); c.globalAlpha = a; c.drawImage(schein(s.kamm), cx - R, y - R, R * 2, R * 2); c.fillStyle = s.kamm; c.beginPath(); c.arc(cx, y, Math.max(1, 2.6 / d), 0, 7); c.fill(); }
+      if (t.mond && !mondA && d < 6) { const y = y0 - (t.gipfel + .1) * m - 6 / d, R = Math.min(26, 13 / d); c.globalAlpha = a; c.drawImage(schein(s.mond), cx - R, y - R, R * 2, R * 2); c.fillStyle = s.mond; c.beginPath(); c.arc(cx, y, Math.max(1, 2.6 / d), 0, 7); c.fill(); }
       if (mondA) {
         const n = t.notiz.length, y = y0 - (t.gipfel + .05) * m - 30 - t.zeilen * 16 - (n * 16 + 46) * gr;
         c.setTransform(dpr * gr, 0, 0, dpr * gr, dpr * cx, dpr * y); c.globalAlpha = mondA * a;
-        c.drawImage(schein(s.kamm), -60, -60, 120, 120); c.fillStyle = s.kamm; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill();
+        c.drawImage(schein(s.mond), -60, -60, 120, 120); c.fillStyle = s.mond; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill();
         if (wahl?.e === t.mond) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 18.5, 0, 7); c.stroke(); }
         c.save(); c.scale(.75, .75); c.translate(-20, -20); c.strokeStyle = c.fillStyle = '#0E1A24'; c.lineWidth = 2.4; c.lineCap = c.lineJoin = 'round'; c.stroke(t.augen); c.stroke(t.mund); if (t.mond.level === 5) c.fill(t.mund); c.restore();
         if (nah) {
