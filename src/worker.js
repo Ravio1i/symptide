@@ -385,7 +385,8 @@ async function api(req, env) {
     case 'DELETE /doc':
       await db.prepare('DELETE FROM eintraege WHERE nutzer=? AND path=?').bind(ich, String(body.path)).run();
       return json({ ok: true });
-    case 'POST /passkey/start': return json({ challenge: await neueFrage(db) });
+    // ids: die schon eingerichteten Passkeys, damit ein Gerät keinen zweiten anlegt
+    case 'POST /passkey/start': return json({ challenge: await neueFrage(db), ids: (await db.prepare('SELECT id FROM passkeys WHERE nutzer=?').bind(ich).all()).results.map(r => r.id) });
     case 'POST /passkey':
       if (![-7, -257].includes(body.alg) || !await pruefeClient(db, unb64(body.client), 'webauthn.create', url.origin)) return json({ fehler: 'passkey' }, 400);
       await db.prepare('INSERT INTO passkeys VALUES(?,?,?,?)').bind(String(body.id), ich, String(body.spki), body.alg).run();

@@ -362,6 +362,16 @@ details[open] summary{margin-bottom:6px}
 .x{margin-left:7px;opacity:.6}
 .hoert{animation:pulse 1.6s ease-out infinite}
 
+/* Privatmodus: verdeckt ist alles außer dem Himmel, und der zeigt weder Phase noch Stimmung. opacity, weil sichtbare Kinder visibility aufheben */
+:root[data-verdeckt]{--bg:#14113A!important;--ac:#B3A6FF!important;--glow:#B3A6FF!important;transition:none}
+[data-verdeckt] body>:not(.sky,#schloss),[data-verdeckt] #meer{opacity:0!important;transition:none!important}
+[data-verdeckt] ::backdrop{opacity:0!important}
+#schloss{inset:0;margin:0 auto;height:100%;max-height:none;border:0;border-radius:0;background:none;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);transform:none;transition:none}
+#schloss[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+#schloss img{width:72px;height:72px;border-radius:18px}
+#schloss h1{outline:0}
+#schloss form{width:100%;max-width:320px;margin:16px 0 0;display:flex;flex-direction:column;gap:8px}
+#schloss .btn{display:flex;align-items:center;justify-content:center;gap:8px}
 #toast{position:fixed;z-index:9;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;visibility:hidden;transition:.25s;background:#fff;color:#14113A;border-radius:20px;min-height:40px;padding:0 16px;display:flex;align-items:center;gap:14px;font-weight:600;width:max-content;max-width:calc(100% - 32px)}
 #toast.da{opacity:1;visibility:visible;transform:translate(-50%,0)}
 #toast button{height:40px;border:0;background:none;padding:0;font-weight:600;color:#5A48C8}

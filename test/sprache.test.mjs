@@ -18,7 +18,7 @@ function schluessel(q) {
   return l;
 }
 test('Jeder Text der Oberfläche hat eine englische Fassung mit denselben Platzhaltern', () => {
-  const da = ['app.js', 'rueckblick.js', 'wissen.js', 'fahrt.js'].flatMap(f => schluessel(lies(f)));
+  const da = ['app.js', 'rueckblick.js', 'wissen.js', 'fahrt.js', 'schloss.js'].flatMap(f => schluessel(lies(f)));
   assert.ok(da.length > 300);
   const q = lies('app.js'), fest = ['TITEL', 'ARTEN', 'HILFE'].flatMap(n => [...q.match(new RegExp(`\\b${n} = (.*)`))[1].matchAll(/'([^']{3,})'/g)].map(m => m[1])).filter(x => !/^\d+$/.test(x));
   const regeln = G.REGELN.flatMap(r => [r.text, ...(r.dazu || [])]), daten = [...D.stark, ...D.bristol, ...D.stimmen.map(x => x[0]), ...Object.values(D.phasen).flatMap(x => x.slice(2)), ...G.VORSORGE.map(x => x[0])];

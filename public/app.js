@@ -85,7 +85,7 @@ function faerbe(neu) {
   if (neu.join() === himmelJetzt) return;
   himmelJetzt = neu.join(); const s = document.documentElement.style;
   s.setProperty('--bg', neu[0]); s.setProperty('--ac', neu[1]); s.setProperty('--glow', neu[2]);
-  $('meta[name=theme-color]').content = neu[0];
+  if (!Schloss.zu()) $('meta[name=theme-color]').content = neu[0]; // die Farbe verrät die Phase
 }
 function himmel(t = heute(), l = null) {
   const p = phase(t), f = grund(t, p), ist = t === heute(), bis = Date.now();
@@ -457,7 +457,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; });
 function tuer(netz = true) {
-  S.da = false; S.tab = 'zeit'; blatt.close(); himmel();
+  S.da = false; S.tab = 'zeit'; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button></div>`);
   seite(`<img src="/icon-192.png" alt=""><h1 class="h1">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}
   <form class="unten" id="tuer"><label class="lab" for="code">${T`Zugangscode`}</label><input id="code" class="card feld" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="cap err" id="fehler" role="alert"></p><button class="btn">${T`Mit Code anmelden`}</button><button type="button" class="btn2" data-login>${T`Mit Passkey anmelden`}</button></form>${sprachWahl()}`);
@@ -1017,10 +1017,11 @@ function kontoBlatt(seite = '') {
     + ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`)
     + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`))}`, '', zurueck);
+  if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, hilft nur dein Zugangscode. Wenn du ihn nicht mehr hast, erstelle vorher einen neuen.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, '', '', ' weg'))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p></div>`, '', zurueck);
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); });
@@ -1055,6 +1056,14 @@ addEventListener('click', async ev => {
   else if (d.fessen) { const { worte, ...x } = B.liste[d.fessen]; B.liste[d.fessen] = { ...x, kind: 'essen', teile: [] }; zeigeFrei(); $(`[name=fwas${d.fessen}]`)?.focus(); }
   // Einschalten führt über die Erklärung, wohin das Gesagte geht
   else if ('freium' in d) { if (freiAn()) { db.ergaenze('meta/ki', { frei: false, ton: false }); k.setAttribute('aria-checked', false); } else freiStart(true); }
+  // Einschalten führt über die Erklärung, was es schützt und was nicht
+  else if ('privat' in d) { if (Schloss.an()) { Schloss.aus(); k.setAttribute('aria-checked', false); } else { kontoBlatt('privat'); $('#titel').focus(); } }
+  else if ('privatan' in d) versuch(k, async () => {
+    if (!await Schloss.kann()) return toast(T`Dieses Gerät hat keine Bildschirmsperre, die der Browser nutzen kann.`);
+    if (!db.ich().name) await db.sync();
+    Schloss.ein(await db.passkey(true).catch(e => { if (e.ids) return Schloss.pruefe(e.ids); throw e; }));
+    kontoBlatt(); $('[data-privat]').focus(); toast(T`Privatmodus ist an`);
+  }, T`Das hat nicht geklappt.`);
   else if (d.fzeit) { liesRaeder(); B.dran = B.dran === d.fzeit ? null : d.fzeit; if (B.zeit) { B.zeit = false; freiBlatt(); } else zeigeFrei(); blatt.querySelector(`[data-fzeit="${d.fzeit}"]`).focus(); }
   else if (d.fweg) { liesRaeder(); B.dran = null; B.liste.splice(+d.fweg, 1); zeigeFrei(); }
   else if (d.fteil) { liesRaeder(); B.dran = null; const [i, n] = d.fteil.split(' '), x = B.liste[i]; x.teile.splice(n, 1); if (!x.teile.length) B.liste.splice(i, 1); zeigeFrei(); }
@@ -1121,7 +1130,7 @@ addEventListener('click', async ev => {
   else if ('konto' in d) { kCode = null; kontoBlatt(d.konto); $('#titel').focus(); }
   else if ('kopier' in d) navigator.clipboard.writeText(codeText(S.code)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
   else if ('weiter' in d) { S.code = null; app.innerHTML = ''; male(); }
-  else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); await db.passkey(); toast(T`Passkey eingerichtet`); }, T`Nicht eingerichtet. Der Code geht weiterhin.`);
+  else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Der Code geht weiterhin.`);
   else if ('login' in d) versuch(k, async () => { await db.login(); await drin(); }, T`Diesen Passkey kenne ich nicht. Nimm deinen Code.`);
   else if ('nochmal' in d) los();
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
@@ -1208,6 +1217,13 @@ async function los() {
   const r = await db.start(() => tuer());
   if (r) { S.da = true; male(); } else tuer(r !== null);
 }
+// Mit dem Zugangscode geht der Privatmodus aus: Wer ihn braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
+async function oeffneMitCode(code) {
+  const wer = db.ich().id, c = await db.code(code); Schloss.aus();
+  if (c) { S.code = c; tuer(); } else if (db.ich().id !== wer) return location.reload();
+  await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`);
+}
+Schloss.start({ offen: () => { himmelJetzt = ''; male(); ladeNeu(); }, code: oeffneMitCode });
 db.beobachte(male); los();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
@@ -1217,9 +1233,9 @@ const marke = l => l.every(r => r?.ok && r.headers.get('etag')) ? l.map(r => r.h
 // Die Kopie im Cache ist die Version, die gerade läuft: der Service Worker legt sie beim Laden ab
 let laeuft = globalThis.caches ? Promise.all(DATEIEN.map(f => caches.match(f))).then(marke, () => '') : '', neueVersion = '', gesehen = 0;
 function ladeNeu() {
-  if (!neueVersion || blatt.open || rede || Fahrt.offen() || S.code || $('#code')?.value || $('#picker')) return;
+  if (!neueVersion || Schloss.zu() || blatt.open || rede || Fahrt.offen() || S.code || $('#code')?.value || $('#picker')) return;
   try { if (sessionStorage.getItem('tide-neu') === neueVersion) return; sessionStorage.setItem('tide-neu', neueVersion); } catch (_) { return; }
-  location.reload();
+  Schloss.gleichWieder(); location.reload();
 }
 async function siehNach() {
   if (document.hidden || Date.now() - gesehen < 6e4) return ladeNeu();
