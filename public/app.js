@@ -982,54 +982,88 @@ let R = null; // { art, stand, tipps } solange das Blatt offen ist
 const tippSpeicher = new Map(); // fertige Empfehlungen je Zeilenstand, damit nicht jedes Öffnen neu fragt
 const punkte = l => `<ul class="punkte">${l.map(x => `<li>${E(x).replace(/^([^:]+):/, '<b>$1</b>')}</li>`).join('')}</ul>`;
 const rueckDaten = () => Rueckblick(log(), mitZyklus() ? perioden() : {}, heute(), R.art, stimmen());
+const mehrDavon = (n, innen) => n > 0 ? `<details><summary>${T`${n} weitere`}</summary>${innen}</details>` : '';
 function rueckTipps(z) {
-  if (lauf()) return `<div class="card infos"><b>${T`Empfehlungen sind aus`}</b><span class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</span></div>`;
-  const was = `<details><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
-  if (!meta('ki').tipps) return `<div class="card infos"><b>${T`Empfehlungen dazu?`}</b><span class="cap">${T`Eine KI von Mistral bei Cloudflare schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</span>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div>`;
-  const innen = R.stand === 'laeuft' ? `<p class="cap" role="status">${T`Schreibe Empfehlungen …`}</p>`
-    : R.stand === 'fehler' ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Der Rückblick oben gilt trotzdem.`}</p>`
-    : R.tipps?.length ? R.tipps.map(x => `<div class="card infos"><span>${E(x.text)}</span><span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></div>`).join('') : `<p class="cap" role="status">${T`Dazu ist gerade keine passende Empfehlung entstanden.`}</p>`;
-  return `<div class="gr"><div class="lab">${T`Empfehlungen`}</div>${innen}${R.stand === 'laeuft' ? '' : `<div class="reihe"><button type="button" class="c" data-tippneu>${T`Neue Empfehlungen`}</button><button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button></div>`}</div>${was}`;
+  if (lauf()) return `<h3 class="h3">${T`Empfehlungen sind aus`}</h3><p class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</p>`;
+  const was = `<details id="gesendet"><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
+  if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral bei Cloudflare schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
+  const innen = R.stand === 'laeuft' ? `<p class="cap">${T`Schreibe Empfehlungen …`}</p>`
+    : R.stand === 'fehler' ? `<p class="cap">${T`Das klappt gerade nicht. Der Rückblick oben gilt trotzdem.`}</p>`
+    : R.tipps?.length ? `<div class="card tipps">${R.tipps.map(x => `<p>${E(x.text)}<span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></p>`).join('')}</div>` : `<p class="cap">${T`Dazu ist gerade keine passende Empfehlung entstanden.`}</p>`;
+  return `<h3 class="h3">${T`Empfehlungen`}</h3>${innen}${R.stand === 'laeuft' ? '' : `<div class="reihe"><button type="button" class="c" data-tippneu>${R.stand === 'fehler' ? T`Nochmal versuchen` : T`Neue Empfehlungen`}</button><button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button></div>`}${was}`;
+}
+// Nur dieser Teil wird neu gezeichnet, damit oben nichts springt und Aufgeklapptes offen bleibt
+function zeigeTipps() {
+  const p = $('#tipps'); if (!p || !R?.z) return;
+  const auf = $('#gesendet')?.open, fokus = p.contains(document.activeElement);
+  p.innerHTML = R.z.length ? rueckTipps(R.z) : '';
+  if (auf) $('#gesendet').open = true;
+  if (fokus) (p.querySelector('[data-tippneu]') || p.querySelector('summary'))?.focus({ preventScroll: true });
+  $('#rstatus').textContent = R.stand === 'laeuft' ? T`Schreibe Empfehlungen …` : R.stand === 'fehler' ? T`Das klappt gerade nicht. Der Rückblick oben gilt trotzdem.` : R.tipps?.length ? T`Empfehlungen sind da.` : '';
 }
 // Zusammenhänge zwischen allen Einträgen. Sie bleiben auf dem Gerät und stehen darum nie in z, das an die KI gehen kann
 // Das Rechnen dauert am Handy spürbar, darum steht das Blatt zuerst da, und gerechnet wird nur bei neuem Stand
 let musterStand = [], musterListe = [];
 const musterKey = () => [db.stand(), db.ich().id, heute(), Sprachen.ist()], gleich = (a, b, ab = 0) => a.length === b.length && a.every((x, i) => i < ab || x === b[i]);
-function musterTeil() {
+function musterTeil(wenig) {
   // Nach einem Abgleich bleibt die alte Liste stehen, bis die neue da ist. Bei anderer Person, Tag oder Sprache nicht
-  if (!gleich(musterStand, musterKey(), 1)) return `<p class="cap" role="status">${T`Suche Zusammenhänge …`}</p>`;
-  const l = musterListe, eins = x => `<li><span><b>${E(x.was)}</b> ${E(x.wann)}</span><i class="anteil" style="--a:${Math.round(x.anteil * 100)}%;--s:${Math.round(x.sonst * 100)}%" aria-hidden="true"></i><span class="cap">${E(x.zahl)}</span></li>`, liste = l => `<ul class="muster">${l.map(eins).join('')}</ul>`;
-  if (!l.length) return `<p class="body">${T`Noch kommt nichts oft genug zusammen vor. Je mehr du einträgst, desto eher zeigt sich etwas.`}</p>`;
-  return `${liste(l.slice(0, 5))}${l.length > 5 ? `<details><summary>${T`${l.length - 5} weitere`}</summary>${liste(l.slice(5))}</details>` : ''}<p class="cap">${T`Fällt zusammen, muss aber nicht die Ursache sein. Bleibt auf diesem Gerät und geht nicht an die KI.`}${l.some(x => x.med) ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p>`;
+  const da = gleich(musterStand, musterKey(), 1), l = da ? musterListe : [];
+  if (wenig && !l.length) return '';
+  const proz = ([a, n]) => (100 * a / n).toFixed(1) + '%', balken = (wort, x, uhr, kl = '') => `<span>${wort}</span><i class="anteil${kl}" style="--a:${proz(x)}"></i><span class="num">${uhr ? T`${x[0]} von ${x[1]} Mal` : T`${x[0]} von ${x[1]} Tagen`}</span>`;
+  let warnung = true; // nur beim ersten Medikament
+  const eins = x => { const w = x.med && warnung; if (w) warnung = false; return `<li class="card"><b>${E(x.was)}</b><span class="wann">${E(x.wann)}</span><span class="vh">${E(x.zahl)}</span><div class="paar" aria-hidden="true">${balken(x.uhr ? T`davon` : T`dann`, x.mit, x.uhr)}${balken(x.uhr ? T`anderes` : T`sonst`, x.ohne, x.uhr, ' ohne')}</div>${w ? `<span class="achtung">${T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.`}</span>` : ''}</li>`; }, liste = l => `<ul class="muster">${l.map(eins).join('')}</ul>`;
+  const ab = Muster.seit(log(), heute(), zeiten());
+  return `<div><h3 class="h3">${T`Fällt oft zusammen`}</h3><p class="cap">${ab ? T`Seit dem ${lang(Z.datum(ab))}.` : T`Letzte 6 Monate.`} ${T`Muss nicht die Ursache sein.`}</p></div>${!da ? `<p class="cap">${T`Suche Zusammenhänge …`}</p>` : l.length ? liste(l.slice(0, 3)) + mehrDavon(l.length - 3, liste(l.slice(3))) : `<p class="cap">${T`Noch kommt nichts oft genug zusammen vor.`}</p>`}`;
 }
 function sucheMuster() {
   if (gleich(musterStand, musterKey())) return;
   setTimeout(() => {
     const k = musterKey(), p = $('#muster'); if (!p) return;
     if (!gleich(musterStand, k)) { musterListe = Muster(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); musterStand = k; }
-    p.innerHTML = musterTeil();
+    p.innerHTML = musterTeil('wenig' in p.dataset);
   }, 50);
+}
+// Kopf: die Tage als eine Welle in den Farben der Stimmung, je heftiger der Tag, desto höher. In der Woche schwimmen die Gesichter darauf
+function rueckWelle(b, woche) {
+  const hoch = b.tage.map(x => D.aufruhr(x.l)), farbe = b.tage.map(x => x.laune ? D.stimmen[x.laune - 1][1] : '#B3A6FF');
+  // Über dem höchsten Kamm bleibt kein leerer Raum
+  const rauf = `style="margin-top:${Math.min(0, 16 - Math.min(...hoch.map(Wellen.hoehe)))}px"`;
+  if (!woche) return `<div class="rwelle lang" ${rauf} aria-hidden="true">${Wellen.folge(hoch, farbe)}<div class="band">${b.tage.map(x => `<i class="${phase(x.tag)?.art || ''}"></i>`).join('')}</div></div>${farben()}`;
+  const wt = fmt({ weekday: 'short' }), h = heute();
+  return `<div class="rwelle" ${rauf}>${Wellen.folge(hoch, farbe)}<div class="rtage">${b.tage.map((x, i) => `<button type="button" data-tagwahl="${x.tag}"${x.tag === h ? ' class="heute"' : ''} aria-label="${lang(Z.datum(x.tag))}, ${x.laune ? T`Stimmung ${stimmen()[x.laune - 1]}` : x.da ? T`ohne Stimmung` : T`keine Einträge`}"><span style="top:${Wellen.hoehe(hoch[i]) - 13}px">${x.laune ? gesicht(x.laune) : x.da ? '<i></i>' : ''}</span>${wt(Z.datum(x.tag)).replace('.', '')}</button>`).join('')}</div></div>`;
+}
+function rueckSymptome(b, woche, aktiv) {
+  const tageWort = n => n === 1 ? T`1 Tag` : T`${n} Tage`;
+  const eins = x => { const anders = x.davor !== null && Math.abs(x.zahl - x.davor) >= 2, neben = [x.stark ? T`${x.stark} stark` : '', anders ? T`Woche davor ${x.davor}` : ''].filter(Boolean).join(' · ');
+    return `<li><span class="wer"><b>${E(nenne(x.name))}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span>${woche ? `<span class="perlen" aria-hidden="true">${x.tage.map(n => `<i class="${n === null ? 'ohne' : 'p' + n}"></i>`).join('')}</span>` : `<i class="anteil" style="--a:${(100 * x.zahl / aktiv).toFixed(1)}%" aria-hidden="true"></i>`}<span class="num">${tageWort(x.zahl)}</span></li>`; }, liste = l => `<ul class="rliste">${l.map(eins).join('')}</ul>`;
+  const chips = [...b.med.map(x => `${icon('med')}${E(x.name)} · ${tageWort(x.zahl)}`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${b.typ}`] : [])];
+  return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4))}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4)))}${woche ? `<p class="cap">${T`Größerer Punkt heißt stärker.`}</p>` : ''}</div>` : ''}${chips.length ? `<div class="reihe rchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
 }
 function rueckBlatt(art = R?.art || 'woche') {
   B = null; const v = vorschau(); if (!v) art = 'woche';
   if (R?.art !== art) R = { art, stand: '', tipps: null };
-  const r = rueckDaten(), z = [...r.zeilen, ...r.ausblick], pos = $('.binnen')?.scrollTop || 0, ab = lang(Z.datum(r.start));
-  const wahl = v ? `<div class="seg">${[['woche', T`Letzte 7 Tage`], ['zyklus', T`Bis zur Periode`]].map(([k, t]) => `<button type="button" data-rueck="${k}" aria-pressed="${art === k}"${art === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : '';
-  const war = r.wenig ? `<p class="body">${T`Seit dem ${ab} gibt es Einträge an ${r.aktiv === 1 ? T`einem Tag` : r.aktiv ? T`${r.aktiv} Tagen` : T`keinem Tag`}.`} ${T`Ab drei Tagen steht hier ein Rückblick.`}</p>`
-    : `<p class="cap">${T`Seit dem ${ab}, mit Einträgen an ${r.aktiv} von ${r.n} Tagen.`}</p>${r.zeilen.length + r.hier.length ? punkte([...r.zeilen, ...r.hier]) : `<p class="body">${T`In dieser Zeit wiederholt sich nichts.`}</p>`}`;
-  const kommt = art === 'zyklus' ? `${naechste()}<div class="gr"><div class="lab">${T`Aus früheren Zyklen`}</div>${r.ausblick.length ? punkte(r.ausblick) : `<p class="body">${r.zyklen < 2 ? T`Dafür fehlen noch Einträge. Es braucht die Woche vor der Periode aus mindestens zwei Zyklen.` : T`In der Woche vor der Periode wiederholt sich bisher nichts.`}</p>`}</div>` : '';
-  oeffne(T`Rückblick`, '', `${wahl}${kommt}<div class="gr"><div class="lab">${art === 'zyklus' ? T`Dieser Zyklus bisher` : T`Das war`}</div>${war}</div>${r.hinweise.map(x => `<div class="card infos rat">${E(x)}</div>`).join('')}<div class="gr"><div class="lab">${T`Zusammenhänge`}</div><div id="muster" class="gr">${musterTeil()}</div></div>${z.length ? rueckTipps(z) : ''}<p class="cap">${T`Gezählt aus deinen Einträgen. Das ersetzt keinen ärztlichen Rat.`}</p>`);
+  const r = rueckDaten(), b = r.bild, z = R.z = [...r.zeilen, ...r.ausblick], woche = art === 'woche', fehlt = 3 - r.aktiv;
+  const wahl = v ? `<div class="seg" role="group" aria-label="${T`Zeitraum`}">${[['woche', T`7 Tage`], ['zyklus', T`Dieser Zyklus`]].map(([k, t]) => `<button type="button" data-rueck="${k}" aria-pressed="${art === k}"${art === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : '';
+  const satz = r.wenig ? fehlt === 1 ? T`Noch ein Tag mit Einträgen bis zum Rückblick` : T`Noch ${fehlt} Tage mit Einträgen bis zum Rückblick` : b.stimmung ? T`Stimmung im Schnitt ${stimmen()[b.stimmung - 1]}` : b.symptome.length ? T`Am häufigsten: ${E(nenne(b.symptome[0].name))}` : T`Keine Symptome eingetragen`;
+  const trend = r.wenig || b.trend === null ? '' : { 1: T`Besser als in der Woche davor.`, 0: T`Ähnlich wie in der Woche davor.`, '-1': T`Niedriger als in der Woche davor.` }[b.trend] + ' ';
+  const kopf = `<div class="gr rkopf"><div><p class="rsatz">${satz}</p>${r.wenig ? '' : `<p class="cap">${trend}${T`Einträge an ${r.aktiv} von ${r.n} Tagen.`}</p>`}</div>${r.wenig ? '' : rueckWelle(b, woche) + `<p class="cap">${T`Je höher die Welle, desto heftiger der Tag.`}</p>`}</div>`;
+  // Hilfe steht gleich unter dem Kopf, nicht erst nach allen Zahlen. Der Hinweis zur Stimmung ist immer der letzte
+  const rat = r.hinweise.map((x, i) => `<div class="card infos rat">${E(x)}</div>${b.tief && i === r.hinweise.length - 1 ? HILFE.filter(h => h[0].startsWith('0800')).map(hilfeReihe).join('') : ''}`).join('');
+  const vor = woche ? '' : `<div class="gr"><h3 class="h3">${T`Oft in der Woche vor der Periode`}</h3>${b.vor.length ? `<ul class="rliste">${b.vor.map(x => `<li><span class="wer"><b>${E(nenne(x.name))}</b></span><span class="tropfen" aria-hidden="true">${x.da.map(d => `<i${d ? ' class="on"' : ''}>${icon('tropfen')}</i>`).join('')}</span><span class="num">${T`${x.zahl} von ${r.zyklen}`}<span class="vh"> ${T`Zyklen`}</span></span></li>`).join('')}</ul><p class="cap">${T`Ein Tropfen je Zyklus.`}</p>` : `<p class="cap">${r.zyklen < 2 ? T`Dafür fehlen noch Einträge. Es braucht die Woche vor der Periode aus mindestens zwei Zyklen.` : T`In der Woche vor der Periode wiederholt sich bisher nichts.`}</p>`}</div>`;
+  const pos = $('.binnen')?.scrollTop || 0;
+  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b, woche, r.aktiv)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`);
   $('.binnen').scrollTop = pos;
-  sucheMuster();
+  zeigeTipps(); sucheMuster();
   if (z.length && !lauf() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
 }
 async function holeTipps(z, neu) {
-  const r = R, k = z.join('\n'), da = () => R === r && blatt.open && !B && $('#titel')?.textContent === T`Rückblick`;
+  const r = R, k = Sprachen.ist() + z.join('\n'), da = () => R === r && blatt.open && !B && !!$('#tipps');
+  r.z = z;
   if (neu) tippSpeicher.delete(k);
-  if (tippSpeicher.has(k)) { r.tipps = tippSpeicher.get(k); return rueckBlatt(); }
-  r.stand = 'laeuft'; r.tipps = null; rueckBlatt();
+  if (tippSpeicher.has(k)) { r.tipps = tippSpeicher.get(k); return zeigeTipps(); }
+  r.stand = 'laeuft'; r.tipps = null; zeigeTipps();
   try { if (db.offen()) await db.sync(); r.tipps = (await db.empfiehl(z, Sprachen.ist())).tipps; r.stand = ''; tippSpeicher.set(k, r.tipps); } catch (_) { r.stand = 'fehler'; }
-  if (da()) rueckBlatt();
+  if (da()) zeigeTipps();
 }
 // Vorn stehen nur die Schalter, Seltenes und Folgenreiches liegt auf zwei Unterseiten: 'zugang' und 'daten'
 let kCode = null, kSeite = '';
@@ -1102,7 +1136,7 @@ addEventListener('click', async ev => {
   else if (d.am) neuerEintrag(d.am);
   else if (d.edit) bearbeite(d.edit);
   else if (d.e) klappe(d.e);
-  else if (d.tagwahl) springe(d.tagwahl);
+  else if (d.tagwahl) { zu(); springe(d.tagwahl); }
   else if (d.monat) { blaettere(+d.monat); app.querySelector(`[data-monat="${d.monat}"]:not(:disabled)`)?.focus(); }
   else if ('raum' in d || d.pm || d.pt) pickerKlick(d);
   else if ('zu' in d) zu();
@@ -1138,8 +1172,8 @@ addEventListener('click', async ev => {
     if (d.periode === 'start') merkePeriode(t); else db.ergaenze('meta/perioden', { [Z.starts(perioden()).findLast(x => x <= t)]: { ende: t } });
     toast(d.periode === 'start' ? T`Periode beginnt` : T`Periode endet`);
   }
-  else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); }
-  else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; rueckBlatt(); }
+  else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
+  else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1') holeTipps(R.z); else zeigeTipps(); }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
   else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }

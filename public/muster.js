@@ -3,7 +3,7 @@
 // Wer viele Paare vergleicht, findet immer Zufallstreffer. Gezeigt wird deshalb nur, was oft vorkam, sich über Wochen
 // verteilt und auch dann noch auffällt, wenn man die Zahl der Vergleiche einrechnet. Eine Ursache ist es trotzdem nicht.
 // einstellung: { perioden, zeiten (Schwangerschaften), teile: Lebensmittel eines Eintrags, stimmen }
-// Ergebnis: [{ was, wann, zahl, anteil, sonst, med }], das Deutlichste zuerst, Uhrzeiten am Schluss
+// Ergebnis: [{ was, wann, zahl, mit: [Treffer, Tage], ohne: [Treffer, Tage], uhr, med }], das Deutlichste zuerst, Uhrzeiten am Schluss
 globalThis.Muster = (() => {
   const Z = globalThis.Zyklus, TAGE = 180, STUNDE = 36e5;
   const MIN_X = 6, MIN = 5, WOCHEN = 3; // Tage mit Auslöser, Tage mit beidem, verschiedene Wochen damit
@@ -27,10 +27,12 @@ globalThis.Muster = (() => {
   const WTAGE = [() => T`sonntags`, () => T`montags`, () => T`dienstags`, () => T`mittwochs`, () => T`donnerstags`, () => T`freitags`, () => T`samstags`];
   const PHASEN = { m: () => T`während der Periode`, f: () => T`in der Follikelphase`, o: () => T`rund um den Eisprung`, l: () => T`in der frühen Lutealphase`, v: () => T`in der Woche vor der Periode` };
 
-  return function (log, heute, { perioden = {}, zeiten = [], teile = e => e.teile || [e.name], stimmen = [] } = {}) {
-    // Vor, in und nach einer Schwangerschaft ist vieles anders, gemischt ergäbe das falsche Funde
-    let start = Z.plus(heute, 1 - TAGE);
-    for (const v of zeiten) { const s = v.ende ? Z.plus(v.ende, 1) : v.beginn; if (s > start && s <= heute) start = s; }
+  // Vor, in und nach einer Schwangerschaft ist vieles anders, gemischt ergäbe das falsche Funde
+  const beginn = (heute, zeiten = []) => zeiten.map(v => v.ende ? Z.plus(v.ende, 1) : v.beginn).filter(s => s <= heute).concat(Z.plus(heute, 1 - TAGE)).sort().at(-1);
+  // Ab wann gezählt wird, null heißt: das volle halbe Jahr
+  const seit = (log, heute, zeiten) => { const b = beginn(heute, zeiten), t = log.map(e => Z.tag(e.t)).filter(t => t >= b).sort()[0] || b; return Z.abstand(t, heute) >= TAGE - 7 ? null : t; };
+  return Object.assign(function (log, heute, { perioden = {}, zeiten = [], teile = e => e.teile || [e.name], stimmen = [] } = {}) {
+    const start = beginn(heute, zeiten);
     const alle = log.map(e => ({ ...e, ms: +new Date(e.t), tag: Z.tag(e.t) })).filter(e => e.tag >= start && e.tag <= heute);
     const tage = [...new Set(alle.map(e => e.tag))].sort(), aktiv = new Set(tage);
     if (tage.length < 14) return [];
@@ -150,8 +152,8 @@ globalThis.Muster = (() => {
       if (g) (g.oftMit ||= []).push(q.x.name); else fertig.push(q);
     }
     return fertig.map(q => ({
-      was: q.y.name, wann: q.oftMit ? T`${q.wann} (oft zusammen mit ${q.oftMit.slice(0, 2).join(', ')})` : q.wann, anteil: q.a / q.n, sonst: q.c / q.o, med: !!q.x.med,
+      was: q.y.name, wann: q.oftMit ? T`${q.wann} (oft zusammen mit ${q.oftMit.slice(0, 2).join(', ')})` : q.wann, mit: [q.a, q.n], ohne: [q.c, q.o], uhr: !!q.uhr, med: !!q.x.med,
       zahl: q.uhr ? T`${q.a} von ${q.n} Mal, anderes ${q.c} von ${q.o} Mal` : T`an ${q.a} von ${q.n} Tagen, sonst an ${q.c} von ${q.o}`,
     }));
-  };
+  }, { seit });
 })();
