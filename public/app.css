@@ -107,6 +107,8 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #strahl{flex:1;min-height:0;position:relative;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);scrollbar-width:none}
 #strahl::-webkit-scrollbar{display:none}
 #fluss{min-height:100%;padding:34vh 12px 10px;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate}
+/* Ein Tag. Außer Sicht wird er weder gezeichnet noch umgefärbt, das hält lange Verläufe flüssig */
+.tagb{flex:none;content-visibility:auto;overflow-clip-margin:70px}
 .z{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);align-items:center;padding-top:var(--ab,10px)}
 .z:before{content:"";position:absolute;left:50%;margin-left:-.5px;width:1px;top:0;bottom:-50%;background:var(--ac);z-index:-1}
 .z.erst:before{top:50%}

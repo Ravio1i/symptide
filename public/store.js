@@ -75,6 +75,8 @@ window.Konto = (() => {
     beobachte: f => { hoerer.add(f); f(); },
     sammlung: k => Object.entries(docs).filter(([p]) => p.startsWith(k + '/')).map(([p, d]) => ({ ...d, id: p.slice(k.length + 1) })),
     ich: () => ich || {},
+    // Ein anderes Objekt nach jeder Änderung, daran merkt die App, ob sie neu lesen muss
+    stand: () => docs,
     offen: () => wartet().length,
     // Hat dieses Gerät seit dem Öffnen den Stand vom Server? Erst dann darf die App von selbst etwas ändern
     frisch: () => frisch,
