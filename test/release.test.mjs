@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const wurzel = join(import.meta.dirname, '..');
 
-test('live.sh trägt die Version ein, lässt .github weg und kann zurück', t => {
+test('live.sh trägt die Version ein, lässt nur die Workflows weg und kann zurück', t => {
   const d = mkdtempSync(join(tmpdir(), 'release-')); t.after(() => rmSync(d, { recursive: true }));
   const fern = join(d, 'fern.git'), hier = join(d, 'hier');
   const umgebung = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
@@ -18,7 +18,7 @@ test('live.sh trägt die Version ein, lässt .github weg und kann zurück', t =>
   for (const p of ['public/index.html', 'public/app.js']) cpSync(join(wurzel, p), join(hier, p));
   const seite = join(hier, 'public/index.html');
   writeFileSync(seite, readFileSync(seite, 'utf8').replace(/(name="version" content=")[^"]*/, '$1')); // auf live schon eingetragen
-  mkdirSync(join(hier, '.github')); writeFileSync(join(hier, '.github/x.yml'), '');
+  for (const o of ['scripts', 'workflows']) { mkdirSync(join(hier, '.github', o), { recursive: true }); writeFileSync(join(hier, '.github', o, 'x'), ''); }
   git('add', '.'); git('commit', '-qm', 'feat: eins'); git('tag', 'v1.0.0');
   git('commit', '-q', '--allow-empty', '-m', 'fix: zwei'); git('tag', 'v1.0.1');
 
@@ -27,7 +27,7 @@ test('live.sh trägt die Version ein, lässt .github weg und kann zurück', t =>
     const r = live('v' + v); assert.equal(r.status, 0, r.stderr);
     git('fetch', '-q', 'origin', 'live');
     assert.equal(git('show', 'FETCH_HEAD:public/index.html'), vorher.replace('name="version" content=""', `name="version" content="${v}"`));
-    assert.deepEqual(git('ls-tree', '-r', '--name-only', 'FETCH_HEAD').trim().split('\n'), ['public/app.js', 'public/index.html']);
+    assert.deepEqual(git('ls-tree', '-r', '--name-only', 'FETCH_HEAD').trim().split('\n'), ['.github/scripts/x', 'public/app.js', 'public/index.html']);
   }
   assert.equal(git('rev-list', '--count', 'FETCH_HEAD').trim(), '3');
   assert.equal(git('status', '--porcelain'), '');
@@ -35,9 +35,9 @@ test('live.sh trägt die Version ein, lässt .github weg und kann zurück', t =>
   assert.notEqual(live('main').status, 0);
 });
 
-// Der Branch live hat kein .github
+// Prod baut vom Branch live und lässt dort dieselben Tests laufen. Den Workflow-Ordner gibt es da nicht
 const titel = join(wurzel, '.github/scripts/pr-title.sh');
-test('PR-Titel: nur Conventional Commits', { skip: !existsSync(titel) }, () => {
+test('PR-Titel: nur Conventional Commits', () => {
   const ok = TITLE => spawnSync('bash', [titel], { env: { ...process.env, TITLE } }).status === 0;
   for (const s of ['feat: Neues', 'fix(kalender): Datum', 'feat!: Bruch']) assert.ok(ok(s), s);
   for (const s of ['Neues', 'feat Neues', 'data: Neues', '']) assert.ok(!ok(s), s);
