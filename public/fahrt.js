@@ -2,6 +2,7 @@
 // Ihre Höhe ist der Aufruhr des Tages (DATEN.aufruhr): Ein ruhiger, guter Tag ist eine flache, glatte Welle, in der sich der Mond spiegelt,
 // ein heftiger türmt sich auf, wird kabbelig und trägt Gischt. Unter jeder Beschwerde steht ein eigener Berg, Körper links, Gefühl rechts.
 // Der Kamm trägt die Farbe des Gefühls, die Stimmung steht als Mond darüber, Essen und Medizin sind kleine Lichter in der Mitte.
+// Wörter gibt es wenige: je Seite die zwei schwersten Lichter des vordersten Tages. Alles Weitere zeigt das Antippen
 // baue() legt nur die Strecke fest und läuft auch ohne Browser. auf() zeichnet sie auf eine Leinwand, ohne fremde Bibliothek
 globalThis.Fahrt = (() => {
   const Z = Zyklus, D = DATEN, ABSTAND = .36, VORN = .2, WEIT = 7.5, BODEN = .7, MUTE = '#D5D1EC', TREIBEN = .06, EILE = 8;
@@ -18,11 +19,20 @@ globalThis.Fahrt = (() => {
     for (const t of Object.keys(je).sort().reverse()) {
       const l = je[t], pause = vor ? Z.abstand(t, vor) - 1 : 0, nach = { k: [], g: [], u: [], o: [] }, lichter = [], r = D.aufruhr(l), laune = l.findLast(e => e.kind === 'stimmung')?.level || null;
       // Nur was belastet, hebt einen Berg. Gutes und Unauffälliges liegt als Licht auf der Welle
-      const berg = e => { const n = D.last(e, laune); return n ? (.06 + n * .055) * (.7 + .5 * r) : 0; };
+      const berg = n => n ? (.06 + n * .055) * (.7 + .5 * r) : 0;
+      // Gleiches steht nur einmal da: ein Licht je Beschwerde oder Gefühl, wie oft auch immer es am Tag eingetragen wurde.
+      // e ist der schwerste Eintrag der Gruppe, jeder weitere hebt den Berg noch ein wenig
+      const gruppen = o => { const m = new Map(); for (const e of nach[o]) { const k = e.kind === 'unslip' ? 'unslip' : e.kind + '|' + (e.kind === 'stuhl' ? '' : e.name); m.set(k, [...m.get(k) || [], e]); } return [...m.values()]; };
+      const licht = (es, o, j, x) => { const lasten = es.map(e => D.last(e, laune)), n = Math.max(...lasten); return { e: es[lasten.lastIndexOf(n)], es, ort: o, reihe: j, x, hoch: o === 'u' ? 0 : berg(Math.min(3.6, n + (n ? .3 * (es.length - 1) : 0))) }; };
       if (vor) s += ABSTAND + Math.min(.3, pause * .04);
       for (const e of l) nach[ort(e)].push(e);
-      for (const o of ['k', 'g']) nach[o].forEach((e, j) => lichter.push({ e, ort: o, reihe: j, x: (o === 'k' ? -1 : 1) * (.16 + (j + .5) / Math.max(nach[o].length, 3) * .8), hoch: berg(e) }));
-      nach.u.forEach((e, j) => lichter.push({ e, ort: 'u', reihe: j, x: (j - (nach.u.length - 1) / 2) * .07, hoch: 0 }));
+      for (const o of ['k', 'g']) {
+        const g = gruppen(o), neu = g.map((es, j) => licht(es, o, j, (o === 'k' ? -1 : 1) * (.16 + (j + .5) / Math.max(g.length, 3) * .8)));
+        // Ein Wort bekommen je Seite nur die zwei, die am schwersten wiegen. Alles andere zeigt sich beim Antippen
+        [...neu].filter(l => l.e.kind !== 'unslip').sort((a, b) => b.hoch - a.hoch || b.es.length - a.es.length).slice(0, 2).forEach(l => { l.wort = true; });
+        lichter.push(...neu);
+      }
+      gruppen('u').forEach((es, j, g) => lichter.push(licht(es, 'u', j, (j - (g.length - 1) / 2) * .07)));
       tage.push({ t, s, nr: tage.length, pause, l, r, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, gipfel: .1 * r + .05 * r * r + Math.max(0, ...lichter.map(x => x.hoch)) });
       vor = t;
     }
@@ -40,17 +50,6 @@ globalThis.Fahrt = (() => {
   // Erster Tag ab s, und der Tag, dessen Welle zuletzt vor s lag
   const ab = (l, s) => { let a = 0, b = l.length; while (a < b) { const m = a + b >> 1; if (l[m].s < s) a = m + 1; else b = m; } return a; };
   const tagBei = (tage, s) => tage[Math.max(0, ab(tage, s + 1e-6) - 1)];
-  // Eine Notiz schwebt in höchstens zwei kurzen Zeilen mit
-  function zeilen(text, breit = 30) {
-    const l = ['']; let voll = false;
-    for (const w of String(text).trim().split(/\s+/)) {
-      const z = l[l.length - 1];
-      if (!z || (z + ' ' + w).length <= breit) l[l.length - 1] = z ? z + ' ' + w : w;
-      else if (l.length < 2) l.push(w); else { voll = true; break; }
-    }
-    return l.map((z, i) => { const zu = z.length > breit || voll && i === l.length - 1; return zu ? z.slice(0, breit - 1).trimEnd() + '…' : z; });
-  }
-
   const rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), mix = (a, b, p) => a.map((x, i) => Math.round(x * p + b[i] * (1 - p)));
   const css = (f, a = 1) => `rgba(${f[0]},${f[1]},${f[2]},${a})`, grenze = x => x < 0 ? 0 : x > 1 ? 1 : x;
   const SCHRIFT = g => `${g > 12 ? 600 : 500} ${g}px Inter,system-ui,sans-serif`;
@@ -84,19 +83,19 @@ globalThis.Fahrt = (() => {
     // Texte eines Tages, erst wenn er nah genug ist
     const fertig = t => t.text !== undefined ? t : (() => {
       t.text = o.tagText(t.t); t.ptext = t.pause > 0 ? o.pause(t.pause) : '';
-      for (const l of t.lichter) l.name = kuerze(o.wort(l.e), l.ort === 'u' ? 30 : 18);
+      for (const l of t.lichter) if (l.wort) l.name = kuerze(o.wort(l.e), 18) + (l.es.length > 1 ? ' ×' + l.es.length : '');
       // Namen, die sich decken würden, rücken eine Zeile höher
       t.zeilen = 0; c.font = SCHRIFT(13);
       for (const seite of ['k', 'g']) {
         const belegt = [];
-        for (const l of t.lichter.filter(x => x.ort === seite)) {
+        for (const l of t.lichter.filter(x => x.ort === seite && x.wort)) {
           const halb = c.measureText(l.name).width / 2, x = Math.max(8 + halb, Math.min(b - 8 - halb, cx + l.x * W));
           let z = 0; while (belegt.some(q => q[0] === z && x - halb < q[2] + 10 && x + halb > q[1] - 10)) z++;
           belegt.push([z, x - halb, x + halb]); l.lx = x; l.zeile = z; t.zeilen = Math.max(t.zeilen, z + 1);
         }
         t['first' + seite] = Math.max(0, ...t.lichter.filter(x => x.ort === seite).map(x => x.hoch));
       }
-      if (t.mond) { const [augen, mund] = o.gesicht(t.mond.level); t.augen = new Path2D(augen); t.mund = new Path2D(mund); t.mname = o.wort(t.mond); t.mzeit = o.uhr(t.mond); t.notiz = t.mond.note ? zeilen(t.mond.note, 34) : []; }
+      if (t.mond) { const [augen, mund] = o.gesicht(t.mond.level); t.augen = new Path2D(augen); t.mund = new Path2D(mund); t.mname = o.wort(t.mond); }
       return t;
     })();
     const schreib = (text, x, y, g, farbe, a, an = 'center') => { if (a <= 0) return; c.globalAlpha = a; c.font = SCHRIFT(g); c.textAlign = an; c.fillStyle = farbe; c.fillText(text, x, y); };
@@ -151,7 +150,7 @@ globalThis.Fahrt = (() => {
         c.fillStyle = hell; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
         if (wahl === l) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 5, 0, 7); c.stroke(); }
         if (!nah) continue;
-        if (l.ort !== 'u') {
+        if (l.wort) {
           const ly = y0 - (t['first' + l.ort] + .05) * m - 24 - l.zeile * 16, lx = l.lx + (x - cx - l.x * W) * .6;
           if (y - ly > 26) { c.globalAlpha = nah * a * .3; c.strokeStyle = hell; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y - r - 4); c.lineTo(lx, ly + 10); c.stroke(); }
           schreib(l.name, lx, ly, 13, lv === 1 ? MUTE : '#fff', nah * a);
@@ -161,16 +160,14 @@ globalThis.Fahrt = (() => {
       // Der Mond: die Stimmung des Tages. Von fern ein Licht, dann ein Gesicht, ganz nah mit Notiz
       if (t.mond && !mondA && d < 6) { const y = y0 - (t.gipfel + .1) * m - 6 / d, R = Math.min(26, 13 / d); c.globalAlpha = a; c.drawImage(schein(s.mond), mx - R, y - R, R * 2, R * 2); c.fillStyle = s.mond; c.beginPath(); c.arc(mx, y, Math.max(1, 2.6 / d), 0, 7); c.fill(); }
       if (mondA) {
-        const n = t.notiz.length, y = y0 - (t.gipfel + .05) * m - 30 - t.zeilen * 16 - (n * 16 + 46) * gr;
+        const y = y0 - (t.gipfel + .05) * m - 30 - t.zeilen * 16 - 46 * gr;
         c.setTransform(dpr * gr, 0, 0, dpr * gr, dpr * mx, dpr * y); c.globalAlpha = mondA * a;
         c.drawImage(schein(s.mond), -60, -60, 120, 120); c.fillStyle = s.mond; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill();
         if (wahl?.e === t.mond) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 18.5, 0, 7); c.stroke(); }
         c.save(); c.scale(.75, .75); c.translate(-20, -20); c.strokeStyle = c.fillStyle = '#0E1A24'; c.lineWidth = 2.4; c.lineCap = c.lineJoin = 'round'; c.stroke(t.augen); c.stroke(t.mund); if (t.mond.level === 5) c.fill(t.mund); c.restore();
         if (nah) {
-          c.font = SCHRIFT(13); const bn = c.measureText(t.mname).width; c.font = SCHRIFT(11); const l = -(bn + 6 + c.measureText(t.mzeit).width) / 2;
-          schreib(t.mname, l, 31, 13, '#fff', nah * a, 'left'); schreib(t.mzeit, l + bn + 6, 31.5, 11, MUTE, nah * a, 'left');
-          t.notiz.forEach((z, i) => schreib(z, 0, 50 + i * 16, 12, MUTE, nah * a * .9));
-          treffer.push({ d: t.mlicht ||= { e: t.mond, s: t.s, tag: t }, x: mx - 26 * gr, y: y - 22 * gr, b: 52 * gr, h: 64 * gr });
+          schreib(t.mname, 0, 31, 13, '#fff', nah * a);
+          treffer.push({ d: t.mlicht ||= { e: t.mond, es: [t.mond], s: t.s, tag: t }, x: mx - 26 * gr, y: y - 22 * gr, b: 52 * gr, h: 64 * gr });
         }
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
@@ -178,8 +175,7 @@ globalThis.Fahrt = (() => {
       // Im Körper der Welle: links der Tag, in der Mitte, was es zu essen und zu nehmen gab
       schreib(t.text, 16, y0 + 20 * gr, 12, '#fff', nah * a * .9, 'left');
       if (t.ptext) schreib(t.ptext, 16, y0 + 37 * gr, 11, MUTE, nah * a * .8, 'left');
-      const texte = [...t.marke ? [[t.marke, '#FF9DB0']] : [], ...t.lichter.filter(l => l.ort === 'u').slice(0, 3).map(l => [l.name, MUTE])];
-      texte.forEach(([text, farbe], i) => schreib(text, mx, y0 + (46 + i * 17) * gr, 12, farbe, nah * a * .9));
+      if (t.marke) schreib(t.marke, mx, y0 + 46 * gr, 12, '#FF9DB0', nah * a * .9);
       if (t === tage[tage.length - 1]) schreib(T`Hier beginnt, was du eingetragen hast.`, cx, Math.max(kopfUnten + 24, hor - 40), 13, MUTE, nah * a);
     }
 
@@ -236,7 +232,7 @@ globalThis.Fahrt = (() => {
     }
     const kenntEs = () => hol('#fhinweis').classList.add('weg');
     function waehle(d) {
-      wahl = d; const k = hol('#fkarte'); k.hidden = !d; k.innerHTML = d ? o.karte(d.e) : '';
+      wahl = d; const k = hol('#fkarte'); k.hidden = !d; k.innerHTML = d ? o.karte(d.es) : '';
       if (d) { v = 0; if (laeuft) treibe(false); }
       bild();
     }
@@ -290,5 +286,5 @@ globalThis.Fahrt = (() => {
     addEventListener('resize', mass);
     offen = { zu }; mass(); stand(true); bild(); hol('[data-fzu]').focus({ preventScroll: true }); if (v) los();
   }
-  return { baue, hoehe, tagBei, zeilen, auf, zu: () => offen?.zu(), offen: () => !!offen };
+  return { baue, hoehe, tagBei, auf, zu: () => offen?.zu(), offen: () => !!offen };
 })();

@@ -322,7 +322,8 @@ function drift() {
     // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
     farben: (t, tl) => { const f = grund(t), g = tl.findLast(schein); return [f[0], f[1], g ? schein(g) : f[1]]; },
     kopf: t => { const k = titelTag(t); return [k, phasenText(t, phase(t), k)]; },
-    karte: e => `<b>${E(wort(e))}${e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>${mehr(e)}`,
+    // Ein Licht kann für mehrere gleiche Einträge des Tages stehen: dann die Uhrzeiten und die Notizen dazu
+    karte: es => { const e = es[0], kopf = `<b>${E(einzeln(es.map(wort)).join(', '))}${es.length > 1 ? ' ×' + es.length : e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>`; return es.length < 2 ? kopf + mehr(e) : kopf + `<span class="wie num">${es.map(x => uhr(new Date(x.t))).join(' · ')}</span>${es.filter(x => x.note).map(x => `<span class="text">${E(x.note)}</span>`).join('')}`; },
     // Zurück in der Timeline steht man an dem Tag, bis zu dem man gefahren ist
     zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); },
   });
