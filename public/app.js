@@ -32,7 +32,10 @@ const S = { da: false, tab: 'zeit', seite: 0, wahl: null, tage: 21, monat: null,
 const heute = () => Z.tag(new Date()), neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Ist Unslip in den Einstellungen aus, bleiben dessen Einträge gespeichert, zählen aber nirgends mit
 const mitUnslip = () => meta('unslip').an !== false;
-const log = () => { const u = mitUnslip(); return db.sammlung('log').filter(e => e.t && !isNaN(new Date(e.t)) && (u || !e.id.startsWith('unslip-'))).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.id < b.id ? -1 : 1); };
+const liesLog = () => { const u = mitUnslip(); return db.sammlung('log').filter(e => e.t && !isNaN(new Date(e.t)) && (u || !e.id.startsWith('unslip-'))).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.id < b.id ? -1 : 1); };
+// Sortiert wird nur, wenn sich etwas geändert hat. Jeder bekommt seine eigene Liste
+let logStand = null, logListe = [];
+const log = () => { if (logStand !== db.stand()) { logListe = liesLog(); logStand = db.stand(); } return [...logListe]; };
 // metaFest: In der Fahrt wird für jeden Tag die Phase gefragt. Damit dann nicht jedes Mal alle Einträge durchsucht werden, gilt dort der Stand vom Start
 let metaFest = null;
 const liesMeta = k => { const { id, ...d } = db.sammlung('meta').find(d => d.id === k) || {}; return d; };
@@ -72,6 +75,8 @@ const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side =
     $(k).style.boxShadow = l.join();
   }
 })();
+
+$('#meer').innerHTML = Wellen.meer();
 
 // Himmel: Grundfarbe aus der Phase des Tages, Schein aus dem letzten Gefühl der sechs Stunden davor
 let himmelJetzt = '';
@@ -115,12 +120,12 @@ const stift = e => `<button type="button" class="rund rahmen stift" data-edit="$
 function zeile(e, ab, erst) {
   // Gedreht steht nur die Dimension der Seite links und rechts, alles andere bleibt als Punkt auf der Linie
   const o = S.seite ? D.ort(e, S.seite) : null;
-  if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-tag="${Z.tag(e.t)}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
+  if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
   const w = S.wahl === e.id, g = o ? o === 'g' : e.side === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = eigen || !!o, lv = eigen && e.level ? ' lv' + +e.level : ''; // Einheiten aus Unslip stehen auf der Körper-Seite
   const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${e.note || e.tags ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : T`mit Details`}">${icon('notiz')}</span>` : ''}</small>`;
   const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind);
   const kopf = e.kind === 'essen' ? `${e.art ? `<span class="art">${E(T(e.art))}</span>` : ''}<span class="was${e.art ? ' leise' : ''}${e.art || essen(e).length > 1 ? ' zu' : ''}">${E(name)}</span>` : `<span>${E(name)}${e.dose ? ' ' + E(e.dose) : ''}</span>`;
-  return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-tag="${Z.tag(e.t)}" data-id="${E(e.id)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
+  return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
 }
 // Auf- und Zuklappen ohne neu zu zeichnen, damit es weich läuft und nichts springt
 function klappe(id) {
@@ -131,6 +136,12 @@ function klappe(id) {
   auf.offsetWidth; auf.classList.add('wahl'); auf.setAttribute('aria-expanded', true); auf.parentNode.insertAdjacentHTML('beforeend', stift(e) + tippZu(e));
   setTimeout(() => { if (S.wahl === id) auf.parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 280);
 }
+// Hohe Welle heißt heftiger Tag, flache heißt ruhiger, wie in der Fahrt. Vorn zeigt sie auch, ob es am Körper oder am Gefühl lag
+function welle(t, l) {
+  const a = D.aufruhr(l), laune = l.findLast(e => e.kind === 'stimmung')?.level || null, g = l.findLast(schein);
+  const last = seite => l.reduce((n, e) => n + ((e.side === 'g' ? 'g' : 'k') === seite ? D.last(e, laune) : 0), 0);
+  return Wellen.tag(a, ...(S.seite ? [1, 1] : Wellen.anteile(last('k'), last('g'))), Z.datum(t).getDate(), g ? schein(g) : '');
+}
 function fluss(l) {
   const jetzt = Date.now(), ab = S.tage >= 9999 ? '' : Z.plus(heute(), -S.tage), p = mitZyklus() ? perioden() : {};
   const sicht = l.filter(e => Z.tag(e.t) >= ab), je = {};
@@ -139,37 +150,72 @@ function fluss(l) {
   if (S.leer) je[S.leer] ||= [];
   const l_ = lauf(), woche = t => { const w = l_ && G.stand(l_, t); return w?.neu && w.woche > 1 ? w.woche : 0; };
   if (l_ && sicht.length) for (let t = Z.tag(sicht[0].t); t <= heute(); t = Z.plus(t, 1)) if (woche(t)) je[t] ||= [];
-  const tage = Object.keys(je).sort(); let h = '', erst = true;
-  const mitte = (t, k, inhalt) => { h += `<div class="z ab3${erst ? ' erst' : ''}" data-tag="${t}">${inhalt}</div>`; erst = false; };
+  const tage = Object.keys(je).sort(), hoehen = []; let h = '', erst = true, hoch = 0;
+  // Jeder Tag ist ein eigener Block, gezeichnet wird er erst in Sichtweite. Bis dahin gilt die geschätzte Höhe hoch
+  const mitte = (t, k, inhalt) => { h += `<div class="z ab3${erst ? ' erst' : ''}">${inhalt}</div>`; erst = false; hoch += 64; };
   for (const t of tage) {
     const ruhig = t === S.leer && !je[t].length;
-    if (t !== heute() || tage.length > 1) mitte(t, '', `<div class="tag mitte tagw" id="t-${t}">${t === heute() ? T`Heute` : (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t))}</div>`);
+    h += `<div class="tagb" data-tag="${t}">`; hoch = 0;
+    if (t !== heute() || tage.length > 1) mitte(t, '', `${welle(t, je[t])}<div class="tag mitte tagw" id="t-${t}">${t === heute() ? T`Heute` : (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t))}</div>`);
     if (woche(t)) mitte(t, '', `<button type="button" class="tag mitte wo" data-schwanger>${T`${woche(t)}. Woche beginnt`}</button>`);
     if (ruhig) mitte(t, '', `<button type="button" class="tag mitte" data-am="${t}">${icon('plus')}${T`Nichts eingetragen. Nachtragen?`}</button>`);
     const s_ = Z.starts(p);
     if (s_.includes(t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode beginnt`}</button>`);
     je[t].forEach((e, i) => {
       const min = i ? (new Date(e.t) - new Date(je[t][i - 1].t)) / 6e4 : 60;
-      h += zeile(e, min < 20 ? 0 : min < 75 ? 1 : min < 200 ? 2 : min < 420 ? 3 : 4, erst); erst = false;
+      const ab = min < 20 ? 0 : min < 75 ? 1 : min < 200 ? 2 : min < 420 ? 3 : 4;
+      h += zeile(e, ab, erst); erst = false; hoch += S.seite && !D.ort(e, S.seite) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? 30 : e.kind === 'stimmung' ? 28 : 26) + [8, 14, 24, 38, 54][ab];
     });
     if (s_.some(s => p[s].ende === t && s !== t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode endet`}</button>`);
+    h += '</div>'; hoehen.push(hoch);
   }
   const letzter = l.findLast(e => new Date(e.t) <= jetzt), pause = letzter ? (jetzt - new Date(letzter.t)) / 6e4 : 0;
-  const zack = pause >= 60 ? `<div class="zack"><svg aria-hidden="true" width="40" height="64" viewBox="0 0 40 64"><path d="M20 0v6L9 14l22 10L9 34l22 10-11 8v12"/></svg><span class="cap num" id="pause">${dauer(pause)}</span></div>` : h ? '<div class="faden"></div>' : '';
+  const zack = pause >= 60 ? `<div class="zack"><svg aria-hidden="true" width="40" height="64" viewBox="0 0 40 64"><path d="M20 0v4C20 12 8 10 8 18S32 24 32 32 8 38 8 46s12 6 12 14v4"/></svg><span class="cap num" id="pause">${dauer(pause)}</span></div>` : h ? '<div class="faden"></div>' : '';
   const leer = l.length ? '' : `<div class="leer"><h2 class="h2">${T`Wie geht es dir gerade?`}</h2><p class="body">${T`Tippe auf das Plus. Was du einträgst, reiht sich hier auf.`}</p></div>`;
-  return { html: h.replace(/(.*)<div class="z /s, zack ? '$1<div class="z kurz ' : '$1<div class="z ') + leer + zack, zacke: pause >= 60 };
+  return { html: h.replace(/(.*)<div class="z /s, zack ? '$1<div class="z kurz ' : '$1<div class="z ') + leer + zack, zacke: pause >= 60, hoehen };
 }
-let zacke = false;
+let zacke = false, gezeichnet = 0;
+// war: Höhen von vor dem Neuzeichnen, genauer als die Schätzung
+const schaetze = (l, war = {}) => $('#fluss').querySelectorAll('.tagb').forEach((b, i) => { b.style.containIntrinsicSize = `auto ${war[b.dataset.tag] || l[i]}px`; });
+const bloecke = () => $('#strahl').querySelectorAll('#fluss>[data-tag]');
+// Misst die Blöcke rund um b genau, dann ändert sich beim Zeichnen nichts mehr und das Bild bleibt stehen
+function messe(b) {
+  const z = [...bloecke()].filter(x => x.matches('.tagb')), i = z.indexOf(b), l = z.slice(Math.max(0, i - 10), i + 6);
+  for (const x of l) x.style.contentVisibility = 'visible';
+  const h = l.map(x => x.offsetHeight);
+  l.forEach((x, n) => { x.style.containIntrinsicSize = `auto ${h[n]}px`; x.style.contentVisibility = ''; });
+}
+// Der letzte Block, der über y beginnt. Gesucht durch Halbieren, denn es können hunderte sein
+function blockBei(y) {
+  const z = bloecke(); let a = 0, b = z.length;
+  while (a < b) { const m = (a + b) >> 1; if (z[m].getBoundingClientRect().top > y) b = m; else a = m + 1; }
+  return z[a - 1] || null;
+}
+// Hält el an der Stelle y im Bild. Die nächsten Bilder rücken nach, weil Blöcke erst beim Zeichnen ihre wahre Höhe bekommen.
+// bilder = 0 rückt nur einmal, damit es beim Blättern nicht gegen den Finger arbeitet
+let halteNr = 0;
+function halte(el, y, bilder = 3) {
+  const s = $('#strahl'), nr = ++halteNr; let n = 0;
+  const ruecke = () => {
+    if (nr !== halteNr || !el.isConnected) return;
+    const d = el.getBoundingClientRect().top - y; if (Math.abs(d) >= 1) s.scrollTop += d;
+    if (n++ < bilder) requestAnimationFrame(ruecke);
+  };
+  ruecke();
+}
 function zeitstrahl() {
   if (!D.an(meta('seiten')).includes(S.seite)) S.seite = 0; // die Seite wurde gerade abgeschaltet
   const l = log(), f = fluss(l), alt = $('#strahl'), rest = alt ? alt.scrollHeight - alt.scrollTop : null, unten = !alt || alt.scrollHeight - alt.scrollTop - alt.clientHeight < 40;
-  zacke = f.zacke;
+  // Älteres kommt oben dazu: Der Tag, der gerade zu sehen ist, bleibt an seiner Stelle
+  const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
+  const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
+  gezeichnet = S.seite; zacke = f.zacke;
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}"><div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button><button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button></div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
-  if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; }
+  if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
-    const s = $('#strahl'); s.scrollTop = s.scrollHeight;
-    s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(); }); }, { passive: true });
+    schaetze(f.hoehen); const s = $('#strahl'); s.scrollTop = s.scrollHeight;
+    s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(true); }); }, { passive: true });
     drehZug(s);
   }
   $('#fahrtein').hidden = !l.length;
@@ -190,12 +236,12 @@ function drehKopf() {
 function drehWechsel(r) {
   const s = $('#strahl'), mitte = s.getBoundingClientRect().top + s.clientHeight / 2, unten = s.scrollHeight - s.scrollTop - s.clientHeight < 40;
   let anker = null;
-  if (!unten) for (const z of s.querySelectorAll('.z[data-id]')) { anker = z; if (z.getBoundingClientRect().bottom > mitte) break; }
+  if (!unten) for (const z of (blockBei(mitte) || s).querySelectorAll('.z[data-id]')) { anker = z; if (z.getBoundingClientRect().bottom > mitte) break; }
   const id = anker?.dataset.id, war = anker?.getBoundingClientRect().top;
   S.seite = D.weiter(S.seite, r, meta('seiten')); S.wahl = null;
   zeitstrahl();
   const neu = id && s.querySelector(`.z[data-id="${CSS.escape(id)}"]`);
-  if (neu) { s.scrollTop += neu.getBoundingClientRect().top - war; schau(); }
+  if (neu) { halte(neu, war); schau(); }
 }
 function drehe(r, von = 0) {
   const s = $('#strahl'), f = $('#fluss');
@@ -236,16 +282,25 @@ function drehZug(s) {
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
 let rahmen = 0, sicht = null;
 const phasenText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
-function schau() {
+// beimBlaettern: Steht derselbe vergangene Tag schon da, ist nichts neu zu rechnen, das hält das Blättern flüssig
+function schau(beimBlaettern) {
   const s = $('#strahl'); if (!s) return;
   const rest = s.scrollHeight - s.scrollTop - s.clientHeight, linie = s.getBoundingClientRect().top + s.clientHeight * .45;
   let t = heute();
-  if (rest > 60) for (const z of s.querySelectorAll('[data-tag]')) { if (z.getBoundingClientRect().top > linie) break; t = z.dataset.tag; }
+  if (rest > 60) t = blockBei(linie)?.dataset.tag || t;
   $('#runter').classList.toggle('da', rest > 260);
-  sicht = t;
+  $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
+  const bleibt = beimBlaettern && t === sicht && t !== heute(); sicht = t;
+  if (!bleibt) kopfzeile(t);
+  nachladen(s);
+}
+function kopfzeile(t) {
   const p = himmel(t), kopf = titelTag(t), ph = $('#phase'), art = phasenText(t, p, kopf);
   if ($('#tag').textContent !== kopf) $('#tag').textContent = kopf;
   if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-zyklus><span>${art}</span></button>` : '';
+}
+// Oben angekommen kommen ältere Tage dazu
+function nachladen(s) {
   if (s.scrollTop < 300 && S.tage < 9999 && [...log().map(e => Z.tag(e.t)), ...(mitZyklus() ? Z.starts(perioden()) : [])].some(t => t < Z.plus(heute(), -S.tage))) { S.tage = S.tage > 700 ? 9999 : S.tage * 2; zeitstrahl(); }
 }
 function springe(t) {
@@ -253,7 +308,7 @@ function springe(t) {
   if (t !== heute()) { S.tage = Math.max(S.tage, Z.abstand(t, heute()) + 7); S.leer = log().some(e => Z.tag(e.t) === t) ? null : t; }
   app.innerHTML = ''; zeitstrahl();
   const z = t !== heute() && document.getElementById('t-' + t), s = $('#strahl');
-  if (z) { s.scrollTop += z.getBoundingClientRect().top - s.getBoundingClientRect().top - s.clientHeight * .36; schau(); }
+  if (z) { halte(z, s.getBoundingClientRect().top + s.clientHeight * .36); schau(); }
 }
 
 /* ---------- Drift: Fahrt durch die Vergangenheit, gezeichnet in fahrt.js ---------- */
