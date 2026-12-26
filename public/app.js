@@ -68,6 +68,8 @@ const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side =
   }
 })();
 
+$('#meer').innerHTML = Wellen.meer();
+
 // Himmel: Grundfarbe aus der Phase des Tages, Schein aus dem letzten Gefühl der sechs Stunden davor
 let himmelJetzt = '';
 function himmel(t = heute(), l = null) {
@@ -124,6 +126,12 @@ function klappe(id) {
   auf.offsetWidth; auf.classList.add('wahl'); auf.setAttribute('aria-expanded', true); auf.parentNode.insertAdjacentHTML('beforeend', stift(e) + tippZu(e));
   setTimeout(() => { if (S.wahl === id) auf.parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 280);
 }
+// Die Welle des Tages hebt sich links und rechts, wo etwas war, je stärker desto höher. Der Kamm trägt die Farbe des letzten Gefühls
+function welle(t, l) {
+  const hub = seite => l.reduce((n, e) => n + ((S.seite ? D.ort(e, S.seite) : e.kind === 'symptom' || e.kind === 'stuhl' || e.kind === 'unslip' ? (e.side === 'g' ? 'g' : 'k') : '') === seite ? +e.level || 1 : 0), 0);
+  const g = l.findLast(schein);
+  return Wellen.tag(hub('k'), hub('g'), Z.datum(t).getDate(), g ? schein(g) : '');
+}
 function fluss(l) {
   const jetzt = Date.now(), ab = S.tage >= 9999 ? '' : Z.plus(heute(), -S.tage), p = mitZyklus() ? perioden() : {};
   const sicht = l.filter(e => Z.tag(e.t) >= ab), je = {};
@@ -136,7 +144,7 @@ function fluss(l) {
   const mitte = (t, k, inhalt) => { h += `<div class="z ab3${erst ? ' erst' : ''}" data-tag="${t}">${inhalt}</div>`; erst = false; };
   for (const t of tage) {
     const ruhig = t === S.leer && !je[t].length;
-    if (t !== heute() || tage.length > 1) mitte(t, '', `<div class="tag mitte tagw" id="t-${t}">${t === heute() ? T`Heute` : (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t))}</div>`);
+    if (t !== heute() || tage.length > 1) mitte(t, '', `${welle(t, je[t])}<div class="tag mitte tagw" id="t-${t}">${t === heute() ? T`Heute` : (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t))}</div>`);
     if (woche(t)) mitte(t, '', `<button type="button" class="tag mitte wo" data-schwanger>${T`${woche(t)}. Woche beginnt`}</button>`);
     if (ruhig) mitte(t, '', `<button type="button" class="tag mitte" data-am="${t}">${icon('plus')}${T`Nichts eingetragen. Nachtragen?`}</button>`);
     const s_ = Z.starts(p);
@@ -148,7 +156,7 @@ function fluss(l) {
     if (s_.some(s => p[s].ende === t && s !== t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode endet`}</button>`);
   }
   const letzter = l.findLast(e => new Date(e.t) <= jetzt), pause = letzter ? (jetzt - new Date(letzter.t)) / 6e4 : 0;
-  const zack = pause >= 60 ? `<div class="zack"><svg aria-hidden="true" width="40" height="64" viewBox="0 0 40 64"><path d="M20 0v6L9 14l22 10L9 34l22 10-11 8v12"/></svg><span class="cap num" id="pause">${dauer(pause)}</span></div>` : h ? '<div class="faden"></div>' : '';
+  const zack = pause >= 60 ? `<div class="zack"><svg aria-hidden="true" width="40" height="64" viewBox="0 0 40 64"><path d="M20 0v4C20 12 8 10 8 18S32 24 32 32 8 38 8 46s12 6 12 14v4"/></svg><span class="cap num" id="pause">${dauer(pause)}</span></div>` : h ? '<div class="faden"></div>' : '';
   const leer = l.length ? '' : `<div class="leer"><h2 class="h2">${T`Wie geht es dir gerade?`}</h2><p class="body">${T`Tippe auf das Plus. Was du einträgst, reiht sich hier auf.`}</p></div>`;
   return { html: h.replace(/(.*)<div class="z /s, zack ? '$1<div class="z kurz ' : '$1<div class="z ') + leer + zack, zacke: pause >= 60 };
 }
@@ -233,6 +241,7 @@ function schau() {
   let t = heute();
   if (rest > 60) for (const z of s.querySelectorAll('[data-tag]')) { if (z.getBoundingClientRect().top > linie) break; t = z.dataset.tag; }
   $('#runter').classList.toggle('da', rest > 260);
+  $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
   const p = himmel(t), kopf = titelTag(t), ph = $('#phase'), art = p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
   if ($('#tag').textContent !== kopf) $('#tag').textContent = kopf;
   if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-zyklus><span>${art}</span></button>` : '';

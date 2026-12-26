@@ -9,6 +9,7 @@ Symptome, Gefühle, Medikamente, Stuhlgang und Mahlzeiten auf einem Zeitstrahl, 
 - `public/` App ohne Build-Schritt, `src/worker.js` Server
 - `public/zyklus.js` Phasenrechnung (Eisprung etwa 14 Tage vor der nächsten Periode, Länge aus den letzten Zyklen). Eine Schätzung, nicht zur Verhütung
 - `public/daten.js` Auswahl, Farben, Texte. `public/bristol.js` wird mit `node werkzeug/bristol.mjs > public/bristol.js` gebaut
+- `public/wellen.js` zeichnet die Wellen der Timeline: eine je Tag und das Meer unter „Jetzt“
 - `public/wissen.js` Texte zu Symptomen und Gefühlen mit Quellen und Lesedatum, fest im Code und nie von der KI. Neues Symptom in `daten.js` heißt auch neuer Text hier, ein Test prüft das
 - `public/schwanger.js` Schwangerschaftsmodus: Wochen, Vorsorge, Warnhinweise nach dem Eintragen und Texte, fest im Code. Gespeichert in `meta/schwanger` (`lauf` solange er an ist, danach `vorbei`, damit die Zeit nicht als Zyklus zählt). Woche und Termin gehen nie an die KI, der Server sperrt im Modus die Empfehlungen. Die Texte sind nicht ärztlich geprüft
 - `public/gesagt.js` deutet gesprochene Zeiten. Zum freien Sprechen hält man das Mikrofon oder tippt es zweimal an. Dabei geht die Aufnahme direkt an Mistral (`POST /ton`, Voxtral über den EU-Zugang, braucht das Secret `MISTRAL_KEY` je Umgebung), der Text danach an Mistral auf Workers AI (`POST /frei`), beides nur nach eigenem Einschalten. Der Server speichert davon nichts, verwirft alles ohne Beleg im Text, und die App zeigt es vor dem Eintragen
