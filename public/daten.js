@@ -16,5 +16,12 @@ globalThis.DATEN = {
   stimmen: [['Lausig', '#FF8A94'], ['Schlecht', '#FFB27A'], ['Ok', '#8FB8F0'], ['Gut', '#B8E986'], ['Super', '#7FE9CC']],
   // Schein um Jetzt je nach letztem Gefühl
   stimmung: { Wut: '#FF7A5C', Gereizt: '#FF7A5C', Traurig: '#6F86C9', Antriebslos: '#6F86C9', Ängstlich: '#5FC9D6', Unruhig: '#5FC9D6', Überfordert: '#5FC9D6', 'Gut gelaunt': '#FFD77A' },
+  // Drehen: Die Timeline hat vier Seiten, je [links, rechts]. Vorn steht alles wie bisher
+  seiten: [['Körper', 'Gefühl'], ['Essen', 'Trinken'], ['Medizin', 'Verdauung'], ['Stimmung', 'Gefühl']],
+  // Wo ein Eintrag auf einer gedrehten Seite steht: 'k' links, 'g' rechts, '' nur als Punkt auf der Linie
+  ort: (e, n) => [null,
+    e.kind === 'essen' ? (e.art === 'Getränk' ? 'g' : 'k') : '',
+    e.kind === 'med' ? 'k' : e.kind === 'stuhl' ? 'g' : '',
+    e.kind === 'stimmung' ? 'k' : e.kind === 'symptom' && e.side === 'g' ? 'g' : ''][n],
   bristol: ['einzelne feste Klümpchen', 'wurstförmig, klumpig', 'wurstförmig, rissig', 'glatt und weich', 'weiche Klümpchen', 'breiig, fransige Ränder', 'flüssig, ohne feste Teile'],
 };
