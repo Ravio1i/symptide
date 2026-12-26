@@ -51,6 +51,15 @@ globalThis.Gesagt = (() => {
     if (/nicht|kein/.test(w)) return null;
     return /wässrig|flüssig/.test(w) ? 7 : /breiig/.test(w) ? 6 : /normal/.test(w) ? 4 : null;
   }
+  // Angaben zum Sex, nur eindeutige: schutz ja oder nein, lust und weh von 1 bis 3 wie in daten.js
+  const stufe = (w, wort, muster) => { const m = w.match(wort); return m ? muster.findIndex(r => r.test(m[0])) + 1 : 0; };
+  const angaben = (schutz, lust, weh) => ({ ...(schutz && { schutz }), ...(lust && { lust }), ...(weh && { weh }) });
+  function sex(worte) {
+    const w = ' ' + String(worte || '').toLowerCase().replace(/[^\p{L}]+/gu, ' ') + ' ', muster = [/leicht|bisschen|bissl|etwas|wenig|kaum/, /mittel|mittler|mäßig|ziemlich/, /stark|sehr|viel|große|richtig|total|heftig|extrem|schlimm/];
+    const schutz = /gerissen|geplatzt|abgerutscht/.test(w) ? '' : /ungeschützt|nicht (geschützt|verhütet)|(ohne|kein\p{L}*) (kondom|gummi|schutz|verhütung)|kondom (nicht|vergessen)/u.test(w) ? 'nein' : /geschützt|verhütet|kondom|gummi|mit (schutz|verhütung)/.test(w) ? 'ja' : '';
+    const nie = / (kein\p{L}*|nicht) (\p{L}+ )?/u.source, ohne = x => w.replace(new RegExp(nie + x, 'gu'), ' ');
+    return angaben(schutz, stufe(ohne('lust '), / (\p{L}+) lust /u, muster), stufe(ohne('(schmerz\\p{L}*|weh\\p{L}*) '), / (\p{L}+) ((tat|getan) )?(schmerz(en|haft)?|weh|wehgetan) /u, muster));
+  }
 
   /* ---------- Englisch ---------- */
   const EN = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, 'forty five': 45, fifty: 50 };
@@ -106,5 +115,11 @@ globalThis.Gesagt = (() => {
     if (/\b(not|no|never)\b|n['’ ]t\b/.test(w)) return null;
     return /watery|liquid/.test(w) ? 7 : /mushy/.test(w) ? 6 : /normal/.test(w) ? 4 : null;
   }
-  return { zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
+  function sexEn(worte) {
+    const w = ' ' + String(worte || '').toLowerCase().replace(/[^a-z]+/g, ' ') + ' ', muster = [/mild|slight|light|little|bit|low/, /medium|moderate|quite|fairly|pretty/, /strong|severe|bad|very|really|lots?|high|a lot|extreme/];
+    const schutz = /broke|ripped|slipped/.test(w) ? '' : /unprotected|not protected|(without|no|t use)( an?| any)? (condoms?|protection)/.test(w) ? 'nein' : /protected|condom|(with|used|using) protection/.test(w) ? 'ja' : '';
+    const ohne = w.replace(/ (no|not|t|never) (\w+ )?(pain(ful)?|hurt|desire) /g, ' ');
+    return angaben(schutz, stufe(ohne, / (\w+) (sexual )?desire /, muster), stufe(ohne, / (bit|lot) of pain /, muster) || stufe(ohne, / (\w+) (pain(ful)?|hurt) /, muster) || stufe(ohne, / hurts? (a )?(\w+) /, muster));
+  }
+  return { zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
 })();

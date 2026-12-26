@@ -111,6 +111,8 @@ const ichBubble = () => `<button type="button" class="ich" data-konto aria-label
 const nav = () => `<nav class="seg" aria-label="${T`Hauptnavigation`}">${[['zeit', T`Timeline`], ['kal', T`Kalender`], ['wissen', T`Wissen`]].map(([k, n]) => `<button type="button" data-tab="${k}"${S.tab === k ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
 const st = n => `<span class="st" role="img" aria-label="${T(D.stark[n - 1])}">${[1, 2, 3].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span>`;
 // Nur was angetippt wurde, etwa Geschützt und Viel Lust
+// Angaben zum Antippen, im Blatt und beim freien Sprechen
+const sexReihen = (e, attr) => Object.entries(D.sex).map(([k, [titel, l]]) => `<div class="gr" role="group" aria-label="${T(titel)}"><div class="lab">${T(titel)}</div><div class="reihe drei">${l.map(([w, n]) => `<button type="button" class="c${e[k] === w ? ' on' : ''}" ${attr}${k} ${w}" aria-pressed="${e[k] === w}">${T(n)}</button>`).join('')}</div></div>`).join('');
 const sexWorte = e => Object.entries(D.sex).flatMap(([k, [, l]]) => l.filter(x => x[0] === e[k]).map(x => T(x[2])));
 // Kompakt eine Zeile je Eintrag. Alles Weitere steht im aufgeklappten Teil
 function mehr(e) {
@@ -647,7 +649,7 @@ function innenteil() {
     return `${gruppe(T`Was war es?`, ARTEN.map(x => radio('art', x, art() === x, T(x))).join(''))}<div class="gr">${kopfOhr('name', `<label class="lab" for="text">${T`Einfach drauflos schreiben`}</label>`)}<textarea id="text" class="card feld" name="name" maxlength="500" placeholder="${T`Zum Beispiel morgens Käsebrot und Kaffee, dann eine Banane`}">${E(B.name)}</textarea><div class="gr" id="teile">${teileInnen()}</div></div>${l.length ? `<div class="gr"><div class="lab">${T`Zuletzt`}</div><div class="reihe">${l.map(x => `<button type="button" class="c${B.extra?.includes(x) ? ' on' : ''}" data-iss="${E(x)}" aria-pressed="${!!B.extra?.includes(x)}">${E(x)}</button>`).join('')}</div></div>` : ''}`;
   }
   // Ein zweites Tippen nimmt die Angabe wieder weg
-  if (B.kind === 'sex') return Object.entries(D.sex).map(([k, [titel, l]]) => `<div class="gr" role="group" aria-label="${T(titel)}"><div class="lab">${T(titel)}</div><div class="reihe drei">${l.map(([w, n]) => `<button type="button" class="c${B[k] === w ? ' on' : ''}" data-sex="${k} ${w}" aria-pressed="${B[k] === w}">${T(n)}</button>`).join('')}</div></div>`).join('') + `<p class="cap">${T`Alles freiwillig. Diese Angaben gehen nie an die KI für Empfehlungen.`}</p>`;
+  if (B.kind === 'sex') return sexReihen(B, 'data-sex="') + `<p class="cap">${T`Alles freiwillig. Diese Angaben gehen nie an die KI für Empfehlungen.`}</p>`;
   // Aus der Rücken-App Unslip. Der Inhalt wird dort geändert, hier gehen Zeit und Notiz
   if (B.kind === 'unslip') return `<div class="gr"><div class="lab">${T`Aus Unslip`}</div><b>${E(B.name)}</b>${B.tags ? `<span class="cap">${E(B.tags.join(', '))}</span>` : ''}</div>`;
   const l = B.id ? [] : zuletzt('med', 5);
@@ -723,6 +725,7 @@ function freiKarte(x, i) {
     med: () => [x.name + (x.dose ? ' ' + x.dose : ''), ''],
     offen: () => [T`„${x.worte}“`, `<span class="cap">${T`Das habe ich nicht verstanden, so wird es nicht eingetragen. Ändere es oben im Text, oder war es eine Mahlzeit?`}</span><div class="reihe"><button type="button" class="c" data-fessen="${i}">${T`Mahlzeit`}</button></div>`],
     stuhl: () => [T`Verdauung`, `<div class="reihe typen" role="radiogroup" aria-label="${T`Typ`}">${D.bristol.map((t, n) => radio('ftyp' + i, n + 1, x.typ === n + 1, `<span aria-hidden="true">${n + 1}</span><span class="vh">${T`Typ ${n + 1}`}: ${T(t)}</span>`)).join('')}</div><span class="cap">${x.typ ? `${T`Typ ${x.typ}`}: ${T(D.bristol[x.typ - 1])}` : T`Welcher Typ war es? Ohne Typ wird das nicht eingetragen.`}</span>`],
+    sex: () => [T`Sex`, sexReihen(x, `data-fsex="${i} `)],
     essen: () => [T(artVon(x.teile, x.t || B.t)), x.teile.length ? `<div class="reihe">${x.teile.map((t, n) => `<button type="button" class="c" data-fteil="${i} ${n}" aria-label="${T`${E(t)} entfernen`}">${E(t)}<span class="x" aria-hidden="true">×</span></button>`).join('')}</div>` : `<input class="card feld" name="fwas${i}" maxlength="200" value="${E(x.was)}" placeholder="${T`Was gab es?`}" aria-label="${T`Was gab es?`}" autocomplete="off"><span class="cap">${T`Leer wird die Mahlzeit nicht eingetragen.`}</span>`],
   }[x.kind]();
   return `<div class="card infos fkarte"><div class="fkopf"><b>${E(titel)}</b>${freiZeit(i)}<button type="button" class="rund" data-fweg="${i}" aria-label="${T`${E(titel)} entfernen`}">${icon('zu')}</button></div>${freiRaeder(i)}${innen}</div>`;
@@ -739,7 +742,7 @@ const stelleFrei = o => { if (B.ton) { o.disabled = false; o.textContent = T`Fer
 const zeigeFrei = () => { const x = $('#freiliste'); if (x) { x.innerHTML = freiInnen(); stelleFuss(); stelleRaeder(); } zeigeTon(); };
 function freiBlatt(fokus) {
   const pos = $('.binnen')?.scrollTop || 0;
-  if (!freiAn()) return oeffne(T`Einfach erzählen`, '', `<p class="body">${T`Sag in deinen Worten, wie es dir geht, zum Beispiel: „Ich habe leichte Kopfschmerzen, hab Nudeln gegessen und mir geht’s gut.“ Daraus werden fertige Einträge, die du vor dem Speichern prüfst.`}</p><div class="card infos"><b>${T`Wohin das Gesagte geht`}</b><span class="cap">${kannTon ? `${T`Deine Aufnahme geht an Mistral, eine KI-Firma aus Frankreich, und wird dort zu Text. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Aus dem Text macht dann eine KI von Mistral bei Cloudflare die Einträge. Deinen Namen schickt Symptide nicht mit, und die Aufnahme behält es nicht.`} ` : `${T`Den Text liest eine KI von Mistral bei Cloudflare, ohne deinen Namen.`} `}${T`Darin ist alles, was du sagst, also auch Beschwerden, Mahlzeiten und Medikamente. Symptide speichert nur die Einträge, die du bestätigst. In den Einstellungen kannst du es wieder ausschalten.`}</span></div>`, `<button type="button" class="btn" data-freija>${T`Verstanden, einschalten`}</button><button type="button" class="btn2" data-zu>${T`Lieber nicht`}</button>`);
+  if (!freiAn()) return oeffne(T`Einfach erzählen`, '', `<p class="body">${T`Sag in deinen Worten, wie es dir geht, zum Beispiel: „Ich habe leichte Kopfschmerzen, hab Nudeln gegessen und mir geht’s gut.“ Daraus werden fertige Einträge, die du vor dem Speichern prüfst.`}</p><div class="card infos"><b>${T`Wohin das Gesagte geht`}</b><span class="cap">${kannTon ? `${T`Deine Aufnahme geht an Mistral, eine KI-Firma aus Frankreich, und wird dort zu Text. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Aus dem Text macht dann eine KI von Mistral bei Cloudflare die Einträge. Deinen Namen schickt Symptide nicht mit, und die Aufnahme behält es nicht.`} ` : `${T`Den Text liest eine KI von Mistral bei Cloudflare, ohne deinen Namen.`} `}${T`Darin ist alles, was du sagst, also auch Beschwerden, Mahlzeiten, Medikamente und Sex. Symptide speichert nur die Einträge, die du bestätigst. In den Einstellungen kannst du es wieder ausschalten.`}</span></div>`, `<button type="button" class="btn" data-freija>${T`Verstanden, einschalten`}</button><button type="button" class="btn2" data-zu>${T`Lieber nicht`}</button>`);
   oeffne(T`Einfach erzählen`, `<button type="button" class="link num" data-zeit aria-expanded="${!!B.zeit}">${wann()}${B.zeit ? '' : ' ' + T`ändern`}</button>`, `${B.zeit ? raeder() : ''}<div class="gr"><div class="feldkopf"><label class="lab" for="freitext">${T`Was ist gerade los?`}</label>${kannTon ? '<button type="button" class="c" data-ton></button>' : ''}</div><textarea id="freitext" class="card feld" name="frei" maxlength="1500" placeholder="${T`Zum Beispiel leichte Kopfschmerzen, Nudeln gegessen, mir geht’s gut`}">${E(B.text)}</textarea></div><div class="gr" id="freiliste" aria-live="polite">${freiInnen()}</div>`, '<button type="button" class="btn" data-ok></button>');
   zeigeTon(); stelleFuss(); $('.binnen').scrollTop = pos; stelleRaeder();
   if (typeof fokus === 'string') blatt.querySelector(fokus)?.focus();
@@ -828,7 +831,7 @@ async function deute(text, t) {
   if (db.offen()) await db.sync(); // das Einschalten muss beim Server angekommen sein
   const { eintraege } = await db.verstehe(text, Sprachen.ist()), da = new Date(t);
   // Eigene Symptome so schreiben wie in der Auswahl
-  const l = eintraege.map(({ wann, nach, worte, ...x }) => ({ ...x, t: Gesagt.danach(Gesagt.zeit(wann, da, Sprachen.ist()), nach, da)?.toISOString(), ...(x.kind === 'stuhl' && { typ: Gesagt.typ(worte, Sprachen.ist()) }), ...(x.kind === 'offen' && { worte }), ...(x.kind === 'symptom' && { name: eigene(x.side).find(n => n.toLowerCase() === x.name.toLowerCase()) || x.name }) }));
+  const l = eintraege.map(({ wann, nach, worte, ...x }) => ({ ...x, t: Gesagt.danach(Gesagt.zeit(wann, da, Sprachen.ist()), nach, da)?.toISOString(), ...(x.kind === 'stuhl' && { typ: Gesagt.typ(worte, Sprachen.ist()) }), ...(x.kind === 'sex' && Gesagt.sex(worte, Sprachen.ist())), ...(x.kind === 'offen' && { worte }), ...(x.kind === 'symptom' && { name: eigene(x.side).find(n => n.toLowerCase() === x.name.toLowerCase()) || x.name }) }));
   l.sort((x, y) => new Date(x.t || t) - new Date(y.t || t)); // in der Reihenfolge des Tages
   const s = l.find(x => x.kind === 'stimmung');
   return { stand: '', liste: l.filter(x => x !== s), stim: s?.level || null, stimT: s?.t, hatte: !!s };
@@ -1071,6 +1074,10 @@ addEventListener('click', async ev => {
   }, T`Das hat nicht geklappt.`);
   else if (d.fzeit) { liesRaeder(); B.dran = B.dran === d.fzeit ? null : d.fzeit; if (B.zeit) { B.zeit = false; freiBlatt(); } else zeigeFrei(); blatt.querySelector(`[data-fzeit="${d.fzeit}"]`).focus(); }
   else if (d.fweg) { liesRaeder(); B.dran = null; B.liste.splice(+d.fweg, 1); zeigeFrei(); }
+  else if (d.fsex) {
+    const [i, f, w] = d.fsex.split(' '), x = B.liste[i], wert = +w || w; if (x[f] === wert) delete x[f]; else x[f] = wert;
+    blatt.querySelectorAll(`[data-fsex^="${i} ${f} "]`).forEach(b => { const an = b === k && !!x[f]; b.classList.toggle('on', an); b.setAttribute('aria-pressed', an); });
+  }
   else if (d.fteil) { liesRaeder(); B.dran = null; const [i, n] = d.fteil.split(' '), x = B.liste[i]; x.teile.splice(n, 1); if (!x.teile.length) B.liste.splice(i, 1); zeigeFrei(); }
   else if (d.am) neuerEintrag(d.am);
   else if (d.edit) bearbeite(d.edit);

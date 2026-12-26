@@ -32,3 +32,10 @@ test('Kurz danach zählt ab der genannten Zeit und endet spätestens jetzt', () 
 test('Typ nur bei eindeutigen Worten', () => {
   assert.deepEqual(['ganz normal', 'ziemlich flüssig', 'typ 3', 'nicht normal', 'auf dem klo', 'durchfall'].map(typ), [4, 7, 3, null, null, null]);
 });
+test('Sex: nur eindeutige Angaben zu Schutz, Lust und Schmerzen', () => {
+  const de = { 'sex gehabt': {}, 'sex mit kondom': { schutz: 'ja' }, 'ungeschützten sex': { schutz: 'nein' }, 'kein kondom benutzt': { schutz: 'nein' }, 'kondom gerissen': {}, 'nicht verhütet, viel lust': { schutz: 'nein', lust: 3 },
+    'hat ein bisschen wehgetan': { weh: 1 }, 'starke schmerzen, wenig lust': { weh: 3, lust: 1 }, 'keine schmerzen': {}, 'hat nicht sehr wehgetan': {}, 'hat wehgetan': {} };
+  const en = { 'had sex': {}, 'with a condom': { schutz: 'ja' }, 'without a condom, hurt a bit': { schutz: 'nein', weh: 1 }, 'unprotected, severe pain': { schutz: 'nein', weh: 3 }, 'condom broke': {}, 'no pain, low desire': { lust: 1 }, 'it hurt': {} };
+  for (const [w, soll] of Object.entries(de)) assert.deepEqual(globalThis.Gesagt.sex(w), soll, w);
+  for (const [w, soll] of Object.entries(en)) assert.deepEqual(globalThis.Gesagt.sex(w, 'en'), soll, w);
+});
