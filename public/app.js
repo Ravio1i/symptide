@@ -28,7 +28,7 @@ const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}
 const MUND = ['M12 28q2-5 4 0t4 0 4 0 4 0', 'M13 28q7-7 14 0', 'M13 26q3.500-2.500 7 0t7 0', 'M12 24q8 7 16 0', 'M11 22q9 14 18 0z'];
 const augen = n => n === 5 ? 'M11 17q2.500-4 5 0M24 17q2.500-4 5 0' : n === 1 ? 'M11 14l5 3M29 14l-5 3' : 'M14 16v.01M26 16v.01';
 const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="${augen(n)}"/><path d="${MUND[n - 1]}"/></svg>`;
-const S = { da: false, tab: 'zeit', wahl: null, tage: 21, monat: null, leer: null, neu: null, code: null };
+const S = { da: false, tab: 'zeit', seite: 0, wahl: null, tage: 21, monat: null, leer: null, neu: null, code: null };
 const heute = () => Z.tag(new Date()), neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Ist Unslip in den Einstellungen aus, bleiben dessen Einträge gespeichert, zählen aber nirgends mit
 const mitUnslip = () => meta('unslip').an !== false;
@@ -110,11 +110,14 @@ function mehr(e) {
 const tippZu = e => { const t = imLauf(Z.tag(e.t)) && G.warnung(e) ? { zu: G.ZEICHEN, text: T`Das kann in der Schwangerschaft ein Warnzeichen sein.`, ernst: true } : Nachschlag.tipp(e); return t ? `<button type="button" class="tipp${t.ernst ? ' ernst' : ''}" data-wissen="${E(t.zu)}"><span>${E(t.text)}</span><b>${T`Mehr dazu`}</b></button>` : ''; };
 const stift = e => `<button type="button" class="rund rahmen stift" data-edit="${E(e.id)}" aria-label="${T`${E(wort(e))} bearbeiten`}">${icon('stift')}</button>`;
 function zeile(e, ab, erst) {
-  const w = S.wahl === e.id, g = e.side === 'g', name = wort(e), teil = ['symptom', 'stuhl', 'unslip'].includes(e.kind); // Einheiten aus Unslip stehen auf der Körper-Seite
+  // Gedreht steht nur die Dimension der Seite links und rechts, alles andere bleibt als Punkt auf der Linie
+  const o = S.seite ? D.ort(e, S.seite) : null;
+  if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-tag="${Z.tag(e.t)}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
+  const w = S.wahl === e.id, g = o ? o === 'g' : e.side === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = eigen || !!o, lv = eigen && e.level ? ' lv' + +e.level : ''; // Einheiten aus Unslip stehen auf der Körper-Seite
   const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${e.note || e.tags ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : T`mit Details`}">${icon('notiz')}</span>` : ''}</small>`;
-  const bild = e.kind === 'stimmung' ? gesicht(e.level) : teil ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind);
+  const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind);
   const kopf = e.kind === 'essen' ? `${e.art ? `<span class="art">${E(T(e.art))}</span>` : ''}<span class="was${e.art ? ' leise' : ''}${e.art || essen(e).length > 1 ? ' zu' : ''}">${E(name)}</span>` : `<span>${E(name)}${e.dose ? ' ' + E(e.dose) : ''}</span>`;
-  return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-tag="${Z.tag(e.t)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + (e.level ? ' lv' + +e.level : '') : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${e.level ? ' lv' + +e.level : ''}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
+  return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-tag="${Z.tag(e.t)}" data-id="${E(e.id)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
 }
 // Auf- und Zuklappen ohne neu zu zeichnen, damit es weich läuft und nichts springt
 function klappe(id) {
@@ -155,18 +158,78 @@ function fluss(l) {
 }
 let zacke = false;
 function zeitstrahl() {
+  if (!D.an(meta('seiten')).includes(S.seite)) S.seite = 0; // die Seite wurde gerade abgeschaltet
   const l = log(), f = fluss(l), alt = $('#strahl'), rest = alt ? alt.scrollHeight - alt.scrollTop : null, unten = !alt || alt.scrollHeight - alt.scrollTop - alt.clientHeight < 40;
   zacke = f.zacke;
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}"><div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button><button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button></div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; }
   else {
-    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><div class="spalten lab"><span>${T`Körper`}</span><span>${T`Gefühl`}</span></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
+    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
     const s = $('#strahl'); s.scrollTop = s.scrollHeight;
     s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(); }); }, { passive: true });
+    drehZug(s);
   }
   $('#fahrtein').hidden = !l.length;
+  drehKopf();
   S.neu = null; if (rede) zeigeRede(); schau();
 }
+/* ---------- Drehen ---------- */
+// Die Timeline dreht sich um die Zeitlinie: bis zur Kante, Seite wechseln, von der anderen Kante zurück
+const KIPP = w => `perspective(900px) rotateY(${w}deg)`, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+let dreht = false, drehZeit = 0;
+function drehKopf() {
+  const k = $('#dreh'), [l, r] = D.seiten[S.seite].map(x => T(x)), an = D.an(meta('seiten')); if (!k) return;
+  k.innerHTML = `<span>${l}</span><span class="pkt" aria-hidden="true">${an.length > 1 ? an.map(i => `<i${i === S.seite ? ' class="on"' : ''}></i>`).join('') : ''}</span><span>${r}</span>`;
+  k.disabled = an.length < 2;
+  k.setAttribute('aria-label', an.length < 2 ? `${l}, ${r}` : T`Seite ${an.indexOf(S.seite) + 1} von ${an.length}: ${l} und ${r}. Weiterdrehen`);
+}
+// Beim Wechsel bleibt der Eintrag in der Mitte des Bildes an seiner Stelle, ganz unten bleibt unten
+function drehWechsel(r) {
+  const s = $('#strahl'), mitte = s.getBoundingClientRect().top + s.clientHeight / 2, unten = s.scrollHeight - s.scrollTop - s.clientHeight < 40;
+  let anker = null;
+  if (!unten) for (const z of s.querySelectorAll('.z[data-id]')) { anker = z; if (z.getBoundingClientRect().bottom > mitte) break; }
+  const id = anker?.dataset.id, war = anker?.getBoundingClientRect().top;
+  S.seite = D.weiter(S.seite, r, meta('seiten')); S.wahl = null;
+  zeitstrahl();
+  const neu = id && s.querySelector(`.z[data-id="${CSS.escape(id)}"]`);
+  if (neu) { s.scrollTop += neu.getBoundingClientRect().top - war; schau(); }
+}
+function drehe(r, von = 0) {
+  const s = $('#strahl'), f = $('#fluss');
+  if (dreht || !s || rede || D.an(meta('seiten')).length < 2) return;
+  if (ruhig() || !f.animate) return drehWechsel(r);
+  const achse = () => { f.style.transformOrigin = `50% ${s.scrollTop + s.clientHeight / 2}px`; };
+  dreht = true; achse();
+  f.animate([{ transform: KIPP(von) }, { transform: KIPP(-90 * r) }], { duration: 60 + 130 * (1 - Math.abs(von) / 90), easing: 'ease-in' }).onfinish = () => {
+    drehWechsel(r); achse();
+    f.animate([{ transform: KIPP(90 * r) }, { transform: KIPP(0) }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => { dreht = false; };
+  };
+}
+// Seitlich wischen dreht mit dem Finger mit, hoch und runter bleibt normales Blättern
+function drehZug(s) {
+  let zug = null;
+  const f = () => $('#fluss');
+  s.addEventListener('pointerdown', ev => { zug = dreht || rede || !ev.isPrimary || ev.button || D.an(meta('seiten')).length < 2 ? null : { x: ev.clientX, y: ev.clientY, id: ev.pointerId, w: 0, an: false }; });
+  s.addEventListener('pointermove', ev => {
+    if (!zug || ev.pointerId !== zug.id) return;
+    const dx = ev.clientX - zug.x, dy = ev.clientY - zug.y;
+    if (!zug.an) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) return void (zug = null);
+      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      zug.an = true; s.setPointerCapture(ev.pointerId); f().style.transformOrigin = `50% ${s.scrollTop + s.clientHeight / 2}px`;
+    }
+    zug.w = Math.max(-80, Math.min(80, dx * .3));
+    if (!ruhig()) f().style.transform = KIPP(zug.w);
+  });
+  const ende = ev => {
+    const z = zug; zug = null; if (!z?.an) return;
+    drehZeit = performance.now(); f().style.transform = '';
+    if (ev.type === 'pointerup' && Math.abs(z.w) > 16) drehe(z.w < 0 ? 1 : -1, ruhig() ? 0 : z.w);
+    else if (!ruhig()) f().animate([{ transform: KIPP(z.w) }, { transform: KIPP(0) }], { duration: 220, easing: 'ease-out' });
+  };
+  s.addEventListener('pointerup', ende); s.addEventListener('pointercancel', ende);
+}
+
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
 let rahmen = 0, sicht = null;
 const phasenText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
@@ -895,9 +958,10 @@ function kontoBlatt(seite = '') {
     + ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`)
     + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`))}`, '', zurueck);
+  if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, '', '', ' weg'))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p></div>`, '', zurueck);
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); });
@@ -911,6 +975,7 @@ const sicher = (k, text) => { if (k.dataset.sicher) return true; k.dataset.siche
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
   if (lief && ev.detail && ev.target.closest('[data-e],[data-eig],#nachfrage')) { lief = false; return ev.preventDefault(); } // Loslassen nach langem Druck
+  if (performance.now() - drehZeit < 350 && ev.detail && ev.target.closest('#strahl')) return ev.preventDefault(); // Loslassen nach dem Drehen
   if (ev.target === nachfrage) return nachfrage.close();
   if (ev.target === blatt) return zu(); // Fläche neben dem Blatt
   const reihe = ev.target.closest('.rad > div'); if (reihe) return reihe.parentElement.scrollTo({ top: [...reihe.parentElement.children].indexOf(reihe) * REIHE, behavior: 'smooth' });
@@ -918,6 +983,7 @@ addEventListener('click', async ev => {
   const d = k.dataset;
   if (d.sprache) { const im = blatt.open; waehleSprache(d.sprache); if (im) kontoBlatt(); $(`[data-sprache=${d.sprache}]`).focus(); }
   else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); if (rede) redeFertig(); S.tab = d.tab; S.monat = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${d.tab}]`)?.focus({ preventScroll: true }); }
+  else if ('dreh' in d) drehe(1);
   else if (k.id === 'runter') $('#strahl').scrollTo({ top: 1e9, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.wissen) wissenBlatt(d.wissen);
   else if ('neu' in d) neuerEintrag();
@@ -971,6 +1037,7 @@ addEventListener('click', async ev => {
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; rueckBlatt(); }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
+  else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }

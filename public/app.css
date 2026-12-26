@@ -82,8 +82,18 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 
 /* Zeitstrahl */
 .spalten{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);padding:0 12px 2px}
-.spalten :first-child{justify-self:end}.spalten :last-child{grid-column:3}
-#strahl{flex:1;min-height:0;position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);scrollbar-width:none}
+.spalten>:first-child{justify-self:end}.spalten>:last-child{grid-column:3}
+/* Drehen: Die Köpfe der Spalten sind der Knopf dazu, die Punkte zeigen die Seite */
+#dreh:disabled{cursor:default;color:var(--mute)}
+#dreh{position:relative;flex:none;width:100%;border:0;background:none;align-items:center;text-align:left}
+#dreh:after{content:"";position:absolute;inset:-8px 0 -6px}
+.pkt{justify-self:center;display:flex;gap:3px}
+.pkt i{width:4px;height:4px;border-radius:50%;background:#fff;opacity:.3;transition:opacity .3s}
+.pkt i.on{opacity:1}
+.punkt{padding-top:7px}
+.punkt .bead{width:4px;height:4px;opacity:.4}
+.g .leise{color:inherit;opacity:.72}
+#strahl{flex:1;min-height:0;position:relative;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);scrollbar-width:none}
 #strahl::-webkit-scrollbar{display:none}
 #fluss{min-height:100%;padding:34vh 12px 10px;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate}
 .z{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);align-items:center;padding-top:var(--ab,10px)}
@@ -322,6 +332,7 @@ details[open] summary{margin-bottom:6px}
 .stimmen .on .ge{transform:scale(1.1);box-shadow:0 0 0 2px var(--bg),0 0 0 4px currentColor}
 .stimmen:has(.on) button:not(.on){opacity:.5}
 .tag .ge{width:20px;height:20px;margin-left:-5px}
+.chip .ge{width:20px;height:20px;margin-left:-3px}
 .feldkopf{display:flex;align-items:center;justify-content:space-between}
 .feldkopf .c{gap:6px;padding:0 12px 0 9px}
 .mitohr{position:relative;flex:1 1 100%;min-width:0}
