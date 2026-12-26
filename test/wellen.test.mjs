@@ -1,20 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-await import('../public/wellen.js');
-const { Wellen: W } = globalThis;
+for (const f of ['daten', 'wellen']) await import(`../public/${f}.js`);
+const { Wellen: W, DATEN: D } = globalThis;
 
-test('Die Welle hebt sich auf der Seite, auf der etwas war, und mit mehr höher', () => {
-  const ruhig = W.kamm(0, 0, 3), wenig = W.kamm(1, 0, 3), viel = W.kamm(6, 0, 3);
-  assert.ok(viel(.2) < wenig(.2) && wenig(.2) < ruhig(.2)); // kleiner heißt höher
-  assert.ok(Math.abs(viel(.8) - ruhig(.8)) < .1);
-  assert.ok(W.kamm(0, 6, 3)(.8) < ruhig(.8));
+const spitze = (l, k, g) => { const f = W.kamm(D.aufruhr(l), ...W.anteile(k, g), 3); return 45 - Math.min(f(.2), f(.8)); };
+test('Hohe Welle heißt heftiger Tag, flache heißt ruhiger', () => {
+  const heftig = [{ kind: 'symptom', name: 'Krämpfe', side: 'k', level: 3 }, { kind: 'stimmung', level: 1 }];
+  const gut = [{ kind: 'symptom', name: 'Gut gelaunt', side: 'g', level: 3 }, { kind: 'essen', name: 'Apfel' }, { kind: 'stimmung', level: 5 }];
+  assert.ok(spitze(heftig, 3, 0) > 20);
+  assert.ok(spitze(gut, 0, 0) < 3);
+  assert.ok(spitze([{ kind: 'stimmung', level: 1 }], 0, 0) > 12); // schlechte Stimmung allein reicht
 });
-test('Auch ein sehr voller Tag bleibt im Bild', () => {
-  for (let v = 1; v <= 31; v++) for (let x = 0; x <= 1; x += .05) assert.ok(W.kamm(99, 99, v)(x) > 1);
+test('Die schwerere Seite hebt sich höher, ohne Beschwerden heben sich beide gleich', () => {
+  const [k, g] = W.anteile(3, 1);
+  assert.ok(k === 1 && g < k);
+  assert.deepEqual(W.anteile(0, 0), [1, 1]);
 });
-test('Der Kamm trägt die Farbe der Stimmung, ohne Stimmung die der Phase', () => {
-  assert.match(W.tag(1, 2, 3, '#B8E986'), /^<svg class="welle" color="#B8E986"/);
-  assert.doesNotMatch(W.tag(1, 2, 3), /color=|NaN|style=/); // style= würde die Sicherheitsregel der Seite sperren
+test('Auch der heftigste Tag bleibt im Bild', () => {
+  for (let v = 1; v <= 31; v++) for (let x = 0; x <= 1; x += .02) assert.ok(W.kamm(1, 1, 1, v)(x) > 1);
+});
+test('Der Kamm trägt die Farbe des letzten Gefühls, ohne Gefühl die der Phase', () => {
+  assert.match(W.tag(.5, 1, 1, 3, '#B8E986'), /^<svg class="welle" color="#B8E986"/);
+  assert.doesNotMatch(W.tag(.5, 1, 1, 3), /color=|NaN|style=/); // style= würde die Sicherheitsregel der Seite sperren
 });
 test('Das Meer rollt nahtlos: beide Hälften jeder Lage sind gleich', () => {
   const lagen = [...W.meer().matchAll(/class="kamm" d="M0 ([\d.]+)Q(.*?)L800 ([\d.]+)"/g)];

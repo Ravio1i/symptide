@@ -9,14 +9,15 @@ globalThis.Wellen = (() => {
     return d + `L${breite} ${r(p[n][1])}`;
   }
   const svg = (kamm, b, h, zusatz) => `<svg${zusatz} viewBox="0 0 ${b} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="wasser" d="${kamm}V${h}H0z"/><path class="kamm" d="${kamm}"/></svg>`;
-  // Viel hebt mehr als wenig, aber nie über 1
-  const hub = n => 1 - Math.exp(-Math.max(0, n) / 4);
   const berg = (x, mitte) => Math.exp(-(((x - mitte) / .13) ** 2));
-  // Höhe des Kamms an der Stelle x von 0 bis 1, je kleiner desto höher. versatz lässt jeden Tag etwas anders schwingen
-  const kamm = (links, rechts, versatz) => x => 44 + 2.5 * Math.sin(x * 7 + versatz) - 36 * (hub(links) * berg(x, .2) + hub(rechts) * berg(x, .8));
+  // Die schwerere Seite trägt die volle Höhe. War nichts, aber die Stimmung schlecht, heben sich beide
+  const anteile = (k, g) => { const m = Math.max(k, g); return m ? [.2 + .8 * (k / m), .2 + .8 * (g / m)] : [1, 1]; };
+  // Höhe des Kamms an der Stelle x von 0 bis 1, je kleiner desto höher. aufruhr geht von 0 (glatt) bis 1 (Sturm), links und rechts sind Anteile daran
+  // versatz lässt jeden Tag etwas anders schwingen, mit dem Aufruhr wird das Wasser kabbelig
+  const kamm = (aufruhr, links, rechts, versatz) => x => 45 + 1.5 * Math.sin(x * 7 + versatz) + 2 * aufruhr * Math.sin(x * 31 + versatz * 2) - 38 * aufruhr * (links * berg(x, .2) + rechts * berg(x, .8));
   return {
-    kamm,
-    tag: (links, rechts, versatz = 0, farbe = '') => svg(linie(kamm(links, rechts, versatz), 400, 32), 400, 150, ` class="welle"${farbe ? ` color="${farbe}"` : ''}`),
+    kamm, anteile,
+    tag: (aufruhr, links, rechts, versatz = 0, farbe = '') => svg(linie(kamm(aufruhr, links, rechts, versatz), 400, 40), 400, 150, ` class="welle"${farbe ? ` color="${farbe}"` : ''}`),
     // Drei Lagen. Jede wiederholt sich nach der halben Breite, damit das Rollen nahtlos ist
     meer: () => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => 14 + h * Math.sin(x * 4 * Math.PI * n + v), 800, 48), 800, 200, ` class="see see${i + 1}"`)).join(''),
   };

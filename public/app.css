@@ -212,6 +212,31 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #runter{position:absolute;right:24px;bottom:calc(80px + env(safe-area-inset-bottom));background:#fff;border-color:#fff;color:var(--bg);font-weight:600;gap:6px;opacity:0;visibility:hidden;transform:translateY(12px);transition:.25s}
 #runter.da{opacity:1;visibility:visible;transform:none}
 
+/* Drift: Fahrt durch die Vergangenheit. Die Leinwand füllt alles, Kopf und Knöpfe liegen darüber */
+#fahrtein{position:absolute;left:24px;bottom:calc(80px + env(safe-area-inset-bottom));width:44px;height:44px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s}
+#fahrtein:active,.flauf:active{transform:scale(.92)}
+#fahrtein[hidden]{display:none}
+.faehrt #app{visibility:hidden;content-visibility:hidden}
+.faehrt .sky{display:none}
+#fahrt{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:none;user-select:none;-webkit-user-select:none;animation:fahrtda .6s ease-out}
+#fahrt canvas{position:absolute;inset:0;width:100%;height:100%}
+#fahrt>:not(canvas){position:relative;width:100%;max-width:520px;margin:0 auto;pointer-events:none}
+#fahrt button,#fkarte{pointer-events:auto}
+#fahrt header{align-items:flex-start}
+#fahrt header .rund{margin:-6px -10px 0 0}
+#fphase{min-height:17px}
+.funten{margin-top:auto!important;padding:0 24px max(22px,calc(30px - env(safe-area-inset-bottom)));display:flex;flex-direction:column;align-items:center;gap:12px}
+#fkarte{align-self:stretch;background:var(--sheet);animation:auf .18s}
+#fkarte[hidden]{display:none}
+#fkarte .auf{display:block;visibility:visible;opacity:1}
+#fkarte .auf>span{width:auto}
+#fhinweis{text-align:center;transition:opacity .6s}
+#fhinweis.weg{opacity:0}
+.flauf{width:50px;height:50px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s,background .2s,color .2s}
+.flauf[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
+.flauf svg{fill:currentColor;stroke-width:1.4}
+@keyframes fahrtda{from{opacity:0}}
+
 /* Kalender */
 .kal{flex:1;min-height:0;overflow-y:auto;padding:0 16px;display:flex;flex-direction:column;gap:18px;touch-action:pan-y;scrollbar-width:none}
 .tage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px}

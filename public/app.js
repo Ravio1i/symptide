@@ -20,12 +20,14 @@ const I = {
   notiz: '<path d="M5 7h14M5 12h14M5 17h8"/>',
   essen: '<path d="M6 3v7a2.3 2.3 0 0 0 4.600 0V3M8.300 3v18M17.500 21V3c-2.300 1.500-3.800 4.500-3.800 8.300h3.800"/>',
   mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+  fahrt: '<path d="M4.500 21L10 5M19.500 21L14 5M12 21v-3.500M12 13.500v-2.500M12 7.500V6"/>',
   tropfen: '<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10.200a5.500 5.500 0 0 1-11 0c0-3 2-5.900 5.500-10.200z"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 // Fünf Gesichter von Lausig bis Super, der Mund ist eine Welle
 const MUND = ['M12 28q2-5 4 0t4 0 4 0 4 0', 'M13 28q7-7 14 0', 'M13 26q3.500-2.500 7 0t7 0', 'M12 24q8 7 16 0', 'M11 22q9 14 18 0z'];
-const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="${n === 5 ? 'M11 17q2.500-4 5 0M24 17q2.500-4 5 0' : n === 1 ? 'M11 14l5 3M29 14l-5 3' : 'M14 16v.01M26 16v.01'}"/><path d="${MUND[n - 1]}"/></svg>`;
+const augen = n => n === 5 ? 'M11 17q2.500-4 5 0M24 17q2.500-4 5 0' : n === 1 ? 'M11 14l5 3M29 14l-5 3' : 'M14 16v.01M26 16v.01';
+const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="${augen(n)}"/><path d="${MUND[n - 1]}"/></svg>`;
 const S = { da: false, tab: 'zeit', seite: 0, wahl: null, tage: 21, monat: null, leer: null, neu: null, code: null };
 const heute = () => Z.tag(new Date()), neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Ist Unslip in den Einstellungen aus, bleiben dessen Einträge gespeichert, zählen aber nirgends mit
@@ -72,15 +74,17 @@ $('#meer').innerHTML = Wellen.meer();
 
 // Himmel: Grundfarbe aus der Phase des Tages, Schein aus dem letzten Gefühl der sechs Stunden davor
 let himmelJetzt = '';
+const grund = (t, p = phase(t)) => p?.art === 's' ? D.schwanger[p.drittel - 1] : D.phasen[p?.art] || (imLauf(t) ? D.schwanger[2] : D.phasen.l);
+function faerbe(neu) {
+  if (neu.join() === himmelJetzt) return;
+  himmelJetzt = neu.join(); const s = document.documentElement.style;
+  s.setProperty('--bg', neu[0]); s.setProperty('--ac', neu[1]); s.setProperty('--glow', neu[2]);
+  $('meta[name=theme-color]').content = neu[0];
+}
 function himmel(t = heute(), l = null) {
-  const p = phase(t), f = p?.art === 's' ? D.schwanger[p.drittel - 1] : D.phasen[p?.art] || (imLauf(t) ? D.schwanger[2] : D.phasen.l), ist = t === heute(), bis = Date.now();
+  const p = phase(t), f = grund(t, p), ist = t === heute(), bis = Date.now();
   const g = (l || log()).findLast(e => schein(e) && (ist ? bis - new Date(e.t) < 216e5 && new Date(e.t) <= bis : Z.tag(e.t) === t));
-  const neu = [f[0], f[1], g ? schein(g) : f[1]];
-  if (neu.join() !== himmelJetzt) {
-    himmelJetzt = neu.join(); const s = document.documentElement.style;
-    s.setProperty('--bg', neu[0]); s.setProperty('--ac', neu[1]); s.setProperty('--glow', neu[2]);
-    $('meta[name=theme-color]').content = neu[0];
-  }
+  faerbe([f[0], f[1], g ? schein(g) : f[1]]);
   return p;
 }
 
@@ -126,11 +130,11 @@ function klappe(id) {
   auf.offsetWidth; auf.classList.add('wahl'); auf.setAttribute('aria-expanded', true); auf.parentNode.insertAdjacentHTML('beforeend', stift(e) + tippZu(e));
   setTimeout(() => { if (S.wahl === id) auf.parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 280);
 }
-// Die Welle des Tages hebt sich links und rechts, wo etwas war, je stärker desto höher. Der Kamm trägt die Farbe des letzten Gefühls
+// Hohe Welle heißt heftiger Tag, flache heißt ruhiger, wie in der Fahrt. Vorn zeigt sie auch, ob es am Körper oder am Gefühl lag
 function welle(t, l) {
-  const hub = seite => l.reduce((n, e) => n + ((S.seite ? D.ort(e, S.seite) : e.kind === 'symptom' || e.kind === 'stuhl' || e.kind === 'unslip' ? (e.side === 'g' ? 'g' : 'k') : '') === seite ? +e.level || 1 : 0), 0);
-  const g = l.findLast(schein);
-  return Wellen.tag(hub('k'), hub('g'), Z.datum(t).getDate(), g ? schein(g) : '');
+  const a = D.aufruhr(l), laune = l.findLast(e => e.kind === 'stimmung')?.level || null, g = l.findLast(schein);
+  const last = seite => l.reduce((n, e) => n + ((e.side === 'g' ? 'g' : 'k') === seite ? D.last(e, laune) : 0), 0);
+  return Wellen.tag(a, ...(S.seite ? [1, 1] : Wellen.anteile(last('k'), last('g'))), Z.datum(t).getDate(), g ? schein(g) : '');
 }
 function fluss(l) {
   const jetzt = Date.now(), ab = S.tage >= 9999 ? '' : Z.plus(heute(), -S.tage), p = mitZyklus() ? perioden() : {};
@@ -168,11 +172,12 @@ function zeitstrahl() {
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}"><div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button><button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button></div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; }
   else {
-    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
+    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
     const s = $('#strahl'); s.scrollTop = s.scrollHeight;
-    s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(); }); }, { passive: true });
+    s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(true); }); }, { passive: true });
     drehZug(s);
   }
+  $('#fahrtein').hidden = !l.length;
   drehKopf();
   S.neu = null; if (rede) zeigeRede(); schau();
 }
@@ -234,17 +239,31 @@ function drehZug(s) {
 }
 
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
-let rahmen = 0;
-function schau() {
+let rahmen = 0, sicht = null;
+const phasenText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
+// beimBlaettern: Steht derselbe vergangene Tag schon da, ist nichts neu zu rechnen, das hält das Blättern flüssig
+function schau(beimBlaettern) {
   const s = $('#strahl'); if (!s) return;
   const rest = s.scrollHeight - s.scrollTop - s.clientHeight, linie = s.getBoundingClientRect().top + s.clientHeight * .45;
   let t = heute();
-  if (rest > 60) for (const z of s.querySelectorAll('[data-tag]')) { if (z.getBoundingClientRect().top > linie) break; t = z.dataset.tag; }
+  if (rest > 60) { // die letzte Zeile über der Linie, durch Halbieren gesucht, denn es können tausende sein
+    const z = s.querySelectorAll('[data-tag]'); let a = 0, b = z.length;
+    while (a < b) { const m = (a + b) >> 1; if (z[m].getBoundingClientRect().top > linie) b = m; else a = m + 1; }
+    if (a) t = z[a - 1].dataset.tag;
+  }
   $('#runter').classList.toggle('da', rest > 260);
   $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
-  const p = himmel(t), kopf = titelTag(t), ph = $('#phase'), art = p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
+  const bleibt = beimBlaettern && t === sicht && t !== heute(); sicht = t;
+  if (!bleibt) kopfzeile(t);
+  nachladen(s);
+}
+function kopfzeile(t) {
+  const p = himmel(t), kopf = titelTag(t), ph = $('#phase'), art = phasenText(t, p, kopf);
   if ($('#tag').textContent !== kopf) $('#tag').textContent = kopf;
   if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-zyklus><span>${art}</span></button>` : '';
+}
+// Oben angekommen kommen ältere Tage dazu
+function nachladen(s) {
   if (s.scrollTop < 300 && S.tage < 9999 && [...log().map(e => Z.tag(e.t)), ...(mitZyklus() ? Z.starts(perioden()) : [])].some(t => t < Z.plus(heute(), -S.tage))) { S.tage = S.tage > 700 ? 9999 : S.tage * 2; zeitstrahl(); }
 }
 function springe(t) {
@@ -253,6 +272,23 @@ function springe(t) {
   app.innerHTML = ''; zeitstrahl();
   const z = t !== heute() && document.getElementById('t-' + t), s = $('#strahl');
   if (z) { s.scrollTop += z.getBoundingClientRect().top - s.getBoundingClientRect().top - s.clientHeight * .36; schau(); }
+}
+
+/* ---------- Drift: Fahrt durch die Vergangenheit, gezeichnet in fahrt.js ---------- */
+function drift() {
+  const l = log().filter(e => new Date(e.t) <= Date.now()), p = mitZyklus() ? perioden() : {}, marken = {}; if (!l.length) return;
+  for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
+  if (rede) redeFertig(); S.wahl = null; app.inert = true;
+  Fahrt.auf({
+    log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [augen(n), MUND[n - 1]], faerbe,
+    tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
+    // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
+    farben: (t, tl) => { const f = grund(t), g = tl.findLast(schein); return [f[0], f[1], g ? schein(g) : f[1]]; },
+    kopf: t => { const k = titelTag(t); return [k, phasenText(t, phase(t), k)]; },
+    karte: e => `<b>${E(wort(e))}${e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>${mehr(e)}`,
+    // Zurück in der Timeline steht man an dem Tag, bis zu dem man gefahren ist
+    zu: (t, von) => { app.inert = false; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); },
+  });
 }
 
 /* ---------- Kalender ---------- */
@@ -972,6 +1008,7 @@ addEventListener('click', async ev => {
   else if (k.id === 'runter') $('#strahl').scrollTo({ top: 1e9, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.wissen) wissenBlatt(d.wissen);
   else if ('neu' in d) neuerEintrag();
+  else if ('fahrt' in d) drift();
   else if ('reden' in d) { if (frisch && ev.detail) frisch = false; else if (rede) redeFertig(); else freiStart(); }
   else if ('redeweg' in d) redeWeg();
   else if ('redetipp' in d) { redeWeg(); freiTippen(); }
@@ -1142,7 +1179,7 @@ const marke = l => l.every(r => r?.ok && r.headers.get('etag')) ? l.map(r => r.h
 // Die Kopie im Cache ist die Version, die gerade läuft: der Service Worker legt sie beim Laden ab
 let laeuft = globalThis.caches ? Promise.all(DATEIEN.map(f => caches.match(f))).then(marke, () => '') : '', neueVersion = '', gesehen = 0;
 function ladeNeu() {
-  if (!neueVersion || blatt.open || rede || S.code || $('#code')?.value || $('#picker')) return;
+  if (!neueVersion || blatt.open || rede || Fahrt.offen() || S.code || $('#code')?.value || $('#picker')) return;
   try { if (sessionStorage.getItem('tide-neu') === neueVersion) return; sessionStorage.setItem('tide-neu', neueVersion); } catch (_) { return; }
   location.reload();
 }
