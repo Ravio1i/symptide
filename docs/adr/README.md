@@ -13,3 +13,4 @@ Kurz, eine Seite pro Entscheidung. Neue ADR: `vorlage.md` kopieren, nächste fre
 | [0007](0007-ki-erfindet-nichts.md) | Gesundheitstexte stehen fest im Code, die KI ergänzt nichts | Angenommen (nachgetragen) |  |
 | [0008](0008-gespeichert-wird-deutsch.md) | Gespeichert werden deutsche Namen, übersetzt wird beim Anzeigen | Vorgeschlagen |  |
 | [0009](0009-lizenz-agpl.md) | Symptide steht unter der AGPL-3.0 | Vorgeschlagen | [#1](https://github.com/Ravio1i/symptide/issues/1) |
+| [0010](0010-privatmodus-als-sichtschutz.md) | Der Privatmodus ist ein Sichtschutz auf dem Gerät, keine Verschlüsselung | Vorgeschlagen |  |

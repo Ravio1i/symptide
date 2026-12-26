@@ -2,7 +2,7 @@
 // hier gesammelt und später nachgereicht, damit kein Eintrag verloren geht.
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
-  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', hoerer = new Set();
+  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', hoerer = new Set();
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
@@ -61,7 +61,7 @@ window.Konto = (() => {
     clearTimeout(spaeter); spaeter = setTimeout(() => (laeuft || Promise.resolve()).then(sync, sync), warte);
     return ok;
   }
-  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ICH, ZU, ...schluessel()].forEach(weg); };
+  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ICH, ZU, SCHLOSS, ...schluessel()].forEach(weg); };
   // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
   const drin = r => { const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
   addEventListener('online', sync);
@@ -94,14 +94,20 @@ window.Konto = (() => {
       const c = await navigator.credentials.get({ publicKey: { challenge: unb64(challenge), userVerification: 'required', rpId: location.hostname } });
       return drin(await ruf('POST', '/login', { id: c.id, client: b64(c.response.clientDataJSON), auth: b64(c.response.authenticatorData), sig: b64(c.response.signature) }));
     },
-    async passkey() {
-      const { challenge } = await ruf('POST', '/passkey/start', {});
+    // Hat das Gerät schon einen Passkey dieser Person, wirft create InvalidStateError mit den bekannten ids, statt ihn zu ersetzen.
+    // hier: nur auf diesem Gerät selbst, nicht auf einem Sicherheitsschlüssel
+    async passkey(hier) {
+      const { challenge, ids = [] } = await ruf('POST', '/passkey/start', {});
       const c = await navigator.credentials.create({ publicKey: {
         challenge: unb64(challenge), rp: { name: 'Symptide', id: location.hostname },
         user: { id: new TextEncoder().encode(ich.id), name: ich.name, displayName: ich.name },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } });
+        excludeCredentials: ids.map(id => ({ type: 'public-key', id: unb64(id) })),
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required', ...(hier && { authenticatorAttachment: 'platform' }) } } })
+        .catch(e => { throw e.name === 'InvalidStateError' ? Object.assign(new Error('da'), { name: e.name, ids }) : e; });
+      if (lies(SCHLOSS, null)) merke(SCHLOSS, c.id); // der neue ersetzt auf dem Gerät den alten, an dem der Privatmodus hing
       await ruf('POST', '/passkey', { id: c.id, client: b64(c.response.clientDataJSON), spki: b64(c.response.getPublicKey()), alg: c.response.getPublicKeyAlgorithm() });
+      return c.id;
     },
     async abmelden() {
       await ruf('POST', '/logout', {});

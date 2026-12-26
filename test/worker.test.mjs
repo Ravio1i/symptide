@@ -246,3 +246,11 @@ test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur B
     assert.equal((await frag('/ton', { ton: 'QUJD' })).o.text, ''); assert.equal(form.get('language'), 'en'); assert.ok(form.getAll('context_bias').includes('Headache'));
   } finally { globalThis.fetch = echt; delete env.MISTRAL_KEY; }
 });
+test('Passkeys: Der Server nennt nur die eigenen, damit ein Gerät keinen zweiten anlegt', async () => {
+  person('pk1', 'P', 'PPPP'); person('pk2', 'Q', 'QQQQ');
+  const s = await rein('PPPP'), fremd = await rein('QQQQ'), neu = env.DB.roh.prepare('INSERT INTO passkeys VALUES(?,?,?,?)');
+  neu.run('eigener', 'pk1', 'x', -7); neu.run('fremder', 'pk2', 'x', -7);
+  assert.deepEqual((await ruf('POST /passkey/start', {}, { s })).o.ids, ['eigener']);
+  assert.deepEqual((await ruf('POST /passkey/start', {}, { s: fremd })).o.ids, ['fremder']);
+  assert.equal((await ruf('POST /passkey/start')).st, 401);
+});
