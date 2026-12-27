@@ -58,12 +58,13 @@ img{display:block;max-width:100%;height:auto}
 .tag>.welle,.daten>.welle{bottom:calc(100% - 1px)}
 .tag+.tag{z-index:3}
 .tag,.daten{overflow-x:clip}
-.h0{--farbe:#7FE9CC}.h1{--farbe:#B8E986}.h2{--farbe:#FFB27A}.h3{--farbe:#8FB8F0}
+.h0{--farbe:var(--ac)}.h1{--farbe:#7FE9CC}.h2{--farbe:#B8E986}.h3{--farbe:#FFB27A}.h4{--farbe:#8FB8F0}
 .halt{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
 .halt .text{display:grid;gap:16px}
 .halt p{color:var(--mute)}
 .halt .telefon{width:min(320px,100%);justify-self:center;aspect-ratio:390/620}
-.h0 .telefon{aspect-ratio:390/800}
+.h0 .telefon{aspect-ratio:390/844}
+.h1 .telefon{aspect-ratio:390/800}
 .h1 .text,.h3 .text{order:2}
 
 .daten{z-index:4;--farbe:var(--ac);background:var(--tief);padding-block:40px 100px}
