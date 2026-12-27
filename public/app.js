@@ -538,11 +538,12 @@ const merkePeriode = (von, ende) => db.ergaenze('meta/perioden', Z.trage(periode
 const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; });
-function tuer(netz = true) {
-  S.da = false; S.tab = 'zeit'; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+function tuer(netz = true, hinweis = '') {
+  S.da = false; S.tab = 'zeit'; kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button></div>`);
   seite(`<img src="/icon-192.png" alt=""><h1 class="h1">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}
-  <form class="unten" id="tuer"><label class="lab" for="code">${T`Zugangscode`}</label><input id="code" class="card feld" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="cap err" id="fehler" role="alert"></p><button class="btn">${T`Mit Code anmelden`}</button><button type="button" class="btn2" data-login>${T`Mit Passkey anmelden`}</button></form>${sprachWahl()}`);
+  <form class="unten"></form>${sprachWahl()}`);
+  Anmelden.zeige($('.seite form'), { hinweis, fertig: code => { S.code = code || null; return drin(); } });
 }
 const codeText = c => c.match(/.{5}/g).join('-');
 function codeSeite() {
@@ -563,6 +564,7 @@ function waehleSprache(s) {
 const sprachWahl = () => `<div class="seg sprache" role="group" aria-label="${T`Sprache`}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button type="button" data-sprache="${k}" lang="${k}" aria-pressed="${Sprachen.ist() === k}"${Sprachen.ist() === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
 function male() {
   if (!S.da) return;
+  S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
   if (S.code) return $('.codebox') || codeSeite();
   if (!('an' in meta('zyklus'))) return frage();
@@ -1115,7 +1117,7 @@ blatt.addEventListener('keydown', e => {
   if (r && n) { e.preventDefault(); r.scrollTo({ top: (stand(r) + n) * REIHE }); }
   if (e.key === 'Enter' && e.target.name === 'teil') { e.preventDefault(); nimmTeil(); $('[data-teilneu]')?.focus(); }
   else if (e.key === 'Enter' && B?.mehr && e.target.matches('input.feld')) { e.preventDefault(); (e.target.name === 'mname' && blatt.querySelector('[name=mdose]') || e.target)[e.target.name === 'mname' ? 'focus' : 'blur'](); }
-  else if (e.key === 'Enter' && e.target.matches('input.feld')) { e.preventDefault(); $('[data-ok]:not(:disabled)')?.click(); } });
+  else if (e.key === 'Enter' && e.target.matches('input.feld') && !e.target.form) { e.preventDefault(); $('[data-ok]:not(:disabled)')?.click(); } });
 
 /* ---------- Schwangerschaft ---------- */
 const tage_ = n => n === 1 ? T`1 Tag` : T`${n} Tage`;
@@ -1321,14 +1323,33 @@ function merkFelder() {
   return `<div class="gr">${wahl('data-merkart', [['med', T`Medizin`], ['frei', T`Anderes`]], M.art, T`Art`)}<div class="zwei"><input id="merkname" class="card feld" name="merkname" maxlength="80" placeholder="${med ? T`Name` : T`Woran?`}" aria-label="${med ? T`Name` : T`Woran?`}" autocomplete="off" value="${E(M.name)}">${med ? `<input class="card feld" name="merkdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(M.dose)}">` : ''}</div>${l.length ? `<div class="reihe">${l.map((t, i) => `<button type="button" class="c" data-merkvor="${i}">${E(t)}</button>`).join('')}</div>` : ''}${med ? medHinweis() : ''}</div>
   <div class="gr"><label class="lab" for="merkwann">${T`Wann?`}</label><input id="merkwann" class="card feld" name="merkwann" maxlength="120" placeholder="${T`z. B. jeden Tag um 6:00`}" aria-describedby="merksatz" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${E(M.wann)}"><p class="cap" id="merksatz" role="status">${E(merkSatz())}</p><div class="reihe">${WANN().map((t, i) => `<button type="button" class="c" data-merkwann="${i}">${t}</button>`).join('')}</div></div>`;
 }
+// Verbundene Wege des Kontos. Was es hier nicht gibt und auch nicht verbunden ist, steht nicht da
+let kWege = null, kAnbieter = {};
+async function ladeWege() {
+  try { [kWege, kAnbieter] = await Promise.all([db.wege(), Anmelden.anbieter().then(x => x || {})]); } catch (_) { return; }
+  if (blatt.open && !B && kSeite === 'zugang' && !blatt.querySelector('[data-sicher]')) { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
+}
+const wegeBlock = block => {
+  const l = kWege ? ['google', 'apple', 'email'].filter(n => kAnbieter[n] || kWege.wege.includes(n)) : [];
+  return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
+};
+const wegeVersuch = async (k, f) => {
+  k.disabled = true;
+  try { await f(); } catch (e) { toast(e.message === 'letzter' ? T`Das ist dein letzter Weg ins Konto. Verbinde erst einen anderen.` : Anmelden.fehlerText(e)); if (blatt.open && kSeite === 'zugang') kontoBlatt('zugang'); } finally { k.disabled = false; }
+};
 function kontoBlatt(seite = '') {
   B = null; kSeite = seite;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`;
-  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
-    + ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`)
+  if (seite === 'mail') {
+    oeffne(T`E-Mail verbinden`, '', `<p class="body">${T`Danach kannst du dich mit einem Code anmelden, den wir dir schicken. Gespeichert wird von der Adresse nur ein Prüfwert.`}</p><form class="gr"></form>`, '', zurueck.replace('data-konto', 'data-konto="zugang"'));
+    return Anmelden.zeige(blatt.querySelector('.binnen form'), { verbinden: true, fertig: async () => { kontoBlatt('zugang'); $('#titel').focus(); toast(T`Verbunden`); await ladeWege(); } });
+  }
+  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
+    + (kWege && !kWege.code ? ez('data-codeneu', T`Zugangscode erstellen`) : ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`))
     + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
+    + (kWege?.code && kWege.wege.length > 1 ? ez('data-codeaus', T`Zugangscode abschalten`, T`Du hast genug andere Wege`) : '')
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`))}`, '', zurueck);
-  if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, hilft nur dein Zugangscode. Wenn du ihn nicht mehr hast, erstelle vorher einen neuen.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
+  if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, musst du dich neu anmelden. Sieh vorher nach, dass du dafür einen Weg hast.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
@@ -1359,7 +1380,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -1492,14 +1513,20 @@ addEventListener('click', async ev => {
     const { id } = M, x = meta('erinnern')[id], neu = () => { if (blatt.open && kSeite === 'erinnern' && !B) kontoBlatt('erinnern'); };
     db.ergaenze('meta/erinnern', { [id]: null }); kontoBlatt('erinnern'); $('#titel').focus(); toast(T`Gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/erinnern', { [id]: x }); neu(); });
   }
-  else if ('konto' in d) { kCode = null; kontoBlatt(d.konto); $('#titel').focus(); }
+  else if ('konto' in d) { kCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
   else if ('kopier' in d) navigator.clipboard.writeText(codeText(S.code)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
   else if ('weiter' in d) { S.code = null; app.innerHTML = ''; male(); }
-  else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Der Code geht weiterhin.`);
-  else if ('login' in d) versuch(k, async () => { await db.login(); await drin(); }, T`Diesen Passkey kenne ich nicht. Nimm deinen Code.`);
+  else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Deine anderen Wege gehen weiterhin.`);
+  else if (d.anbieter) {
+    const name = T(Anmelden.NAMEN[d.anbieter]);
+    if (kWege.wege.includes(d.anbieter)) { if (sicher(k, T`${name} trennen? Nochmal tippen`)) wegeVersuch(k, async () => { kWege = await db.trenne(d.anbieter); kontoBlatt('zugang'); toast(T`Getrennt`); }); }
+    else if (d.anbieter === 'email') { kontoBlatt('mail'); $('#titel').focus(); }
+    else wegeVersuch(k, async () => { const url = await db.verbinde(d.anbieter); Schloss.gleichWieder(); location.href = url; });
+  }
+  else if ('codeaus' in d) { if (sicher(k, T`Zugangscode abschalten? Nochmal tippen`)) wegeVersuch(k, async () => { kWege = await db.codeAus(); kCode = null; kontoBlatt('zugang'); toast(T`Der Zugangscode gilt nicht mehr`); }); }
   else if ('nochmal' in d) los();
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
-  else if ('codeneu' in d) { if (sicher(k, T`Alten Code ersetzen? Nochmal tippen`)) versuch(k, async () => { kCode = await db.neuerCode(); kontoBlatt('zugang'); $('.codebox').scrollIntoView({ block: 'center' }); }, T`Das hat nicht geklappt.`); }
+  else if ('codeneu' in d) { if (sicher(k, T`Alten Code ersetzen? Nochmal tippen`)) versuch(k, async () => { kCode = await db.neuerCode(); if (kWege) kWege.code = true; kontoBlatt('zugang'); $('.codebox').scrollIntoView({ block: 'center' }); }, T`Das hat nicht geklappt.`); }
   else if ('andere' in d) { if (sicher(k, T`Wirklich abmelden? Nochmal tippen`)) versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
   else if ('alles' in d) { if (sicher(k, T`Wirklich alles löschen? Nochmal tippen`)) versuch(k, async () => { await db.allesLoeschen(); tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
@@ -1509,12 +1536,7 @@ addEventListener('click', async ev => {
     versuch(k, async () => { await db.abmelden(); tuer(); }, T`Das hat nicht geklappt.`);
   }
 });
-addEventListener('submit', ev => {
-  ev.preventDefault(); if (ev.target.id !== 'tuer') return;
-  const k = ev.target.querySelector('.btn'); $('#fehler').textContent = '';
-  k.disabled = true;
-  db.code($('#code').value).then(c => { S.code = c || null; return drin(); }).catch(e => { const f = $('#fehler'); if (f) f.textContent = e.status === 401 ? T`Der Code stimmt nicht.` : e.status === 429 ? T`Zu viele Versuche. Warte eine Minute.` : T`Keine Verbindung.`; }).finally(() => { k.disabled = false; });
-});
+addEventListener('submit', ev => ev.preventDefault());
 // Langer Druck auf einen Eintrag öffnet das Bearbeiten
 let start = null;
 app.addEventListener('pointerdown', ev => {
@@ -1579,18 +1601,28 @@ setInterval(() => {
   if (p >= 60 !== zacke || mahnInnen() !== mahnStand) zeitstrahl(); else if ($('#pause')) $('#pause').textContent = dauer(p);
 }, 1000);
 
-async function los() {
+async function los(hinweis = '') {
   const r = await db.start(() => tuer());
-  if (r) { S.da = true; male(); Melden.frische(); } else tuer(r !== null);
+  if (r) { S.da = true; male(); Melden.frische(); } else tuer(r !== null, hinweis);
 }
-// Mit dem Zugangscode geht der Privatmodus aus: Wer ihn braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
-async function oeffneMitCode(code) {
-  const wer = db.ich().id, c = await db.code(code); Schloss.aus();
-  if (c) { S.code = c; tuer(); } else if (db.ich().id !== wer) return location.reload();
+// Nach einer neuen Anmeldung geht der Privatmodus aus: Wer sie braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
+async function neuAngemeldet(code) {
+  Schloss.aus();
+  if (code) { S.code = code; tuer(); } else if (db.ich().id !== S.wer) return location.reload();
   await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`);
 }
-Schloss.start({ offen: () => { himmelJetzt = ''; male(); ladeNeu(); }, code: oeffneMitCode });
-db.beobachte(male); los();
+// Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
+async function anfang() {
+  const grund = new URLSearchParams(location.search).get('login'); let hinweis = '';
+  if (grund) {
+    history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
+    if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(() => false)) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } }
+  }
+  Schloss.start({ offen: () => { himmelJetzt = ''; male(); ladeNeu(); }, neu: neuAngemeldet });
+  db.beobachte(male); await los(hinweis);
+  if (hinweis && S.da) toast(hinweis);
+}
+anfang();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 
 // Neue Version: Eine installierte App lädt beim Zurückkommen nicht neu. Darum dann nachsehen und neu laden, sobald nichts offen ist
@@ -1599,7 +1631,7 @@ const marke = l => l.every(r => r?.ok && r.headers.get('etag')) ? l.map(r => r.h
 // Die Kopie im Cache ist die Version, die gerade läuft: der Service Worker legt sie beim Laden ab
 let laeuft = globalThis.caches ? Promise.all(DATEIEN.map(f => caches.match(f))).then(marke, () => '') : '', neueVersion = '', gesehen = 0;
 function ladeNeu() {
-  if (!neueVersion || Schloss.zu() || blatt.open || rede || Fahrt.offen() || S.code || $('#code')?.value || $('#picker')) return;
+  if (!neueVersion || Schloss.zu() || blatt.open || rede || Fahrt.offen() || S.code || app.querySelector('form input')?.value || $('#mailcode') || $('#picker')) return;
   try { if (sessionStorage.getItem('tide-neu') === neueVersion) return; sessionStorage.setItem('tide-neu', neueVersion); } catch (_) { return; }
   Schloss.gleichWieder(); location.reload();
 }
