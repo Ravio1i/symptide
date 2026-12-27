@@ -1324,16 +1324,9 @@ function merkFelder() {
 function kontoBlatt(seite = '') {
   B = null; kSeite = seite;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`;
-  const codeNeu = ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`)
-    + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '');
-  // Ungesendetes liegt nur auf dieser Adresse, darum steht der Stand gleich dabei
-  if (seite === 'umzug') return oeffne(T`Symptide zieht um`, '', `<p class="body">${T`Die neue Adresse ist ${Umzug.name}. Deine Einträge sind dort schon da, du meldest dich nur einmal neu an.`}</p><p class="cap" id="kstand" role="status">${kStand()}</p>
-  <div class="priv"><h3 class="lab">${T`1. Zugangscode bereithalten`}</h3><p class="cap">${T`Dein Passkey von hier gilt dort nicht. Hast du den Code nicht mehr, erstelle hier einen neuen.`}</p></div>${block(codeNeu)}
-  <div class="priv"><h3 class="lab">${T`2. Auf der neuen Adresse anmelden`}</h3><p class="cap">${T`Mit dem Code. Danach richtest du dort unter „Anmeldung und Geräte“ einen neuen Passkey ein.`}</p><p class="cap">${T`Auf dem iPhone: Adresse kopieren, in Safari öffnen, zum Home-Bildschirm hinzufügen und erst in der neuen App anmelden.`}</p></div>
-  <div class="priv"><h3 class="lab">${T`3. Hier aufräumen`}</h3><p class="cap">${T`Schalte hier die Mitteilungen aus und dort neu ein, sonst kommen sie doppelt. Auch den Privatmodus schaltest du dort neu ein.`}</p><p class="cap">${T`Steht oben „Alles gespeichert“, kannst du das alte Symbol löschen.`}</p></div>`,
-  `<button type="button" class="btn" data-neueadresse>${T`Neue Adresse öffnen`}</button><button type="button" class="btn2 ac" data-adressekopieren>${T`Adresse kopieren`}</button>`, zurueck);
   if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
-    + codeNeu
+    + ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`)
+    + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`))}`, '', zurueck);
   if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, hilft nur dein Zugangscode. Wenn du ihn nicht mehr hast, erstelle vorher einen neuen.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
@@ -1347,7 +1340,7 @@ function kontoBlatt(seite = '') {
   }
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, '', '', ' weg'))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p></div>`, '', zurueck);
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${Umzug.hier() ? block(ez('data-konto="umzug"', T`Symptide zieht um`, Umzug.name, 're')) : ''}${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} aktiv` : '')(Erinnern.liste(meta('erinnern')).length), 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} aktiv` : '')(Erinnern.liste(meta('erinnern')).length), 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); });
@@ -1370,9 +1363,7 @@ blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck'
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
-const drin = async () => { S.da = true; await db.sync(); Melden.frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); zeigeUmzug(); };
-// Erst wenn die App offen vor einem liegt: nicht hinter der Sperre, nicht über dem neuen Code oder der ersten Frage
-const zeigeUmzug = () => { if (Umzug.hier() && S.da && !S.code && !Schloss.zu() && !blatt.open && 'an' in meta('zyklus') && Umzug.einmal()) kontoBlatt('umzug'); };
+const drin = async () => { S.da = true; await db.sync(); Melden.frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
 const sicher = (k, text) => { if (k.dataset.sicher) return true; k.dataset.sicher = 1; k.querySelector('.name').textContent = text; setTimeout(() => { if (k.isConnected) kontoBlatt(kSeite); }, 5000); return false; };
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
@@ -1503,14 +1494,12 @@ addEventListener('click', async ev => {
   }
   else if ('konto' in d) { kCode = null; kontoBlatt(d.konto); $('#titel').focus(); }
   else if ('kopier' in d) navigator.clipboard.writeText(codeText(S.code)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
-  else if ('neueadresse' in d) open(Umzug.adresse, '_blank', 'noopener');
-  else if ('adressekopieren' in d) navigator.clipboard.writeText(Umzug.adresse).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
   else if ('weiter' in d) { S.code = null; app.innerHTML = ''; male(); }
   else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Der Code geht weiterhin.`);
   else if ('login' in d) versuch(k, async () => { await db.login(); await drin(); }, T`Diesen Passkey kenne ich nicht. Nimm deinen Code.`);
   else if ('nochmal' in d) los();
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
-  else if ('codeneu' in d) { if (sicher(k, T`Alten Code ersetzen? Nochmal tippen`)) versuch(k, async () => { kCode = await db.neuerCode(); kontoBlatt(kSeite === 'umzug' ? 'umzug' : 'zugang'); $('.codebox').scrollIntoView({ block: 'center' }); }, T`Das hat nicht geklappt.`); }
+  else if ('codeneu' in d) { if (sicher(k, T`Alten Code ersetzen? Nochmal tippen`)) versuch(k, async () => { kCode = await db.neuerCode(); kontoBlatt('zugang'); $('.codebox').scrollIntoView({ block: 'center' }); }, T`Das hat nicht geklappt.`); }
   else if ('andere' in d) { if (sicher(k, T`Wirklich abmelden? Nochmal tippen`)) versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
   else if ('alles' in d) { if (sicher(k, T`Wirklich alles löschen? Nochmal tippen`)) versuch(k, async () => { await db.allesLoeschen(); tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
@@ -1592,7 +1581,7 @@ setInterval(() => {
 
 async function los() {
   const r = await db.start(() => tuer());
-  if (r) { S.da = true; male(); Melden.frische(); zeigeUmzug(); } else tuer(r !== null);
+  if (r) { S.da = true; male(); Melden.frische(); } else tuer(r !== null);
 }
 // Mit dem Zugangscode geht der Privatmodus aus: Wer ihn braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
 async function oeffneMitCode(code) {
@@ -1600,7 +1589,7 @@ async function oeffneMitCode(code) {
   if (c) { S.code = c; tuer(); } else if (db.ich().id !== wer) return location.reload();
   await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`);
 }
-Schloss.start({ offen: () => { himmelJetzt = ''; male(); ladeNeu(); zeigeUmzug(); }, code: oeffneMitCode });
+Schloss.start({ offen: () => { himmelJetzt = ''; male(); ladeNeu(); }, code: oeffneMitCode });
 db.beobachte(male); los();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 

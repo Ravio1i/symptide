@@ -18,7 +18,6 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - `public/sprache.js` and `public/englisch.js`: German and English, switchable per person (`meta/sprache`). The German names are always what is stored, translation happens on display. New text in the interface is written as ``T`…` `` and gets a line in `englisch.js`, a test checks this. The English rules for the AI and for speaking freely are in `src/englisch.js`. The English health texts are our own translations and have not been medically reviewed
 - `public/fahrt.js` Drift: a ride through your own past, via the button at the bottom left of the timeline. Drawn as tides: each day is a wave, its height is the turmoil of the day (`DATEN.aufruhr` in `daten.js`, from mood, symptoms and difficult feelings): calm days are flat and smooth, rough ones high and choppy with spray. The crest has the colour of the feeling. A canvas without a third-party library, `baue()` lays out the route and is tested
 - `public/schloss.js` private mode, per device in the settings: the app only opens with fingerprint, face or screen lock (passkey, checked on the device, works offline). It locks on opening and after one minute in the background. The fallback is the access code, which turns the mode off. A privacy screen, not encryption, see ADR-0010
-- `public/umzug.js` the move to app.sympti.de: only the old address explains in the app how to switch (ADR-0015)
 - `public/store.js` entries are on the server and as a copy on the device, without a network they are collected. The last 5000 entries are loaded, the download in the settings contains all of them
 - The timeline can be turned around its time axis (swipe sideways, tap the column headings or press the left and right arrow keys). The front shows everything, the other sides each show one dimension left and right: food and drink, medicine and digestion, mood and feeling. Everything else stays as a dot on the line. Which kind goes where is defined in `DATEN.seiten` and `DATEN.ort`. The turned sides can be switched off individually in the settings (`meta/seiten`, e.g. `{ essen: false }`)
 - Recently eaten and taken items come from the entries themselves, there is no separate storage for them
@@ -36,7 +35,7 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 | Environment | Address | What runs there |
 |---|---|---|
 | dev | https://dev.symptide.workers.dev | every merge to `main`, database `symptide-dev`, only made-up entries. The app is called "Symptide Dev" there |
-| prod | https://app.sympti.de, during the move also https://app.symptide.workers.dev | only versions `vX.Y.Z`, database `symptide`, real entries |
+| prod | https://app.sympti.de, for now also https://app.symptide.workers.dev | only versions `vX.Y.Z`, database `symptide`, real entries |
 
 - GitHub Actions deploys both once `npm test` passes, then checks that the new version is running.
 - Release: Actions > `release` > Run workflow. semantic-release reads the commits since the last tag (Conventional Commits, see `CLAUDE.md`), sets the tag and writes the notes. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.

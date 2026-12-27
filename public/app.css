@@ -516,7 +516,6 @@ details[open] summary{margin-bottom:6px}
 .seg.sprache{width:184px;font-size:14px}.seite .seg.sprache{align-self:center;margin-top:14px}.ez .seg button{height:30px}
 .version{margin-top:18px;text-align:center}
 .bkopf .cap{letter-spacing:0;font-weight:500}
-#titel:focus{outline:none} /* bekommt nur den Fokus fürs Vorlesen, bedienen lässt er sich nicht */
 .ez svg{color:var(--mute);width:16px;height:16px}
 .ez .oeffnet{flex:1;height:48px;padding:0;border:0;background:none;display:flex;align-items:center;gap:6px}
 .ez.weg .name{color:#FFB4B4}

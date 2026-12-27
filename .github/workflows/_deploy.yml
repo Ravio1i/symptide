@@ -92,5 +92,5 @@ jobs:
         run: npx --no-install wrangler deploy --env="$UMGEBUNG" --message "$VERSION"
 
       - name: Prüfen, ob die neue Version läuft
-        # Prod hat während des Umzugs zwei Adressen (ADR-0015)
+        # Prod hat vorerst zwei Adressen (ADR-0015)
         run: for url in $URL; do "$SKRIPTE/smoke-test.sh" "$url" "$VERSION"; done

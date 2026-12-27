@@ -15,3 +15,10 @@ test('Deploys hängen an keiner Repo-Variable: fehlt etwas, wird der Lauf rot st
 test('Ein Push in einem Fork deployt nicht', () => {
   assert.match(lies('deploy.yml'), /^    if: github\.event_name == 'workflow_dispatch' \|\| !github\.event\.repository\.fork$/m);
 });
+
+test('Nach einem Deploy auf Prod werden beide Adressen geprüft, solange die alte noch an ist', () => {
+  const zeile = lies('_deploy.yml').split('\n').find(z => z.trim().startsWith('prod) '));
+  assert.match(zeile, /url="https:\/\/app\.symptide\.workers\.dev https:\/\/app\.sympti\.de"/);
+  assert.match(lies('_deploy.yml'), /for url in \$URL; do "\$SKRIPTE\/smoke-test\.sh" "\$url" "\$VERSION"; done/);
+  assert.match(readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8'), /^  "workers_dev": true,$/m);
+});
