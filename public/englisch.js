@@ -69,7 +69,9 @@ globalThis.ENGLISCH = {
     '{0} heute schon genommen: {1}': '{0} already taken today: {1}', '{0} an dem Tag schon genommen: {1}': '{0} already taken that day: {1}',
     // Erinnerungen
     'Erinnerung {0}': 'Reminder {0}', 'Hab ich genommen': 'I took it', 'Später': 'Later', 'Heute nicht': 'Not today', 'Wieder ab {0}': 'Back from {0}', 'Heute nicht mehr': 'Not again today',
-    'Erinnerungen': 'Reminders', '{0} am Tag': '{0} a day', 'Neue Erinnerung': 'New reminder', 'Erinnerung ändern': 'Change reminder', 'Uhrzeit': 'Time', 'Was nimmst du?': 'What do you take?',
+    'Erinnerungen': 'Reminders', '{0} aktiv': '{0} active', 'Neue Erinnerung': 'New reminder', 'Erinnerung ändern': 'Change reminder', 'Uhrzeit': 'Time',
+    'Erledigt': 'Done', 'Anderes': 'Something else', 'Woran?': 'What about?', 'Wasser trinken': 'Drink water', 'Tag eintragen': 'Log your day', 'Bewegen': 'Move', 'Wann?': 'When?', 'Tageszeit': 'Time of day', 'Stündlich': 'Hourly', 'Eigene Zeit': 'Own time', '+ Uhrzeit': '+ Time',
+    'Morgens': 'Morning', 'Mittags': 'Noon', 'Abends': 'Evening', 'Jede Stunde': 'Every hour', 'Alle {0} Stunden': 'Every {0} hours', 'Von': 'From', 'Bis': 'To',
     'Sie stehen in der Timeline, wenn du Symptide öffnest.': 'They show up in the timeline when you open Symptide.', 'Mitteilungen gehen auf dem iPhone nur, wenn Symptide auf dem Home-Bildschirm liegt.': 'On the iPhone, notifications only work if Symptide is on the home screen.', 'Mitteilungen kann dieser Browser nicht.': 'This browser cannot show notifications.',
     'Mitteilungen': 'Notifications', 'Anzeige': 'Shows', 'Privat': 'Private', 'Mit Namen': 'With name', 'Damit kommen sie auch, wenn Symptide zu ist.': 'They then also arrive when Symptide is closed.',
     'Auf dem Sperrbildschirm steht zum Beispiel „{0}“.': 'The lock screen shows, for example, “{0}”.', 'Auf dem Sperrbildschirm steht nur „Du hast eine Erinnerung“.': 'The lock screen only shows “You have a reminder”.',

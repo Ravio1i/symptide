@@ -43,3 +43,27 @@ test('Mehrere Mittel stehen nach Uhrzeit, Kaputtes stört nicht', () => {
   const m = { x: { um: '09:00', name: 'B' }, y: { um: '08:00', name: 'C' }, kaputt: { heute: { tag: '2026-12-27', aus: true } }, z: { um: '10:00', name: 'A' } };
   assert.deepEqual(da(m, [], um(9, 30)), ['y', 'x']); assert.deepEqual(R.liste(m).map(x => x.id), ['y', 'x', 'z']); assert.deepEqual(R.liste(undefined), []);
 });
+
+/* Rhythmus und freie Erinnerungen */
+test('Uhrzeiten: feste, stündlich nur im Zeitfenster, alte Einträge mit einer', () => {
+  assert.deepEqual(R.zeiten({ zeiten: ['20:00', '08:00', '08:00', 'quatsch', '25:00'] }), ['08:00', '20:00']); assert.deepEqual(R.zeiten({ um: '08:00' }), ['08:00']);
+  assert.deepEqual(R.zeiten({ stunden: { alle: 1, von: '09:30', bis: '12:00' } }), ['09:30', '10:30', '11:30']);
+  assert.deepEqual(R.zeiten({ stunden: { alle: 4, von: '09:00', bis: '21:00' } }), ['09:00', '13:00', '17:00', '21:00']);
+  for (const stunden of [{ alle: 1, von: '21:00', bis: '09:00' }, { alle: 0, von: '09:00', bis: '21:00' }, { alle: 1 }]) assert.deepEqual(R.zeiten({ stunden }), []);
+});
+test('Stündlich: Erledigt gilt bis zur nächsten Stunde, Heute nicht für den ganzen Tag, nachts ist Ruhe', () => {
+  const m = heute => ({ w: { name: 'Wasser trinken', art: 'frei', stunden: { alle: 1, von: '09:00', bis: '21:00' }, heute } }), t = '2026-12-27';
+  assert.deepEqual(da(m(), [], um(8, 59)), []); assert.equal(R.faellig(m(), [], um(11, 20))[0].um, '11:00');
+  assert.deepEqual(da(m({ tag: t, um: '11:00', fertig: true }), [], um(11, 59)), []); assert.deepEqual(da(m({ tag: t, um: '11:00', fertig: true }), [], um(12)), ['w']);
+  assert.deepEqual(da(m({ tag: t, um: '11:00', aus: true }), [], um(15)), []); assert.deepEqual(da(m({ tag: t, um: '11:00', aus: true }), [], um(9, 0, 28)), ['w']);
+  assert.deepEqual(da(m({ tag: t, um: '21:00', fertig: true }), [], um(23)), []); assert.deepEqual(da(m(), [], um(3, 0, 28)), []);
+});
+test('Mehrere Uhrzeiten in einer Erinnerung: Ein Eintrag erledigt eine, Freies zählt keine Einträge', () => {
+  const m = { a: { name: 'Testmittel', zeiten: ['08:00', '13:00', '20:00'] } };
+  assert.deepEqual(da(m, [nahm(8, 2)], um(12)), []); assert.equal(R.faellig(m, [nahm(8, 2)], um(13, 1))[0].um, '13:00');
+  assert.deepEqual(da({ a: { ...m.a, art: 'frei' } }, [nahm(8, 2)], um(9)), ['a']);
+  // Später galt der 8, um 13 Uhr ist sie überholt
+  const h = { tag: '2026-12-27', um: '08:00', bis: um(23).toISOString() }; assert.deepEqual(da({ a: { ...m.a, heute: h } }, [], um(12)), []); assert.deepEqual(da({ a: { ...m.a, heute: h } }, [], um(13)), ['a']);
+  // Dasselbe Mittel in zwei Erinnerungen, durcheinander angelegt
+  assert.equal(R.faellig({ x: { name: 'A', zeiten: ['08:00', '20:00'] }, y: { name: 'a', zeiten: ['13:00'] } }, [], um(14))[0].id, 'y');
+});
