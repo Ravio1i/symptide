@@ -13,11 +13,16 @@ globalThis.Wellen = (() => {
   // Die schwerere Seite trägt die volle Höhe. War nichts, aber die Stimmung schlecht, heben sich beide
   const anteile = (k, g) => { const m = Math.max(k, g); return m ? [.2 + .8 * (k / m), .2 + .8 * (g / m)] : [1, 1]; };
   // Höhe des Kamms an der Stelle x von 0 bis 1, je kleiner desto höher. aufruhr geht von 0 (glatt) bis 1 (Sturm), links und rechts sind Anteile daran
+  // Auf breiten Fenstern geht x über 0 und 1 hinaus, dort laufen die Berge in immer kleineren Wellen aus
   // versatz lässt jeden Tag etwas anders schwingen, mit dem Aufruhr wird das Wasser kabbelig
-  const kamm = (aufruhr, links, rechts, versatz) => x => 45 + 1.5 * Math.sin(x * 7 + versatz) + 2 * aufruhr * Math.sin(x * 31 + versatz * 2) - 38 * aufruhr * (links * berg(x, .2) + rechts * berg(x, .8));
+  const aus = x => x < .2 ? .2 - x : x > .8 ? x - .8 : 0, echo = x => { const n = Math.round(aus(x) / .62); return n ? .6 ** n * Math.exp(-(((aus(x) - n * .62) / .17) ** 2)) : 0; };
+  const kamm = (aufruhr, links, rechts, versatz) => x => 45 + 1.5 * Math.sin(x * 7 + versatz) + 2 * aufruhr * Math.sin(x * 31 + versatz * 2) - 38 * aufruhr * (links * berg(x, .2) + rechts * berg(x, .8) + (x < .5 ? links : rechts) * echo(x));
   return {
     kamm, anteile,
-    tag: (aufruhr, links, rechts, versatz = 0, farbe = '') => svg(linie(kamm(aufruhr, links, rechts, versatz), 400, 40), 400, 150, ` class="welle"${farbe ? ` color="${farbe}"` : ''}`),
+    tag: (aufruhr, links, rechts, versatz = 0, farbe = '', breit = 1) => { // breit: wie viele Spalten das Fenster breit ist
+      const k = kamm(aufruhr, links, rechts, versatz), b = Math.round(400 * breit);
+      return svg(linie(x => k(.5 + (x - .5) * breit), b, Math.round(40 * breit)), b, 150, ` class="welle"${farbe ? ` color="${farbe}"` : ''}`);
+    },
     // Mehrere Tage als eine Welle im Rückblick: aufruhr je Tag von 0 bis 1, Farbe je Tag. Bild 350 breit, 104 hoch, hoehe() auch für die Gesichter
     hoehe: a => r(88 - 50 * a),
     folge(aufruhr, farben) {
@@ -28,7 +33,7 @@ globalThis.Wellen = (() => {
       const stufen = farben.map((f, i) => `<stop offset="${r(100 * (i + .5) / n)}%" stop-color="${f}"/>`).join('');
       return `<svg class="folge" viewBox="0 0 350 104" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fgrad" gradientUnits="userSpaceOnUse" x1="0" x2="350" y1="0" y2="0">${stufen}</linearGradient></defs><path d="${d}V104H0z" fill="url(#fgrad)" fill-opacity=".18"/><path d="${d}" fill="none" stroke="url(#fgrad)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
     },
-    // Drei Lagen. Jede wiederholt sich nach der halben Breite, damit das Rollen nahtlos ist
-    meer: () => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => 14 + h * Math.sin(x * 4 * Math.PI * n + v), 800, 48), 800, 200, ` class="see see${i + 1}"`)).join(''),
+    // Drei Lagen. Jede wiederholt sich nach der halben Breite, damit das Rollen nahtlos ist. mal: so oft passt das Muster in ein breites Fenster
+    meer: (mal = 1) => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => 14 + h * Math.sin(x * 4 * Math.PI * n * mal + v), 800 * mal, 48 * mal), 800 * mal, 200, ` class="see see${i + 1}"`)).join(''),
   };
 })();

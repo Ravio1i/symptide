@@ -78,7 +78,12 @@ const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side =
   }
 })();
 
-$('#meer').innerHTML = Wellen.meer();
+// Breite Fenster: Die Wellen reichen von Rand zu Rand, ihre Berge bleiben so breit wie am Handy
+const breite = () => innerWidth > 520 ? (innerWidth + 80) / 520 : 1; // 40 Pixel Überstand je Seite, wie in app.css
+function meer() { const mal = Math.max(1, Math.round(innerWidth / 520)), m = $('#meer'); m.innerHTML = Wellen.meer(mal); m.style.setProperty('--mal', mal); }
+meer();
+let wellenBreite = breite(), breiter;
+addEventListener('resize', () => { clearTimeout(breiter); breiter = setTimeout(() => { if (breite() === wellenBreite) return; wellenBreite = breite(); meer(); if ($('#strahl')) zeitstrahl(); }, 200); });
 
 // Himmel: Grundfarbe aus der Phase des Tages, Schein aus dem letzten Gefühl der sechs Stunden davor
 let himmelJetzt = '';
@@ -146,7 +151,7 @@ function klappe(id) {
 function welle(t, l) {
   const a = D.aufruhr(l), laune = l.findLast(e => e.kind === 'stimmung')?.level || null, g = l.findLast(schein);
   const last = seite => l.reduce((n, e) => n + ((e.side === 'g' ? 'g' : 'k') === seite ? D.last(e, laune) : 0), 0);
-  return Wellen.tag(a, ...(S.seite ? [1, 1] : Wellen.anteile(last('k'), last('g'))), Z.datum(t).getDate(), g ? schein(g) : '');
+  return Wellen.tag(a, ...(S.seite ? [1, 1] : Wellen.anteile(last('k'), last('g'))), Z.datum(t).getDate(), g ? schein(g) : '', breite());
 }
 function fluss(l) {
   const jetzt = Date.now(), ab = S.tage >= 9999 ? '' : Z.plus(heute(), -S.tage), p = mitZyklus() ? perioden() : {};
@@ -230,7 +235,7 @@ function zeitstrahl() {
 }
 /* ---------- Drehen ---------- */
 // Die Timeline dreht sich um die Zeitlinie: bis zur Kante, Seite wechseln, von der anderen Kante zurück
-const KIPP = w => `perspective(900px) rotateY(${w}deg)`, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const KIPP = w => `perspective(max(900px,160vw)) rotateY(${w}deg)`, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let dreht = false, drehZeit = 0;
 function drehKopf() {
   const k = $('#dreh'), [l, r] = D.seiten[S.seite].map(x => T(x)), an = D.an(meta('seiten')); if (!k) return;

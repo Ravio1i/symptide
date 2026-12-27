@@ -125,7 +125,8 @@ globalThis.Fahrt = (() => {
         if (vt && d < 2.4) {
           const Wv = breit(vd), mv = mitte(vd), yv = hor + BODEN * F / vd, mvh = F / Math.max(vd, .62);
           c.strokeStyle = css(kamm, .16); c.lineWidth = 1; c.beginPath();
-          for (let x = -1.8; x <= 1.81; x += .2) { c.moveTo(mx + x * Wd, y0 - hoehe(t, x, woge) * m); c.lineTo(mv + x * Wv, yv - hoehe(vt, x, woge) * mvh); }
+          const netz = Math.max(1.8, .2 * Math.ceil((b / 2 + 40) / Math.min(Wd, Wv) / .2)); // bis an den Rand des Fensters
+          for (let x = -netz; x <= netz + .01; x += .2) { c.moveTo(mx + x * Wd, y0 - hoehe(t, x, woge) * m); c.lineTo(mv + x * Wv, yv - hoehe(vt, x, woge) * mvh); }
           c.stroke();
         }
         c.beginPath(); for (let px = -4; px <= b + schritt; px += schritt) c.lineTo(px, y0 - hoehe(t, (px - mx) / Wd, woge) * m);
