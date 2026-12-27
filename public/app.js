@@ -1263,7 +1263,7 @@ function rueckSymptome(b) {
   return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4), 0)}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4), 4))}</div>` : ''}${chips.length ? `<div class="ktchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
 }
 function rueckBlatt(art = R?.art || 'woche') {
-  B = null; const v = vorschau(); if (!v) art = 'woche';
+  B = null; const v = vorschau()?.lage !== 'alt' && vorschau(); if (!v) art = 'woche'; // den Zyklus gibt es nur zur Wahl, wenn er an ist und die letzte Periode nicht zu lange her
   if (R?.art !== art) R = { art, stand: '', tipps: null };
   const r = rueckDaten(), b = r.bild, z = R.z = [...r.zeilen, ...r.ausblick], woche = art === 'woche', fehlt = 3 - r.aktiv;
   const wahl = v ? `<div class="seg" role="group" aria-label="${T`Zeitraum`}">${[['woche', T`7 Tage`], ['zyklus', T`Dieser Zyklus`]].map(([k, t]) => `<button type="button" data-rueck="${k}" aria-pressed="${art === k}"${art === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : '';
