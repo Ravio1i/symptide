@@ -1,55 +1,55 @@
-# Mitmachen bei Symptide
+# Contributing to Symptide
 
-Schön, dass du helfen willst. Deutsch und Englisch sind beide willkommen. *Issues and pull requests in English are welcome.*
+Great that you want to help. Please write issues, pull requests and commits in English. The app itself and the comments in the code are in German.
 
-## Wohin womit
+## Where to go
 
-- **Frage oder lose Idee:** [Discussions](https://github.com/Ravio1i/symptide/discussions)
-- **Fehler oder konkreter Vorschlag:** [Issue](https://github.com/Ravio1i/symptide/issues/new/choose), vorher kurz nach einem gleichen suchen
-- **Sicherheitslücke:** nie öffentlich, siehe [SECURITY.md](SECURITY.md)
+- **Question or loose idea:** [Discussions](https://github.com/Ravio1i/symptide/discussions)
+- **Bug or concrete suggestion:** [Issue](https://github.com/Ravio1i/symptide/issues/new/choose), please check for an existing one first
+- **Security vulnerability:** never in public, see [SECURITY.md](SECURITY.md)
 
-Bitte nie Gesundheitsdaten, Zugangscodes oder Namen in Issues, Screenshots, Tests oder Pull Requests, auch nicht die eigenen.
+Please never put health data, access codes or names in issues, screenshots, tests or pull requests, not even your own.
 
-## Persönliche Daten
+## Personal data
 
-`npm ci` richtet eine Prüfung ein, die vor jedem Commit und Push nach Zugangscodes, E-Mail-Adressen, Telefonnummern und Geheimnisdateien sucht. Die CI prüft dasselbe noch einmal. Personen in Tests heißen „Test“ oder sind erfunden.
+`npm ci` sets up a check that looks for access codes, email addresses, phone numbers and secret files before every commit and push. CI runs the same check again. People in tests are called "Test" or are made up.
 
-Echte Namen erkennt sie nur mit einer eigenen Liste auf deinem Gerät, ein Name je Zeile in `~/.config/datenschutz/namen.txt`. Diese Liste gehört nie ins Repo. Schlägt die Prüfung an, nie mit `--no-verify` umgehen.
+It only recognises real names with your own list on your device, one name per line in `~/.config/datenschutz/namen.txt`. That list never belongs in the repository. If the check fails, never bypass it with `--no-verify`.
 
-## Lokal starten
+## Running it locally
 
-Du brauchst Node ab Version 22, die CI nutzt 26. Ein Cloudflare-Konto ist nicht nötig.
+You need Node 22 or later, CI uses 26. You do not need a Cloudflare account.
 
 ```bash
 npm ci
-npm run lokal      # http://localhost:8787, Zugangscode TESTTESTTEST
+npm run lokal      # http://localhost:8787, access code TESTTESTTEST
 npm test
 ```
 
-Die lokale Fassung (`wrangler.lokal.jsonc`) hat eine eigene, leere Datenbank und keine KI, deren Funktionen melden dort einen Fehler. Der Zugangscode geht genau einmal, danach gilt der, den die App dir zeigt. Von vorn beginnen: Ordner `.wrangler` löschen. Eine offene Registrierung hat Symptide noch nicht.
+The local version (`wrangler.lokal.jsonc`) has its own empty database and no AI, so AI features report an error there. The access code works exactly once, after that the one the app shows you applies. To start over, delete the `.wrangler` folder. Symptide has no open registration yet.
 
-## Pull Requests
+## Pull requests
 
-1. Bei größeren Änderungen zuerst ein Issue oder eine Discussion, damit niemand umsonst arbeitet.
-2. Fork, eigener Branch, eine Sache pro Pull Request.
-3. Neues Verhalten bekommt einen Test, `npm test` ist grün.
-4. Der Titel ist ein [Conventional Commit](https://www.conventionalcommits.org/de/v1.0.0/), zum Beispiel `fix: Serie zählt den ersten Tag mit`. Daraus entstehen Version und Änderungsliste.
-5. Die Prüfungen `checks` und `security` müssen grün sein. Übernommen wird per Squash-Merge.
+1. For larger changes, open an issue or a discussion first so nobody works for nothing.
+2. Fork, separate branch, one thing per pull request.
+3. New behaviour gets a test, `npm test` passes.
+4. The title is a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) in English, for example `fix: count the first day of a streak`. Version and changelog are generated from it.
+5. The checks `checks` and `security` must pass. Pull requests are squash merged.
 
-Worauf wir achten:
+What we care about:
 
-- Die App bleibt ohne Build-Schritt. Neue Pakete nur mit gutem Grund.
-- Entscheidungen mit längerer Wirkung stehen als ADR in [`docs/adr`](docs/adr/README.md).
-- Texte zu Symptomen und Gefühlen stehen fest im Code, mit Quelle und Lesedatum, und kommen nie von der KI.
-- Neuer Text in der Oberfläche braucht auch eine Zeile in `public/englisch.js`.
-- Symptide gibt keine medizinische Beratung. Aussagen zur Gesundheit brauchen eine gute Quelle im Pull Request.
+- The app stays without a build step. New packages only for a good reason.
+- Decisions with a lasting effect are recorded as ADRs in [`docs/adr`](docs/adr/README.md).
+- Texts about symptoms and feelings are fixed in the code, with a source and the date it was read, and never come from AI.
+- New text in the interface also needs a line in `public/englisch.js`.
+- Symptide does not give medical advice. Health claims need a good source in the pull request.
 
-## Lizenz deiner Beiträge
+## Licence of your contributions
 
-Symptide steht unter der [AGPL-3.0](LICENSE). Dein Beitrag steht unter derselben Lizenz.
+Symptide is licensed under the [AGPL-3.0](LICENSE). Your contribution is under the same licence.
 
-Damit Symptide auch in App-Stores oder mit bezahlten Funktionen angeboten werden kann, räumst du dem Betreiber (@Ravio1i) zusätzlich ein einfaches, unentgeltliches, unwiderrufliches, weltweites, zeitlich unbegrenztes, übertragbares und unterlizenzierbares Recht ein, deinen Beitrag in allen bekannten Nutzungsarten zu nutzen, zu bearbeiten, zu verbreiten, öffentlich zugänglich zu machen und unter beliebigen, auch kommerziellen und proprietären Lizenzen anzubieten. Deine Rechte an deinem Beitrag behältst du, du darfst ihn auch anderswo verwenden.
+So that Symptide can also be offered in app stores or with paid features, you additionally grant the operator (@Ravio1i) a non-exclusive, royalty-free, irrevocable, worldwide, perpetual, transferable and sublicensable right to use, modify, distribute and make publicly available your contribution in all known types of use, and to offer it under any licences, including commercial and proprietary ones. You keep your rights to your contribution and may use it elsewhere.
 
-Du bestätigst, dass der Beitrag von dir stammt, dass weder Arbeitgeber noch andere Rechte daran haben und dass du fremden Code samt Lizenz im Pull Request nennst. Vor der ersten Übernahme bitten wir dich, das im Pull Request als Kommentar zu bestätigen: „Ich stimme den Bedingungen für Beiträge in CONTRIBUTING.md zu.“
+You confirm that the contribution is your own work, that neither your employer nor anyone else holds rights to it, and that you name any third-party code and its licence in the pull request. Before we merge your first contribution, we ask you to confirm this with a comment in the pull request: "I agree to the contribution terms in CONTRIBUTING.md."
 
-Es gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md).
+The [Code of Conduct](CODE_OF_CONDUCT.md) applies.
