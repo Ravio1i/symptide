@@ -30,8 +30,6 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 
 ## Versions and deployments
 
-**Transition:** until "One-time setup" is done ([#24](https://github.com/Ravio1i/symptide/issues/24)), Cloudflare Workers Builds still puts every commit on `main` on dev, and a release only creates the tag and the notes.
-
 | Environment | Address | What runs there |
 |---|---|---|
 | dev | https://dev.symptide.workers.dev | every merge to `main`, database `symptide-dev`, only made-up entries. The app is called "Symptide Dev" there |
@@ -44,13 +42,11 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 
 ### One-time setup
 
-In this order, so that the two ways never deploy at the same time:
+Already done, listed here in case it has to be set up again:
 
-1. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
-2. In the Cloudflare dashboard, disconnect the repository of the Workers `dev` and `app` under Settings > Builds
-3. Set the repository variable `DEV_ENABLED` to `true`, start Actions > `deploy` > `dev` and check the result
-4. Set the repository variable `PROD_ENABLED` to `true`, then start a release
-5. Clean up: delete the branch `live` and its ruleset, `werkzeug/dev.sh`, `deploy:dev` in `package.json` and `.node-version`
+1. Databases and the Workers `dev` and `app`, without a repository connected under Settings > Builds. Only the workflows deploy
+2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
+3. Repository variables `DEV_ENABLED` and `PROD_ENABLED` set to `true`
 
 ## Contributing
 
