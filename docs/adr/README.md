@@ -18,3 +18,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0012](0012-github-actions-deployt.md) | GitHub Actions deploys dev and prod, no longer Cloudflare | Proposed | [#24](https://github.com/trashures/symptide/issues/24) |
 | [0013](0013-repo-in-der-organisation.md) | The repository moves to the organization `trashures` | Accepted |  |
 | [0014](0014-mitteilungen-ueber-web-push.md) | Reminders arrive as encrypted web push, by default without the name of the medicine | Proposed |  |
+| [0015](0015-eigene-adresse.md) | The app moves to its own address app.sympti.de, everyone signs in once more | Proposed | [#39](https://github.com/trashures/symptide/issues/39) |

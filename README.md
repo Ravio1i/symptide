@@ -35,7 +35,7 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 | Environment | Address | What runs there |
 |---|---|---|
 | dev | https://dev.symptide.workers.dev | every merge to `main`, database `symptide-dev`, only made-up entries. The app is called "Symptide Dev" there |
-| prod | https://app.symptide.workers.dev | only versions `vX.Y.Z`, database `symptide`, real entries |
+| prod | https://app.sympti.de, for now also https://app.symptide.workers.dev | only versions `vX.Y.Z`, database `symptide`, real entries |
 
 - GitHub Actions deploys both once `npm test` passes, then checks that the new version is running.
 - Release: Actions > `release` > Run workflow. semantic-release reads the commits since the last tag (Conventional Commits, see `CLAUDE.md`), sets the tag and writes the notes. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
@@ -48,6 +48,7 @@ Already done, listed here in case it has to be set up again:
 
 1. Databases and the Workers `dev` and `app`, without a repository connected under Settings > Builds. Only the workflows deploy
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
+3. Custom domain `app.sympti.de`: Worker `app` > Settings > Domains & Routes > Add > Custom domain. It is not in `wrangler.jsonc`, so the token needs no access to the domain, and deployments leave it alone
 
 ## Contributing
 
