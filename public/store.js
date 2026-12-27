@@ -167,6 +167,8 @@ window.Konto = (() => {
     verstehe: (text, sprache) => ruf('POST', '/frei', { text, sprache }, 25000),
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: (zeilen, sprache) => ruf('POST', '/empfehlungen', { zeilen, sprache }, 20000),
+    // Premium: Stand, bestellen (führt zu Mollie, liefert { url }) und nach der Rückkehr nachsehen, ob die Zahlung da ist
+    premium: () => ruf('GET', '/premium'), kaufe: x => ruf('POST', '/premium/kaufen', x, 25000), pruefeKauf: () => ruf('POST', '/premium/pruefen', {}, 25000),
     // Mitteilungen: öffentlicher Schlüssel des Servers als { k }, dieses Gerät an- und abmelden
     pushKey: () => ruf('GET', '/push'), pushAn: x => ruf('POST', '/push', x), pushAus: endpoint => ruf('DELETE', '/push', { endpoint }),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),

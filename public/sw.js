@@ -1,7 +1,7 @@
 // App-Dateien: erst Netz, sonst Kopie. So kommt jede neue Version sofort an und die App läuft auch offline.
 // Antwortet das Netz 3 Sekunden lang nicht, kommt die Kopie.
 const C = 'symptide-1', GEDULD = 3000;
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/app.css', '/sprache.js', '/englisch.js', '/zyklus.js', '/erinnern.js', '/wann.js', '/rueckblick.js', '/daten.js', '/muster.js', '/wissen.js', '/schwanger.js', '/gesagt.js', '/bristol.js', '/fahrt.js', '/wellen.js', '/start.js', '/store.js', '/melden.js', '/anmelden.js', '/schloss.js', '/app.js', '/inter.woff2', '/manifest.webmanifest', '/icon-192.png'])).then(() => skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/app.css', '/sprache.js', '/englisch.js', '/zyklus.js', '/erinnern.js', '/wann.js', '/rueckblick.js', '/daten.js', '/muster.js', '/wissen.js', '/schwanger.js', '/gesagt.js', '/bristol.js', '/fahrt.js', '/wellen.js', '/start.js', '/bedingungen.js', '/store.js', '/melden.js', '/anmelden.js', '/schloss.js', '/app.js', '/inter.woff2', '/manifest.webmanifest', '/icon-192.png'])).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

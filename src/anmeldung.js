@@ -43,7 +43,7 @@ function ziffern() {
   do crypto.getRandomValues(z); while (z[0] >= 4294000000);
   return String(z[0] % 1e6).padStart(6, '0');
 }
-const zahl = (db, was, seit) => db.prepare('SELECT count(*) n FROM zaehler WHERE was=? AND t>?').bind(was, seit).first('n');
+export const zahl = (db, was, seit) => db.prepare('SELECT count(*) n FROM zaehler WHERE was=? AND t>?').bind(was, seit).first('n');
 
 /* ---------- Code per E-Mail ---------- */
 // Der Betreff verrät nichts über die App, er steht oft auf dem Sperrbildschirm
@@ -52,31 +52,35 @@ const MAIL = {
   en: c => [`Your code: ${c}`, `Your code to sign in to Symptide: ${c}\n\nIt is valid for ${CODE_MINUTEN} minutes. If you did not want to sign in, you can ignore this email.`],
 };
 // Versand über Scaleway in Paris. MAIL_MODE=log (nur lokal) schreibt den Code stattdessen ins Protokoll
-async function sende(env, an, code, en) {
-  if (env.MAIL_MODE === 'log') return console.log('Anmeldecode:', code);
-  const [subject, text] = MAIL[en ? 'en' : 'de'](code); let r;
+export async function sende(env, an, subject, text) {
+  if (env.MAIL_MODE === 'log') return console.log(`Mail: ${subject}\n${text}`);
+  let r;
   try {
     r = await (env.HOLE || fetch)('https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails', {
       method: 'POST', headers: { 'X-Auth-Token': env.SCW_SECRET_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({ from: { email: env.MAIL_FROM, name: 'Symptide' }, to: [{ email: an }], subject, text, project_id: env.SCW_PROJECT_ID }),
     });
   } catch (_) {}
-  if (!r?.ok) { console.error('Mailversand:', r?.status ?? 'nicht erreichbar'); throw new Fehler(503, 'mail'); } // nur der Status, nie Adresse oder Code
+  if (!r?.ok) { console.error('Mailversand:', r?.status ?? 'nicht erreichbar'); throw new Fehler(503, 'mail'); } // nur der Status, nie Adresse oder Inhalt
+}
+// Kleingeschriebene Adresse oder ein Fehler
+export function adresse(x) {
+  const email = typeof x === 'string' ? x.trim().toLowerCase() : '';
+  if (email.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z0-9-]{2,}$/.test(email)) throw new Fehler(400, 'adresse');
+  return email;
 }
 export async function mailStart(env, body, ip, jetzt = Date.now()) {
   if (!mailDa(env)) throw new Fehler(503, 'aus');
-  const db = env.DB, email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-  if (email.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z0-9-]{2,}$/.test(email)) throw new Fehler(400, 'adresse');
-  const adresse = await adressHash(env, email), ipHash = await hmac(env, 'ip|' + ip);
-  if (await zahl(db, 'e|' + adresse, jetzt - STUNDE) >= JE_ADRESSE_STUNDE || await zahl(db, 'i|' + ipHash, jetzt - STUNDE) >= JE_IP_STUNDE || await zahl(db, 'mail', jetzt - TAG) >= ALLE_TAG) throw new Fehler(429, 'zu oft');
+  const db = env.DB, email = adresse(body.email), wer = await adressHash(env, email), ipHash = await hmac(env, 'ip|' + ip);
+  if (await zahl(db, 'e|' + wer, jetzt - STUNDE) >= JE_ADRESSE_STUNDE || await zahl(db, 'i|' + ipHash, jetzt - STUNDE) >= JE_IP_STUNDE || await zahl(db, 'mail', jetzt - TAG) >= ALLE_TAG) throw new Fehler(429, 'zu oft');
   const id = zufall(24), code = ziffern();
   await db.batch([
-    db.prepare('DELETE FROM mailcodes WHERE adresse=? OR bis<?').bind(adresse, jetzt), // nur der neueste Code einer Adresse gilt
+    db.prepare('DELETE FROM mailcodes WHERE adresse=? OR bis<?').bind(wer, jetzt), // nur der neueste Code einer Adresse gilt
     db.prepare('DELETE FROM zaehler WHERE t<?').bind(jetzt - TAG),
-    db.prepare('INSERT INTO mailcodes(id, adresse, code, bis) VALUES(?,?,?,?)').bind(id, adresse, await hmac(env, `code|${id}|${code}`), jetzt + CODE_MINUTEN * 6e4),
-    ...['e|' + adresse, 'i|' + ipHash, 'mail'].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt)),
+    db.prepare('INSERT INTO mailcodes(id, adresse, code, bis) VALUES(?,?,?,?)').bind(id, wer, await hmac(env, `code|${id}|${code}`), jetzt + CODE_MINUTEN * 6e4),
+    ...['e|' + wer, 'i|' + ipHash, 'mail'].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt)),
   ]);
-  try { await sende(env, email, code, body.sprache === 'en'); }
+  try { await sende(env, email, ...MAIL[body.sprache === 'en' ? 'en' : 'de'](code)); }
   catch (e) { await db.prepare('DELETE FROM mailcodes WHERE id=?').bind(id).run(); throw e; }
   return { challenge: id };
 }

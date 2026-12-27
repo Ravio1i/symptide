@@ -27,6 +27,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - Change bindings only in `wrangler.jsonc`, new bindings also under `env.dev`, the next deployment overwrites changes made in the dashboard
 - `src/anmeldung.js`, `src/oidc.js`, `public/anmelden.js`: sign-in with a code by email, Google and Apple, connected and disconnected in the settings (ADR-0017). The same confirmed address always leads to the same account. Address and identifier are only stored as an HMAC (table `wege`), never in plain text. One way other than a passkey always stays. New accounts are only created with the variable `KONTEN_OFFEN=1`, it stays off until privacy policy, consent and account deletion exist (issue #2)
 - Consent and deletion (ADR-0018): without consent (table `einwilligungen`) the server accepts no entries and passes nothing to an AI, reading, downloading and deleting always work. If the consent text changes in substance, raise `FASSUNG` in `src/fassung.js` and `public/app.js`, then the app asks everyone again. Turning off "Save across devices" withdraws the consent and deletes the entries on the server after the device has fetched them (ADR-0020). "Delete account" in the settings also withdraws it and removes the person from every table. A new table that names a person needs a column `nutzer` and an entry there, a test checks this. Legal notice and privacy policy are on get.sympti.de, the app only links to them
+- `src/premium.js` Premium (ADR-0021): the AI features cost money once Premium is set up, see "Premium". The tables are `kaeufe` (one contract per row) and `premium_frei` (people who keep the AI for free). `public/bedingungen.js` holds the terms and the withdrawal policy for the app and the confirmation email, a draft without legal review. `public/kuendigen.html` is the page for cancelling and withdrawing without signing in
 - Sign-in with an access code: who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the start code, base64url>')`. This takes effect immediately, without a release. The start code works exactly once and is then replaced by a personal code, after that a passkey is enough. Code lost: delete the person's row in `codes` and enter a new `start` in `personen`. Locally this works with `npx wrangler d1 execute DB --local --command "…"`
 - Entries from the back care app Unslip arrive via `POST /api/unslip` with a key (secret `UNSLIP_KEY`, the same value as `SYMPTIDE_KEY` in Unslip). It may only write and delete `log/unslip-…` of the person with `unslip = 1` in `personen`, it cannot read anything. Pain becomes the symptom "Rückenschmerzen" (back pain), sessions get the kind `unslip`. Can be switched off in the settings (`meta/unslip` `an`): the server then accepts nothing and the app hides existing entries. To switch it off completely: delete the secret
 - `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS plus the app's start picture, no cookies, nothing counted. Its own Worker (`wrangler.website.jsonc`), see "Website"
@@ -64,6 +65,17 @@ Set per environment on the Worker, never in the repository. A way only appears i
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - Apple: `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
 - Redirect addresses at the provider: `https://dev.sympti.de/api/auth/google/callback` and the same with `apple`, for prod with `app.sympti.de`
+
+### Premium
+
+Off until every value below is set on the Worker, until then the AI is open to everyone and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
+
+- `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit has to be active in the Mollie profile, otherwise the monthly subscription only works by card or PayPal
+- `ANBIETER`: exactly four lines like `IMPRESSUM`: name, street with number, postcode with town, email address. It is part of the terms and the confirmation, and cancellations that need a person go to this address
+- `PREMIUM_MONAT` and `PREMIUM_JAHR`: total prices like `2.99` and `24.99`. Running contracts keep their price
+- `PREMIUM=1`: set this last. The moment it takes effect, everyone who has an account keeps the AI for free. Later by hand: `INSERT INTO premium_frei VALUES('<id from personen>')`
+
+To stop selling, delete `PREMIUM`, not `MOLLIE_KEY`: cancelling, withdrawing and running subscriptions need the key.
 
 ### One-time setup
 

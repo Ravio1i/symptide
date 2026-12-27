@@ -598,3 +598,14 @@ details[open] summary{margin-bottom:6px}
 @keyframes rein{from{opacity:0;transform:translateX(var(--von,22px))}}
 @media (prefers-reduced-motion:reduce){.rein,.zurueckrein{animation:none}}
 @media (max-height:700px){#ablage{max-height:100px}}
+
+/* Premium und die Seite zum Kündigen */
+.plan{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;cursor:pointer}
+.plan input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--ac)}
+.plan b,.plan .cap{display:block}
+.plan b{font-size:15px;line-height:1.4;font-weight:600;letter-spacing:-.01em}
+.plan:has(input:checked){border-color:var(--ac)}
+.plan:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
+.zeilen{white-space:pre-line}
+.vertrag select.feld{color-scheme:dark}
+.vertrag form{display:flex;flex-direction:column;gap:12px}

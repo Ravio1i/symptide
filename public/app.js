@@ -552,6 +552,7 @@ function tuer(netz = true, hinweis = '') {
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   // Den Namen zeichnet Startbild, hier steht er für Vorleser
   app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>${sprachWahl()}${rechtliches()}</main>`;
+  pruefeKuendbar();
   Anmelden.zeige($('.tor form'), { hinweis, knapp: true, fertig: code => { S.code = code || null; return drin(); } });
 }
 // Was es heißt, wenn die Einträge nur hier liegen. Safari räumt Seiten nach sieben Tagen ohne Besuch ab, Apps auf dem Home-Bildschirm nicht
@@ -571,7 +572,11 @@ function codeSeite() {
 }
 // Muss zu FASSUNG in src/fassung.js passen, ein Test prüft das
 const FASSUNG = 1, SEITEN = 'https://get.sympti.de/';
-const rechtliches = () => `<p class="cap recht"><a href="${SEITEN}datenschutz/" target="_blank" rel="noopener">${T`Datenschutzerklärung`}</a> · <a href="${SEITEN}impressum/" target="_blank" rel="noopener">${T`Impressum`}</a></p>`;
+// Kündigen und widerrufen geht ohne Anmeldung (§§ 312k, 356a BGB). Die Links stehen überall, wo auch das Impressum steht, sobald es Premium zu kaufen gab
+let kuendbar = false;
+const vertragLinks = () => kuendbar ? `<br><a href="/kuendigen" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a>` : '';
+const pruefeKuendbar = () => Anmelden.anbieter().then(x => { if (!kuendbar && x?.kuendbar) { kuendbar = true; document.querySelectorAll('.recht').forEach(p => p.insertAdjacentHTML('beforeend', vertragLinks())); } });
+const rechtliches = () => `<p class="cap recht"><a href="${SEITEN}datenschutz/" target="_blank" rel="noopener">${T`Datenschutzerklärung`}</a> · <a href="${SEITEN}impressum/" target="_blank" rel="noopener">${T`Impressum`}</a>${vertragLinks()}</p>`;
 // Ohne Ja kommt nichts auf den Server. Wer nicht will, behält alles auf dem Gerät und kommt immer an die eigenen Daten und an das Löschen.
 // S.will: Die Person hat das Speichern über Geräte hinweg selbst eingeschaltet und kann hier noch zurück
 function einwilligung() {
@@ -720,7 +725,7 @@ const zeigeTeile = () => {
 };
 function zerlege(warte = 800) {
   clearTimeout(teilUhr); const text = B.name.trim(), b = B;
-  const klar = text ? trenne(text) || (db.lokal() ? [text] : null) : []; // eine klare Aufzählung braucht keine KI, und ohne Einwilligung bekommt sie nichts
+  const klar = text ? trenne(text) || (db.lokal() || kiZu() ? [text] : null) : []; // eine klare Aufzählung braucht keine KI, und ohne Einwilligung oder Premium bekommt sie nichts
   Object.assign(B, { teile: klar || [], neuTeil: false, gekuerzt: false, stand: klar ? '' : 'laeuft' }); zeigeTeile();
   if (B.stand) teilUhr = setTimeout(async () => {
     const gilt = () => B === b && b.kind === 'essen' && b.name.trim() === text && b.stand === 'laeuft';
@@ -1009,11 +1014,13 @@ function freiBlatt(fokus) {
 const freiLeer = () => ({ kind: 'frei', text: '', t: new Date().toISOString(), liste: null, stand: '' });
 function freiTippen() { B = freiLeer(); freiBlatt('#freitext'); }
 // Ohne Zustimmung erst fragen, ohne Mikrofon tippen
-function freiStart(konto) { if (konto || !freiAn()) { B = { ...freiLeer(), konto }; freiBlatt(); } else if (kannTon) redeAn(false); else freiTippen(); }
+function freiStart(konto) { if (kiZu()) return premiumBlatt(); if (konto || !freiAn()) { B = { ...freiLeer(), konto }; freiBlatt(); } else if (kannTon) redeAn(false); else freiTippen(); }
 // Aufnahme statt Browser-Diktat: Mistral bekommt unsere typischen Wörter genannt und hört ohne Lücken zwischen den Sätzen
 const kannTon = !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia), TON_MAX = 12e4;
 // Wer früher nur dem Text zugestimmt hat, wird vor der ersten Aufnahme neu gefragt
-const freiAn = () => !db.lokal() && !!meta('ki').frei && (!kannTon || !!meta('ki').ton);
+// Die KI gehört zu Premium. Sagt der Server nichts dazu, wird es nicht verkauft, und die KI ist für alle offen
+const kiZu = () => !db.lokal() && db.ich().premium === false;
+const freiAn = () => !db.lokal() && !kiZu() && !!meta('ki').frei && (!kannTon || !!meta('ki').ton);
 const zeigeTon = () => { const k = $('[data-ton]'); if (!k) return; k.innerHTML = icon('mikro') + (B.ton ? T`Fertig` : T`Sprechen`); k.classList.toggle('on', !!B.ton); k.classList.toggle('hoert', !!B.ton); k.disabled = ['laeuft', 'schreibt'].includes(B.stand); };
 // Jeder Browser nimmt in einem anderen Format auf, Mistral bekommt immer WAV, mono mit 16 kHz
 async function alsWav(blob) {
@@ -1249,6 +1256,7 @@ const mehrDavon = (n, innen) => n > 0 ? `<details><summary>${T`${n} weitere`}</s
 function rueckTipps(z) {
   if (db.lokal()) return ''; // nichts verlässt das Gerät
   if (lauf()) return `<h3 class="h3">${T`Empfehlungen sind aus`}</h3><p class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</p>`;
+  if (kiZu()) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Empfehlungen gehören zu Premium. Der Rückblick selbst bleibt kostenlos.`}</p><button type="button" class="btn" data-konto="premium">${T`Premium ansehen`}</button></div></details>`;
   const was = `<details id="gesendet"><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
   if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral bei Cloudflare schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
   const innen = R.stand === 'laeuft' ? `<p class="cap">${T`Schreibe Empfehlungen …`}</p>`
@@ -1321,7 +1329,7 @@ function rueckBlatt(art = R?.art || 'woche') {
   blatt.classList.add('ganz');
   $('.binnen').scrollTop = pos;
   zeigeTipps(); sucheMuster();
-  if (z.length && !lauf() && !db.lokal() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
+  if (z.length && !lauf() && !db.lokal() && !kiZu() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
 }
 async function holeTipps(z, neu) {
   const r = R, k = Sprachen.ist() + z.join('\n'), da = () => R === r && blatt.open && !B && !!$('#tipps');
@@ -1378,6 +1386,55 @@ const wegeVersuch = async (k, f) => {
   k.disabled = true;
   try { await f(); } catch (e) { toast(e.message === 'letzter' ? T`Das ist dein letzter Weg ins Konto. Verbinde erst einen anderen.` : Anmelden.fehlerText(e)); if (blatt.open && kSeite === 'zugang') kontoBlatt('zugang'); } finally { k.disabled = false; }
 };
+/* ---------- Premium ---------- */
+// kPrem: was der Server zu Premium sagt, null solange unbekannt. W: die Bestellung, die gerade entsteht
+let kPrem = null, W = null;
+const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
+async function ladePremium(f = db.premium) {
+  try { kPrem = await f(); } catch (_) { kPrem = { fehler: true }; }
+  if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
+}
+function premiumBlatt() { kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }
+function premiumSeite(zurueck) {
+  const x = kPrem, v = x?.vertrag, P2 = globalThis.Bedingungen;
+  const was = `<p class="body">${T`Premium schaltet die KI frei: frei sprechen, Empfehlungen im Rückblick und Mahlzeiten aus ganzen Sätzen zerlegen. Alles andere bleibt kostenlos.`}</p>`;
+  const wahl = () => `<fieldset class="gr"><legend class="vh">${T`Laufzeit`}</legend>${['jahr', 'monat'].map(p => `<label class="card plan"><input type="radio" name="plan" value="${p}"${(W?.plan || 'jahr') === p ? ' checked' : ''}><span><b>${E(P2.preis(p, x.preise, enJetzt()))}</b><span class="cap">${P2.kurz(p, enJetzt())}</span></span></label>`).join('')}</fieldset>`;
+  const innen = !x ? `<p class="cap" role="status">${T`Lade …`}</p>` : x.fehler ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Versuch es gleich nochmal.`}</p>`
+    : (x.frei ? `<div class="card infos"><b>${T`Für dich kostenlos`}</b><span class="cap">${T`Du warst schon dabei, bevor es Premium gab. Du behältst alle KI-Funktionen, ohne zu zahlen.`}</span></div>` : '')
+    + (x.wartet && !v ? `<div class="card infos"><b>${T`Zahlung noch nicht bestätigt`}</b><span class="cap">${T`Hast du bezahlt, dauert es manchmal einen Moment. Hast du abgebrochen, wurde nichts abgebucht.`}</span><div class="reihe"><button type="button" class="c" data-nachsehen>${T`Nachsehen`}</button></div></div>` : '')
+    + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '')
+    + (x.kaufbar && !x.frei ? wahl() : '');
+  const links = kuendbar ? `<p class="cap recht"><a href="/kuendigen${v ? '?nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf${v ? '&nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a></p>` : '';
+  pruefeKuendbar();
+  oeffne('Premium', '', was + innen + links, x?.kaufbar && !x.frei ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
+}
+const kaufGeht = () => W?.alter && /^\S+@\S+\.\S+$/.test(W.email.trim());
+function bestellSeite(zurueck) {
+  const P2 = globalThis.Bedingungen, x = kPrem, en = enJetzt();
+  // Was bestellt wird, steht direkt über dem Knopf (§ 312j Abs. 2 BGB)
+  oeffne(T`Bestellen`, '', `<div class="gr"><label class="lab" for="kaufmail">${T`E-Mail-Adresse`}</label><input id="kaufmail" class="card feld" type="email" name="kaufmail" autocomplete="email" autocapitalize="none" spellcheck="false" value="${E(W.email)}"><p class="cap">${T`Dorthin geht die Bestätigung. Danach bleibt nur ein Prüfwert, damit du auch mit der Adresse kündigen kannst.`}</p></div>
+  <label class="haken"><input type="checkbox" name="kaufalter"${W.alter ? ' checked' : ''}><span>${T`Ich bin mindestens 18 Jahre alt.`}</span></label>
+  <details class="card kian"><summary>${T`Bedingungen und Widerrufsrecht`}</summary><div class="gr">${P2.text(x.anbieter, x.preise, en).map(([t, y]) => `<div><b>${E(t)}</b><p class="cap zeilen">${E(y)}</p></div>`).join('')}</div></details>
+  <p class="cap">${T`Gezahlt wird bei Mollie, einem Zahlungsdienst aus den Niederlanden. Er erfährt deine Zahlungsdaten, aber nichts aus deinem Tagebuch.`}</p>
+  <div class="card infos"><b>Symptide Premium · ${E(P2.preis(W.plan, x.preise, en))}</b><span class="cap">${T`KI für freies Sprechen, Empfehlungen und Mahlzeiten.`} ${P2.kurz(W.plan, en)}</span><span class="cap">${T`Gesamtpreis, ohne Umsatzsteuer nach § 19 UStG.`} ${T`Du kannst 14 Tage lang widerrufen und bekommst alles zurück.`}</span></div>`,
+  `<button type="button" class="btn" data-kaufen${kaufGeht() ? '' : ' disabled'}>${T`Zahlungspflichtig bestellen`}</button>`, zurueck);
+}
+blatt.addEventListener('input', ev => {
+  const { name, value, checked } = ev.target;
+  if (name === 'plan') W = { email: '', alter: false, ...W, plan: value };
+  else if (name === 'kaufmail') W.email = value; else if (name === 'kaufalter') W.alter = checked; else return;
+  const o = $('[data-kaufen]'); if (o) o.disabled = !kaufGeht();
+});
+async function bestelle() {
+  const { url } = await db.kaufe({ plan: W.plan, email: W.email.trim(), alter: W.alter, preis: kPrem.preise[W.plan], sprache: Sprachen.ist() });
+  Schloss.gleichWieder(); location.href = url;
+}
+const kaufFehler = e => ({ adresse: T`Das ist keine E-Mail-Adresse.`, preis: T`Der Preis hat sich geändert. Sieh ihn dir nochmal an.`, 'schon da': T`Du hast Premium schon.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Die Bestellung hat nicht geklappt. Es wurde nichts abgebucht.` : T`Keine Verbindung.`);
+// Zurück von Mollie: Ob bezahlt wurde, weiß nur der Server
+async function nachKauf() {
+  premiumBlatt(); await ladePremium(db.pruefeKauf);
+  if (kPrem.vertrag) await db.sync();
+}
 function kontoBlatt(seite = '') {
   B = null; kSeite = seite;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`;
@@ -1385,6 +1442,8 @@ function kontoBlatt(seite = '') {
     oeffne(T`E-Mail verbinden`, '', `<p class="body">${T`Danach kannst du dich mit einem Code anmelden, den wir dir schicken. Gespeichert wird von der Adresse nur ein Prüfwert.`}</p><form class="gr"></form>`, '', zurueck.replace('data-konto', 'data-konto="zugang"'));
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { verbinden: true, fertig: async () => { kontoBlatt('zugang'); $('#titel').focus(); toast(T`Verbunden`); await ladeWege(); } });
   }
+  if (seite === 'premium') return premiumSeite(zurueck);
+  if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + (kWege && !kWege.code ? ez('data-codeneu', T`Zugangscode erstellen`) : ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`))
     + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
@@ -1407,10 +1466,10 @@ function kontoBlatt(seite = '') {
     return oeffne(M.id ? T`Erinnerung ändern` : T`Neue Erinnerung`, M.id ? `<button type="button" class="link" data-merkweg>${T`Löschen`}</button>` : '', merkFelder(),
     `<button type="button" class="btn" data-merkok${merkGeht() ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="erinnern"'));
   }
-  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, T`Widerruft deine Einwilligung und löscht alles`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
+  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, db.ich().premium === undefined ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? '' : zurueck);
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} aktiv` : '')(Erinnern.liste(meta('erinnern')).length), 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())) + (db.ich().id ? schalter('data-privat', T`Privatmodus`, Schloss.an()) : '') + (db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
-  ${block(schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (einbau ? ez('data-einbau', T`Als App installieren`) : '') + (db.ich().id ? ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
+  ${db.lokal() || db.ich().premium === undefined ? '' : block(ez('data-konto="premium"', 'Premium', kiZu() ? T`Schaltet die KI-Funktionen frei` : T`Die KI-Funktionen sind frei`, 're'))}${block(schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (einbau ? ez('data-einbau', T`Als App installieren`) : '') + (db.ich().id ? ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); if (db.voll()) toast(T`Der Speicher ist voll. Das Neueste geht verloren, sobald du Symptide schließt.`); });
 // Beim Ändern bleibt die Antwort von heute nur stehen, wenn Zeit und Name gleich bleiben
@@ -1428,7 +1487,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : kSeite === 'bestellen' ? 'premium' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -1561,6 +1620,10 @@ addEventListener('click', async ev => {
     const { id } = M, x = meta('erinnern')[id], neu = () => { if (blatt.open && kSeite === 'erinnern' && !B) kontoBlatt('erinnern'); };
     db.ergaenze('meta/erinnern', { [id]: null }); kontoBlatt('erinnern'); $('#titel').focus(); toast(T`Gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/erinnern', { [id]: x }); neu(); });
   }
+  else if (d.konto === 'premium') premiumBlatt();
+  else if ('nachsehen' in d) { k.disabled = true; await nachKauf(); }
+  else if ('bestellen' in d) { W = { email: '', alter: false, ...W, plan: blatt.querySelector('[name=plan]:checked').value }; kontoBlatt('bestellen'); $('#titel').focus(); }
+  else if ('kaufen' in d) { k.disabled = true; try { await bestelle(); } catch (e) { toast(kaufFehler(e)); if (['preis', 'schon da'].includes(e.message)) premiumBlatt(); else k.disabled = false; } }
   else if ('konto' in d) { kCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
   else if ('kopier' in d) navigator.clipboard.writeText(codeText(S.code)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
   else if ('weiter' in d) { S.code = null; app.innerHTML = ''; male(); }
@@ -1674,7 +1737,8 @@ async function neuAngemeldet(code) {
 }
 // Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
 async function anfang() {
-  const grund = new URLSearchParams(location.search).get('login'); let hinweis = '';
+  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.has('premium'); let hinweis = '';
+  if (gekauft) history.replaceState(null, '', '/');
   if (grund) {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
     if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis; }
@@ -1682,6 +1746,7 @@ async function anfang() {
   Schloss.start({ offen: () => { himmelJetzt = ''; male(); ladeNeu(); }, neu: neuAngemeldet });
   db.beobachte(male); await los(hinweis);
   if (hinweis && S.da) toast(hinweis);
+  if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf();
 }
 anfang();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
