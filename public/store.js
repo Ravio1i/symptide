@@ -89,6 +89,16 @@ window.Konto = (() => {
     },
     // Beim Startcode kommt der neue eigene Code zurück, sonst nichts
     async code(code) { const r = await ruf('POST', '/code', { code }); drin(r); ich ??= { id: r.ich }; return r.code; },
+    // Welche Wege es gibt, als { email, google, apple }
+    anbieter: () => ruf('GET', '/auth/providers', null, 5000),
+    mailStart: (email, sprache) => ruf('POST', '/auth/email/start', { email, sprache }),
+    async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); drin(r); ich ??= { id: r.ich }; },
+    // Zurück von Google oder Apple: übernimmt die Person der neuen Anmeldung. true, wenn sie höchstens eine Minute alt ist
+    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } drin(r); ich ??= { id: r.ich }; return r.eben; },
+    // Verbundene Wege als { wege: ['google', …], code: gilt der Zugangscode noch }
+    wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }), codeAus: () => ruf('POST', '/code/aus', {}),
+    verbinde: async anbieter => (await ruf('POST', '/wege/verbinden', { anbieter })).url,
+    mailVerbinden: (challenge, code) => ruf('POST', '/wege/email', { challenge, code }),
     async login() {
       const { challenge } = await ruf('POST', '/login/start', {});
       const c = await navigator.credentials.get({ publicKey: { challenge: unb64(challenge), userVerification: 'required', rpId: location.hostname } });
@@ -100,7 +110,7 @@ window.Konto = (() => {
       const { challenge, ids = [] } = await ruf('POST', '/passkey/start', {});
       const c = await navigator.credentials.create({ publicKey: {
         challenge: unb64(challenge), rp: { name: 'Symptide', id: location.hostname },
-        user: { id: new TextEncoder().encode(ich.id), name: ich.name, displayName: ich.name },
+        user: { id: new TextEncoder().encode(ich.id), name: ich.name || 'Symptide', displayName: ich.name || 'Symptide' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         excludeCredentials: ids.map(id => ({ type: 'public-key', id: unb64(id) })),
         authenticatorSelection: { residentKey: 'required', userVerification: 'required', ...(hier && { authenticatorAttachment: 'platform' }) } } })

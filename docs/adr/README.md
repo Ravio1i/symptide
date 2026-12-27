@@ -20,3 +20,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0014](0014-mitteilungen-ueber-web-push.md) | Reminders arrive as encrypted web push, by default without the name of the medicine | Proposed |  |
 | [0015](0015-eigene-adresse.md) | The app moves to its own address app.sympti.de, everyone signs in once more | Proposed | [#39](https://github.com/trashures/symptide/issues/39) |
 | [0016](0016-garmin-verbinden.md) | Everyone can connect their Garmin account, the data only comes in | Proposed | [#42](https://github.com/trashures/symptide/issues/42) |
+| [0017](0017-anmeldewege.md) | Google, Apple and a code by email lead into the account next to the passkey | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |
