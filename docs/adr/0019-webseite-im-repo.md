@@ -14,6 +14,7 @@ Die Seite liegt in `website/` und läuft als eigener Worker `website`. Im Repo s
 
 - Datenschutzerklärung und App ändern sich im selben Pull Request und gehen im selben Release online.
 - Eine Änderung nur an der Webseite kommt auch erst mit einem Release auf Prod.
+- Oben läuft das Startbild der App. `public/start.js` gibt es nur einmal, der Deploy kopiert es in die Webseite. Ändert sich das Bild in der App, ändert es sich auch dort.
 - Fehlt das Secret oder scheitert die Webseite, geht auch die App nicht online.
 - Zurückrollen setzt auch die Webseite zurück, außer auf Versionen, die noch keine hatten.
 - Die Adresse hängt im Dashboard am Worker (wie in ADR-0015), das Token im Repo braucht keine Rechte an der Domain.
