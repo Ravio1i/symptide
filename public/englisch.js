@@ -66,6 +66,11 @@ globalThis.ENGLISCH = {
     'Trenne in einzelne Lebensmittel …': 'Splitting into single foods …', 'Das Trennen klappt gerade nicht. Eintragen geht trotzdem.': 'Splitting does not work right now. You can still add it.', 'Einzeln erkannt': 'Recognised', '{0} entfernen': 'Remove {0}', '+ Ergänzen': '+ Add', 'Was fehlt?': 'What is missing?', 'Lebensmittel ergänzen': 'Add a food', 'In einzelne trennen': 'Split into single foods',
     'Zuletzt genommen': 'Recently taken', 'Medikament': 'Medicine', 'Neues Medikament': 'New medicine', 'Name': 'Name', 'Dosis': 'Dose',
     'Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei': 'Ask your practice or pharmacy before taking anything. You can look things up at', ', dem Infoportal der Charité.': ', the information portal of the Charité hospital (in German).',
+    '{0} heute schon genommen: {1}': '{0} already taken today: {1}', '{0} an dem Tag schon genommen: {1}': '{0} already taken that day: {1}',
+    // Erinnerungen
+    'Erinnerung {0}': 'Reminder {0}', 'Hab ich genommen': 'I took it', 'Später': 'Later', 'Heute nicht': 'Not today', 'Wieder ab {0}': 'Back from {0}', 'Heute nicht mehr': 'Not again today',
+    'Erinnerungen': 'Reminders', '{0} am Tag': '{0} a day', 'Neue Erinnerung': 'New reminder', 'Erinnerung ändern': 'Change reminder', 'Uhrzeit': 'Time', 'Was nimmst du?': 'What do you take?',
+    'Sie stehen in der Timeline, wenn du Symptide öffnest. Eine Mitteilung aufs Handy kommt nicht.': 'They show up in the timeline when you open Symptide. There is no notification on your phone.',
     '„{0}“ löschen?': 'Delete “{0}”?', 'Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.': 'It only disappears from the selection. What you have already logged stays.', '„{0}“ gelöscht': '“{0}” deleted',
     // Sprechen
     'Sprechen': 'Speak', 'Dein Browser schreibt mit, was du sagst. Dafür schickt er die Aufnahme meist an seinen Anbieter, Chrome zum Beispiel an Google. Symptide speichert nur den Text.': 'Your browser writes down what you say. To do that it usually sends the recording to its maker, Chrome for example to Google. Symptide only stores the text.', 'Verstanden, aufnehmen': 'Got it, record',
