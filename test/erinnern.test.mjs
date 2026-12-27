@@ -78,3 +78,11 @@ test('Nur einmal: erst an ihrem Tag, bleibt danach stehen, ein Eintrag erledigt 
   const h = { a: { ...frei.a, heute: { tag: '2026-12-28', um: '09:00', aus: true } } }; assert.deepEqual(da(h, [], um(12, 0, 28)), []); assert.deepEqual(da(h, [], um(12, 0, 29)), ['a']);
   assert.deepEqual(da(med, [nahm(9)], um(10, 0, 28)), ['a']); assert.deepEqual(da(med, [nahm(8, 0, 'Testmittel', 28)], um(10, 0, 28)), []); assert.deepEqual(da(med, [nahm(8, 0, 'Testmittel', 28)], um(10, 0, 30)), []);
 });
+test('Abgehakt gilt bis zur nächsten Uhrzeit, auch für ein Mittel, eine einmalige verschwindet', () => {
+  for (const art of ['frei', 'med']) {
+    const m = { a: { name: 'Testmittel', art, zeiten: ['08:00', '20:00'], heute: { tag: '2026-12-27', um: '08:00', bis: um(9).toISOString() } } }, neu = R.abgehakt(R.faellig(m, [], um(9, 40))[0], um(9, 40)), danach = { a: { ...m.a, ...neu } };
+    assert.deepEqual(neu.heute, { tag: '2026-12-27', um: '08:00', fertig: true, aus: null, bis: null });
+    assert.deepEqual([da(danach, [], um(19)), da(danach, [], um(20)), da(danach, [], um(8, 0, 28))], [[], ['a'], ['a']]);
+  }
+  assert.equal(R.abgehakt({ am: '2026-12-27', um: '09:00' }, um(10)), null);
+});
