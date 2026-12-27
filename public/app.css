@@ -345,14 +345,20 @@ details[open] summary{margin-bottom:6px}
 
 /* Stimmung: Farben wie stimmen in daten.js */
 .ge1{color:#FF8A94}.ge2{color:#FFB27A}.ge3{color:#8FB8F0}.ge4{color:#B8E986}.ge5{color:#7FE9CC}
-.ge{fill:none;stroke:#0E1A24;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ge circle{fill:currentColor;stroke:none}.ge.ge5 path:last-child{fill:#0E1A24}
+.ge{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
+.ge *{vector-effect:non-scaling-stroke}
+.ge circle{fill:currentColor;fill-opacity:.1;transition:fill-opacity .2s}
+.ge .au{stroke-width:2.1}
 .stimmen{display:grid;grid-template-columns:repeat(5,1fr)}
-.stimmen button{border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;transition:opacity .2s}
-.stimmen .ge{width:44px;height:44px;border-radius:50%;transition:transform .2s cubic-bezier(.2,1.3,.4,1),box-shadow .2s}
+.stimmen button{border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;cursor:pointer;color:var(--mute)}
+.stimmen .ge{width:44px;height:44px;transition:transform .2s ease,opacity .2s}
 .stimmen button:active .ge{transform:scale(.92)}
-.stimmen .on .ge{transform:scale(1.1);box-shadow:0 0 0 2px var(--bg),0 0 0 4px currentColor}
-.stimmen:has(.on) button:not(.on){opacity:.7}
+.stimmen .on{color:#fff}
+.stimmen .on .ge circle{fill-opacity:1}.stimmen .on .ge path{stroke:var(--bg)}
+.stimmen:has(.on) button:not(.on) .ge{opacity:.75}
+/* Klein ohne Ring, sonst lägen zwei Umrisse ineinander */
+.tag .ge,.chip .ge{stroke-width:1.5}.tag .ge .au,.chip .ge .au{stroke-width:1.7}
+.tag .ge circle,.chip .ge circle{stroke:none;fill-opacity:.24}
 .tag .ge{width:20px;height:20px;margin-left:-5px}
 .chip .ge{width:20px;height:20px;margin-left:-3px}
 .feldkopf{display:flex;align-items:center;justify-content:space-between}

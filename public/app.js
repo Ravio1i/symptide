@@ -26,10 +26,10 @@ const I = {
   tropfen: '<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10.200a5.500 5.500 0 0 1-11 0c0-3 2-5.900 5.500-10.200z"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-// Fünf Gesichter von Lausig bis Super, der Mund ist eine Welle
-const MUND = ['M12 28q2-5 4 0t4 0 4 0 4 0', 'M13 28q7-7 14 0', 'M13 26q3.500-2.500 7 0t7 0', 'M12 24q8 7 16 0', 'M11 22q9 14 18 0z'];
-const augen = n => n === 5 ? 'M11 17q2.500-4 5 0M24 17q2.500-4 5 0' : n === 1 ? 'M11 14l5 3M29 14l-5 3' : 'M14 16v.01M26 16v.01';
-const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="${augen(n)}"/><path d="${MUND[n - 1]}"/></svg>`;
+// Fünf Gesichter von Lausig bis Super, in der feinen Linie der übrigen Icons. Voll gefärbt ist nur, was gewählt ist, und der Mond in der Fahrt
+const MUND = ['M12 27.500c1-3.400 3-3.400 4 0s3 3.400 4 0 3-3.400 4 0 3 3.400 4 0', 'M13.500 27.500c3.500-4.600 9.500-4.600 13 0', 'M13 25.500c2.400-1.800 4.600-1.800 7 0s4.600 1.800 7 0', 'M13 23.500c3.700 4.800 10.300 4.800 14 0', 'M11.500 22c5 2 12 2 17 0-.8 5.300-3.900 8.200-8.500 8.200s-7.700-2.900-8.500-8.200z'];
+const AUGEN = 'M14.500 14.500v1.500M25.500 14.500v1.500';
+const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path class="au" d="${AUGEN}"/><path d="${MUND[n - 1]}"/></svg>`;
 const S = { da: false, tab: 'zeit', seite: 0, wahl: null, tage: 21, monat: null, leer: null, neu: null, code: null };
 const heute = () => Z.tag(new Date()), neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Ist Unslip in den Einstellungen aus, bleiben dessen Einträge gespeichert, zählen aber nirgends mit
@@ -323,7 +323,7 @@ function drift() {
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
   if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({
-    log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [augen(n), MUND[n - 1]], faerbe,
+    log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [AUGEN, MUND[n - 1]], faerbe,
     tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
     // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
     farben: (t, tl) => { const f = grund(t), g = tl.findLast(schein); return [f[0], f[1], g ? schein(g) : f[1]]; },
@@ -639,7 +639,7 @@ function wechsle(k, fokus = '#titel') {
   if (k === 'essen' && B.stand === 'laeuft') zerlege(0);
 }
 const ereignisse = () => [...new Set([...ANDERE.filter(k => B.dazu?.[k] && k !== B.kind), ...(ANDERE.includes(B.kind) && voll() ? [B.kind] : [])])];
-const kurzText = k => { const x = B.dazu[k]; return k === 'med' ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + T`Typ ${x.typ}` : [T`Sex`, ...sexWorte(x)].join(' · '); };
+const kurzText = k => { const x = B.dazu[k]; return k === 'med' ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? D.mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + T`Typ ${x.typ}` : [T`Sex`, ...sexWorte(x)].join(' · '); };
 // Die Ablage steht fest über dem Knopf, damit jede Stärke zu sehen ist, ohne zu scrollen
 const ablage = () => B.kind === 'symptom'
   ? (l => l.length ? `<div class="reihe">${l.map(k => `<span class="c posten"><button type="button" data-art="${k}">${icon(k)}<span>${E(kurzText(k))}</span></button><button type="button" class="weg" data-abweg="${k}" aria-label="${T`${E(kurzText(k))} entfernen`}">×</button></span>`).join('')}</div>` : '')(ereignisse())
@@ -651,13 +651,9 @@ const hatInhalt = () => !!(anzahl() || B.note?.trim());
 const notizText = () => { const n = B.id ? 1 : anzahl() - (B.periode ? 1 : 0); return n > 1 ? T`Notiz für alle ${n}` : T`Notiz`; };
 const okText = () => B.id ? T`Speichern` : anzahl() > 1 ? T`${anzahl()} eintragen` : T`Eintragen`;
 const stelleFuss = () => { const o = $('[data-ok]'); if (!o) return; B.geaendert = true; if (B.kind === 'frei') return stelleFrei(o); o.disabled = !fertig(); o.textContent = okText(); const n = $('#notelab'); if (n) n.textContent = notizText(); };
-// Die häufigsten der letzten 90 Tage. Gezählt wird nur bis Montag, damit sich die Reihenfolge höchstens einmal in der Woche ändert
-const START = ['kKopfschmerzen', 'kKrämpfe', 'kMüdigkeit', 'kÜbelkeit', 'kRückenschmerzen', 'gGereizt', 'gTraurig', 'gUnruhig'];
 function haeufige() {
-  const h = heute(), mo = Z.plus(h, -((Z.datum(h).getDay() + 6) % 7)), ab = Z.plus(mo, -90), n = new Map(), warn = warnNamen();
-  const da = new Set([...D.koerper, ...eigene('k'), ...(lauf() ? G.SYMPTOME : [])].map(x => 'k' + x).concat([...D.gefuehl, ...eigene('g')].map(x => 'g' + x)));
-  for (const e of log()) { const t = Z.tag(e.t), k = e.side + e.name; if (e.kind === 'symptom' && t >= ab && t < mo && da.has(k)) n.set(k, (n.get(k) || 0) + 1); }
-  return { eigen: n.size > 2, l: [...new Set([...[...n].sort((a, b) => b[1] - a[1]).map(x => x[0]), ...START])].filter(k => !warn.includes(k.slice(1))).slice(0, !lauf() ? 8 : innerHeight < 700 ? 3 : 5) };
+  const da = [...[...D.koerper, ...eigene('k'), ...(lauf() ? G.SYMPTOME : [])].map(x => 'k' + x), ...[...D.gefuehl, ...eigene('g')].map(x => 'g' + x)], warn = warnNamen().map(n => 'k' + n);
+  return D.haeufig(log().filter(e => e.kind === 'symptom').map(e => [e.side + e.name, Z.tag(e.t)]), heute(), da.filter(k => !warn.includes(k)), !lauf() ? 8 : innerHeight < 700 ? 3 : 5);
 }
 // Was in der Schwangerschaft einen Anruf wert sein kann, steht immer vorn und nie hinter „Alle“
 const warnNamen = () => lauf() ? G.SYMPTOME.filter(name => G.warnung({ kind: 'symptom', name, level: 3 })) : [];
@@ -739,12 +735,7 @@ function bearbeite(id) {
   B = { dose: '', note: '', ...e, ...(e.kind === 'essen' && essen(e).length > 1 && { teile: essen(e) }), stim: e.kind === 'stimmung' ? e.level : null }; zeigeBlatt(true);
 }
 // Angetipptes und Ergänztes steht auch im Text, damit beim Ändern nichts verloren geht
-const mahlzeitName = x => {
-  const teile = einzeln([...(x.teile || []), ...(x.extra || [])]); if (x.gekuerzt && teile.length) return teile.join(', ');
-  const text = x.name.trim(), drin = w => new RegExp(`(^|[^\\p{L}\\d])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'iu').test(text);
-  return [text, ...(x.extra || []).filter(w => !drin(w))].filter(Boolean).join(', ');
-};
-const mahlzeit = () => ({ kind: 'essen', ...(art() && { art: art() }), name: mahlzeitName(B), ...(!B.stand && alleTeile().length && { teile: alleTeile() }) });
+const mahlzeit = () => ({ kind: 'essen', ...(art() && { art: art() }), name: D.mahlzeitName(B), ...(!B.stand && alleTeile().length && { teile: alleTeile() }) });
 // Wer schneller einträgt, als die Antwort da ist: Der Eintrag steht sofort, die einzelnen Lebensmittel kommen nach
 async function trenneNach(id, name) {
   try {
