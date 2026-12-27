@@ -391,16 +391,16 @@ function naechste(knopf) {
 }
 // nur: Phasen, die zu sehen sind
 const farben = nur => `<div class="cap lg">${Object.entries(D.phasen).filter(([k]) => !nur || nur.has(k)).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
+const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
 const laune = l => l.findLast(e => e.kind === 'stimmung')?.level || null;
-const KFARBIG = true;
-// Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
+// Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig, in der Farbe der Stimmung. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
 function wochen(j, m, je, v, lf) {
   const h = heute(), { vor, n } = raster(j, m), a = t => t <= h && je[t] ? D.aufruhr(je[t]) : null; let g = '';
   for (let mo = 1 - vor; mo <= n; mo += 7) {
     const tage = Array.from({ length: 7 }, (_, i) => mo + i).map(d => d >= 1 && d <= n ? schluessel(j, m, d) : null), im = t => t ? a(t) : null;
     const erster = tage.find(Boolean), letzter = tage.findLast(Boolean), rand = (t, r) => t && (tage[0] && r < 0 || tage[6] && r > 0) ? a(Z.plus(t, r)) : null;
-    g += `<div class="woche">${Wellen.woche(tage.map(im), tage.map(t => { const x = KFARBIG && t && je[t] && laune(je[t]); return x ? D.stimmen[x - 1][1] : '#D9D4F5'; }), rand(erster, -1), rand(letzter, 1), 'kw' + (mo + vor))}`;
+    g += `<div class="woche">${Wellen.woche(tage.map(im), tage.map(t => { const x = t && je[t] && laune(je[t]); return x ? D.stimmen[x - 1][1] : '#D9D4F5'; }), rand(erster, -1), rand(letzter, 1), 'kw' + (mo + vor))}`;
     for (const t of tage) {
       if (!t) { g += '<span></span>'; continue; }
       const p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length, auf = a(t), art = w ? 'v' : p?.art || '';
@@ -425,8 +425,8 @@ function tagKarte() {
     if (schluessel(j, m, 1) > h) return '';
     return `<div class="card kt"><span class="ktkopf"><span><b>${monat(new Date(j, m))}</b><span class="cap">${im.length || T`keine`} ${im.length === 1 ? T`Eintrag` : T`Einträge`}</span></span></span>${g.some(Boolean) ? `<span class="ktges">${g.map((n, i) => `<span class="g${i + 1}${n ? '' : ' null'}">${gesicht(i + 1)}<span class="num">${n}</span></span>`).join('')}</span>` : ''}${ktChips(buendel(im.filter(e => e.kind === 'symptom')).sort((a, b) => b.n - a.n).map(x => ({ ...x, level: 0 })), 5)}</div>`;
   }
-  const tl = l.filter(e => Z.tag(e.t) === t), g = laune(tl), v = vorschau(), w = t > h && v?.von <= t && t <= v?.bis, p = phase(t), b = buendel(tl), wann = new Intl.DateTimeFormat(Sprachen.gebiet(), { weekday: 'long', day: 'numeric', month: 'long' }).format(Z.datum(t));
-  const neben = t === lauf() ? T`errechneter Termin` : w ? T`Periode erwartet` : t > h ? (G.stand(lauf(), t) ? T`${G.stand(lauf(), t).woche}. Woche beginnt` : '') : p || imLauf(t) ? phasenText(t, p, '') : '';
+  const tl = l.filter(e => Z.tag(e.t) === t), g = laune(tl), v = vorschau(), w = t > h && v?.von <= t && t <= v?.bis, p = phase(t), b = buendel(tl), wann = ganz(Z.datum(t));
+  const neben = t === lauf() ? T`errechneter Termin` : w ? T`Periode erwartet` : t > h ? (G.stand(lauf(), t) ? T`${G.stand(lauf(), t).woche}. Woche beginnt` : '') : p?.art === 'w' ? T`Schwangerschaft` : p || imLauf(t) ? phasenText(t, p, '') : '';
   const kopf = `${g ? `<span class="g${g}">${gesicht(g)}</span>` : ''}<span><b>${nah(t) ? titelTag(t) + ', ' + wann.replace(/^\S+ /, '') : wann}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span>`;
   if (t > h) return `<div class="card kt"><span class="ktkopf">${kopf}</span></div>`;
   if (!tl.length) return `<div class="card kt"><span class="ktkopf">${kopf}</span><button type="button" class="tag" ${t === h ? 'data-neu' : `data-am="${t}"`}>${icon('plus')}${t === h ? T`Eintrag hinzufügen` : T`Nichts eingetragen. Nachtragen?`}</button></div>`;

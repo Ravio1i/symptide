@@ -248,19 +248,14 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .tage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px}
 .tage>.lab{text-align:center;padding-bottom:6px}
 .tage button{height:40px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.2;font-variant-numeric:tabular-nums}
-.tage button i{width:4px;height:4px;border-radius:50%;background:#fff}
-.tage button i.n{background:none}
 .tage button:disabled{color:var(--mute);opacity:.75;cursor:default}
-.tage .m{background:rgba(255,157,176,.24);box-shadow:inset 0 -2px 0 #FF9DB0}
-.tage .f{background:rgba(127,233,204,.2);box-shadow:inset 0 -2px 0 #7FE9CC}
-.tage .o{background:rgba(255,215,122,.22);box-shadow:inset 0 -2px 0 #FFD77A}
-.tage .l{background:rgba(179,166,255,.26);box-shadow:inset 0 -2px 0 #B3A6FF}
-.tage button.v{opacity:1;color:#FF9DB0;background:rgba(255,157,176,.1);box-shadow:inset 0 -1px 0 rgba(255,157,176,.5)}
 .vor{width:100%;text-align:left;flex:none}
 .tage .heute{box-shadow:inset 0 0 0 1px #fff;border-radius:20px;font-weight:600}
 .tage .in{background:color-mix(in srgb,var(--ac) 30%,transparent)}
 .tage .a,.tage .e{background:#fff;color:var(--bg);font-weight:600}
 .tage .a{border-radius:20px 0 0 20px}.tage .e{border-radius:0 20px 20px 0}.tage .a.e{border-radius:20px}
+/* Je Woche eine Welle, darunter die Linie des Zyklus: voll ist eingetragen, dünn, gepunktet und gestrichelt ist geschätzt.
+   s läuft, w ist eine frühere Schwangerschaft, em der Beginn einer Woche */
 .monat{display:flex;flex-direction:column;gap:9px;margin:0 -4px}
 .woche{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:59px}
 .ohnez .woche{height:54px}
@@ -309,12 +304,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .infos{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .infos b{font-size:15px;line-height:1.4;font-weight:600;letter-spacing:-.01em}
 
-/* Schwangerschaft: s läuft, w ist vorbei. em ist der Beginn einer Woche */
-.tage .s,.tage .w{background:rgba(154,208,255,.2);box-shadow:inset 0 -2px 0 #9AD0FF}
-.tage .w{background:rgba(154,208,255,.1);box-shadow:inset 0 -1px 0 rgba(154,208,255,.5)}
-.tage .heute.s{box-shadow:inset 0 0 0 1px #fff}
-.tage button:has(em){gap:1px}
-.tage em{font-style:normal;font-size:10px;line-height:1.1;font-weight:600;color:#9AD0FF;white-space:nowrap}
+/* Schwangerschaft */
 .mitte.wo{border-color:var(--ac)}
 
 /* Wissen */
