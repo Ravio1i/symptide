@@ -5,7 +5,7 @@ import worker from '../src/worker.js';
 import { d1 } from './hilfe/d1.mjs';
 
 const O = 'https://test.example', sha = c => createHash('sha256').update(c).digest('base64url');
-const env = { DB: d1() }, person = (id, name, code) => env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, name, sha(code));
+const env = { DB: d1() }, person = (id, name, code) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, name, sha(code)); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,1,0)').run(id); };
 async function ruf(weg, body, { s, ...kopf } = {}) {
   const [m, p] = weg.split(' ');
   const r = await worker.fetch(new Request(O + '/api' + p, { method: m, headers: { origin: O, ...(s ? { cookie: '__Host-s=' + s } : {}), ...kopf }, body: m === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env);
@@ -57,7 +57,7 @@ test('Alles löschen trifft nur die eigene Person und braucht die Bestätigung',
 test('Wer nicht mehr in personen steht, kommt nicht mehr hinein, auch nicht mit Sitzung oder eigenem Code', async () => {
   person('gast', 'G', 'GGGG');
   const { s, o } = await ruf('POST /code', { code: 'GGGG' });
-  assert.deepEqual((await ruf('GET /all', null, { s })).o.ich, { id: 'gast', name: 'G', unslip: false });
+  assert.deepEqual((await ruf('GET /all', null, { s })).o.ich, { id: 'gast', name: 'G', unslip: false, einwilligung: true });
   env.DB.roh.exec("DELETE FROM personen WHERE id='gast'");
   assert.equal((await ruf('GET /all', null, { s })).st, 401);
   assert.equal((await ruf('POST /code', { code: o.code })).st, 401);

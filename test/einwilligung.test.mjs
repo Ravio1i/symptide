@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker, { FASSUNG } from '../src/worker.js';
+import { hash } from '../src/anmeldung.js';
+import { d1 } from './hilfe/d1.mjs';
+
+const O = 'https://test.example', KEY = 'k'.repeat(40), JA = { gesundheit: true, alter: true, fassung: FASSUNG };
+async function aufbau() {
+  const env = { DB: d1(), UNSLIP_KEY: KEY }, sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
+  const ruf = async (weg, body, s, kopf = {}) => {
+    const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }), ...kopf }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env);
+    return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] };
+  };
+  await ruf('GET /all');
+  const rein = async (id, code) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start, unslip) VALUES(?,?,?,?)').run(id, 'Test', await hash(code), +(id === 'a')); return (await ruf('POST /code', { code })).s; };
+  return { env, sql, ruf, a: await rein('a', 'AAAA'), b: await rein('b', 'BBBB') };
+}
+const eintrag = { path: 'log/eins', data: { kind: 'essen', t: '2026-12-27T10:00:00Z' } };
+
+test('Ohne Einwilligung nimmt der Server keine Gesundheitsdaten an und gibt keine weiter', async () => {
+  const { sql, ruf, a } = await aufbau();
+  for (const weg of ['PUT /doc', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push']) assert.deepEqual([(await ruf(weg, { ...eintrag, text: 'Pasta' }, a)).st, (await ruf(weg, eintrag, a)).o.fehler], [403, 'einwilligung'], weg);
+  assert.equal((await ruf('POST /unslip', { id: 'x', data: { kind: 'unslip', name: 'Einheit', t: eintrag.data.t } }, null, { authorization: 'Bearer ' + KEY })).st, 423);
+  assert.equal(sql('SELECT * FROM eintraege').length, 0);
+  const { st, o } = await ruf('GET /all', null, a); assert.deepEqual([st, o.ich.einwilligung], [200, false]); // Lesen und Herunterladen gehen trotzdem
+});
+test('Es braucht beide Haken und die aktuelle Fassung, danach geht es, aber nur für diese Person', async () => {
+  const { env, sql, ruf, a, b } = await aufbau();
+  for (const x of [{}, { ...JA, alter: false }, { ...JA, gesundheit: 'ja' }, { ...JA, fassung: FASSUNG - 1 }]) assert.equal((await ruf('POST /einwilligung', x, a)).st, 400);
+  assert.equal((await ruf('POST /einwilligung', JA)).st, 401);
+  assert.equal((await ruf('POST /einwilligung', JA, a)).st, 200); assert.equal((await ruf('PUT /doc', eintrag, a)).st, 200); assert.equal((await ruf('PUT /doc', eintrag, b)).st, 403);
+  assert.equal((await ruf('GET /all', null, a)).o.ich.einwilligung, true); assert.ok(sql('SELECT t FROM einwilligungen')[0].t > 1e12);
+  // Ein geänderter Text fragt neu
+  env.DB.roh.exec('UPDATE einwilligungen SET fassung=0'); assert.equal((await ruf('PUT /doc', eintrag, a)).st, 403);
+});
+test('Konto löschen entfernt alles dieser Person aus jeder Tabelle und lässt andere in Ruhe', async () => {
+  const { env, sql, ruf, a, b } = await aufbau(), voll = s => sql("SELECT name FROM sqlite_master WHERE type='table'").map(t => t.name).filter(t => JSON.stringify(sql(`SELECT * FROM ${t}`)).includes(s));
+  for (const s of [a, b]) { await ruf('POST /einwilligung', JA, s); await ruf('PUT /doc', eintrag, s); }
+  for (const n of ['a', 'b']) {
+    env.DB.roh.prepare('INSERT INTO passkeys VALUES(?,?,?,-7)').run('pk' + n, n, 'x'); env.DB.roh.prepare("INSERT INTO wege VALUES('google',?,?,NULL)").run('g' + n, n);
+    env.DB.roh.prepare('INSERT INTO verbinden VALUES(?,?,?)').run('z' + n, n, 1); env.DB.roh.prepare("INSERT INTO push VALUES(?,?,'s','p','y','z',0,0)").run('https://push.example/' + n, n);
+  }
+  const alle = ['personen', 'codes', 'eintraege', 'sitzungen', 'passkeys', 'push', 'wege', 'verbinden', 'einwilligungen'].sort();
+  assert.deepEqual(voll('"b"').sort(), alle); // auch neue Tabellen mit nutzer fallen hier auf
+  assert.equal((await ruf('POST /konto/loeschen', {}, a)).st, 400);
+  const r = await ruf('POST /konto/loeschen', { sicher: 'ja' }, a); assert.deepEqual([r.st, r.s], [200, '']);
+  assert.deepEqual(voll('"a"'), []); assert.deepEqual(voll('"b"').sort(), alle);
+  assert.equal((await ruf('GET /all', null, a)).st, 401); assert.equal((await ruf('POST /code', { code: 'AAAA' })).st, 401); assert.equal((await ruf('GET /all', null, b)).st, 200);
+  // Jede Tabelle, die eine Person nennt, steht auch im Löschen
+  const mit = sql("SELECT m.name FROM sqlite_master m, pragma_table_info(m.name) i WHERE m.type='table' AND i.name='nutzer'").map(t => t.name).sort();
+  assert.deepEqual(mit, alle.filter(t => t !== 'personen'));
+});
+test('Die App zeigt die Fassung, die der Server verlangt', () => {
+  assert.equal(+readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').match(/FASSUNG = (\d+)/)[1], FASSUNG);
+});
