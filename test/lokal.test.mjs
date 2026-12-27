@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import worker from '../src/worker.js';
+import { FASSUNG } from '../src/fassung.js';
+import { hash } from '../src/anmeldung.js';
+import { d1 } from './hilfe/d1.mjs';
+
+// Echter Speicher der App (public/store.js) gegen den echten Server, ohne Browser. Ein Gerät ist ein localStorage mit eigenem Keks
+const O = 'https://test.example', quelle = readFileSync(new URL('../public/store.js', import.meta.url), 'utf8');
+const essen = n => ({ kind: 'essen', name: 'Test ' + n, t: new Date(Date.UTC(2026, 0, 1) + n * 6e4).toISOString() });
+const gleich = (a, b, text) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b, text); // Objekte aus vm haben einen anderen Prototyp
+async function welt() {
+  const env = { DB: d1() }, sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
+  await worker.fetch(new Request(O + '/api/all'), env);
+  for (const [id, code] of [['a', 'AAAA'], ['b', 'BBBB']]) { env.DB.roh.prepare('INSERT INTO personen VALUES(?,?,?,0)').run(id, 'Test', await hash(code)); env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run(id, await hash(code)); }
+  function geraet() {
+    const g = { ls: new Map(), keks: '', rufe: [], stoere: null };
+    g.oeffne = () => {
+      const platz = { getItem: k => g.ls.get(k) ?? null, setItem(k, v) { if (g.voll) throw new Error('voll'); g.ls.set(k, String(v)); }, removeItem: k => { g.ls.delete(k); } };
+      const localStorage = new Proxy(platz, { ownKeys: () => [...g.ls.keys()], getOwnPropertyDescriptor: (_, k) => g.ls.has(k) ? { value: g.ls.get(k), enumerable: true, configurable: true } : undefined });
+      const w = { localStorage, navigator: {}, document: { addEventListener() {}, hidden: false }, addEventListener() {}, location: { reload() {} }, btoa, atob, AbortSignal: { timeout: () => undefined }, setTimeout: (f, ms) => { const u = setTimeout(f, ms); u.unref(); return u; }, clearTimeout, structuredClone,
+        fetch: async (weg, o) => {
+          const nr = g.rufe.push(o.method + ' ' + weg.slice(4)), st = g.stoere?.(nr, o.method + ' ' + weg.slice(4)); if (st === 'hin') throw new TypeError('kein Netz');
+          const r = await worker.fetch(new Request(O + weg, { method: o.method, headers: { ...o.headers, origin: O, cookie: '__Host-s=' + g.keks }, body: o.body }), env);
+          if (st === 'zurueck') throw new TypeError('kein Netz');
+          const k = r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/); if (k) g.keks = k[1]; return r;
+        } };
+      w.window = w; vm.runInNewContext(quelle, w); return g.db = w.Konto;
+    };
+    g.rein = async code => { await g.db.code(code); await g.db.sync(); };
+    g.namen = () => Array.from(g.db.sammlung('log'), x => x.name).sort();
+    g.oeffne(); return g;
+  }
+  return { env, sql, geraet, server: () => sql('SELECT path FROM eintraege ORDER BY path').map(x => x.path) };
+}
+const ruhe = async g => { for (let i = 0; i < 50 && g.db.offen(); i++) await g.db.sync(); await g.db.sync(); };
+
+test('Ohne Konto geht nichts an den Server, und alles übersteht das Schließen', async () => {
+  const { geraet } = await welt(), g = geraet();
+  g.db.ohneKonto(); assert.equal(await g.db.start(() => assert.fail('abgemeldet')), true);
+  for (let i = 0; i < 4; i++) g.db.setze('log/x' + i, essen(i));
+  g.db.setze('log/x1', essen(9)); g.db.loesche('log/x2'); g.db.ergaenze('meta/ki', { a: 1, b: { c: 1 } }); g.db.ergaenze('meta/ki', { a: null, b: { d: 2 } }); await g.db.sync();
+  g.oeffne(); assert.equal(await g.db.start(() => assert.fail('abgemeldet')), true); await g.db.sync();
+  assert.deepEqual(g.namen(), ['Test 0', 'Test 3', 'Test 9']); gleich(g.db.sammlung('meta'), [{ id: 'ki', b: { c: 1, d: 2 } }]);
+  gleich((await g.db.sicherung()).docs['log/x1'], essen(9));
+  assert.deepEqual([g.rufe, g.db.offen(), g.db.lokal()], [[], 0, true]);
+  assert.equal([...g.ls.keys()].filter(k => k.startsWith('tide-w-')).length, 5); // je Stelle eine Änderung
+  // Voller Speicher wird gemeldet und nimmt nichts mit
+  g.voll = true; g.db.setze('log/x7', essen(7)); assert.equal(g.db.voll(), true); g.voll = false; g.oeffne(); assert.equal(g.namen().length, 3);
+});
+test('Anmelden allein überträgt nichts, erst die Einwilligung. Was der Server schon hat, bleibt', async () => {
+  const { geraet, server } = await welt(), a = geraet(), b = geraet();
+  await b.rein('AAAA'); await b.db.einwilligen(FASSUNG); b.db.setze('log/b', essen(1)); await ruhe(b);
+  a.db.ohneKonto(); a.db.setze('log/a', essen(2)); await a.rein('AAAA'); await a.db.sync();
+  assert.deepEqual(server(), ['log/b']); assert.deepEqual(a.namen(), ['Test 2']);
+  await a.db.einwilligen(FASSUNG); await ruhe(a);
+  assert.deepEqual([server(), a.namen(), a.db.lokal()], [['log/a', 'log/b'], ['Test 1', 'Test 2'], false]);
+});
+test('Ausschalten holt alles auf das Gerät und leert den Server, andere Geräte behalten ihren Stand', async () => {
+  const { env, sql, geraet, server } = await welt(), a = geraet(), b = geraet(), viele = 5100;
+  await a.rein('AAAA'); await a.db.einwilligen(FASSUNG);
+  const rein = env.DB.roh.prepare("INSERT INTO eintraege VALUES('a',?,?,?)"); for (let i = 0; i < viele; i++) rein.run('log/v' + i, JSON.stringify(essen(i)), essen(i).t);
+  env.DB.roh.prepare("INSERT INTO eintraege VALUES('b','log/fremd','{}',NULL)").run();
+  await a.db.sync(); assert.equal(a.namen().length, 5000); await b.rein('AAAA');
+  await a.db.nurLokal(); assert.deepEqual([server(), a.namen().length, sql('SELECT * FROM einwilligungen').length], [['log/fremd'], viele, 0]);
+  a.oeffne(); await a.db.start(() => {}); assert.equal(a.namen().length, viele);
+  // Das andere Gerät merkt es, verliert nichts und schickt danach nichts mehr
+  await b.db.sync(); assert.deepEqual([b.db.lokal(), b.namen().length], [true, 5000]);
+  b.db.setze('log/neu', essen(9000)); const n = b.rufe.length; b.oeffne(); await b.db.start(() => {}); await b.db.sync(); assert.deepEqual([b.rufe.length, b.namen().length], [n, 5001]);
+  // Wieder einschalten: alles zurück auf den Server, samt dem, was inzwischen gelöscht oder neu ist
+  a.db.loesche('log/v0'); await a.db.einwilligen(FASSUNG); await ruhe(a); assert.equal(server().length, viele); assert.ok(!server().includes('log/v0'));
+  assert.equal(b.db.lokal(), true); await b.db.einwilligen(FASSUNG); await ruhe(b); assert.ok(server().includes('log/neu'));
+});
+test('Bricht das Umschalten an irgendeiner Stelle ab, fehlt danach nichts', async () => {
+  const soll = ['Test 1', 'Test 2', 'Test 3'];
+  for (const art of ['hin', 'zurueck']) for (const richtung of ['aus', 'an']) for (let stelle = 1; stelle <= 7; stelle++) {
+    const { geraet, server } = await welt(), a = geraet(), text = `${richtung}, Aufruf ${stelle}, ${art}`;
+    await a.rein('AAAA'); await a.db.einwilligen(FASSUNG); a.db.setze('log/1', essen(1)); a.db.setze('log/2', essen(2)); await ruhe(a);
+    if (richtung === 'an') { await a.db.nurLokal(); a.db.setze('log/3', essen(3)); } else { a.db.setze('log/3', essen(3)); }
+    const ab = a.rufe.length; a.stoere = nr => nr >= ab + stelle && art; // ab hier ist das Netz weg
+    await (richtung === 'aus' ? a.db.nurLokal() : a.db.einwilligen(FASSUNG)).catch(() => {});
+    a.oeffne(); assert.deepEqual(a.namen(), soll, text + ', ohne Netz');
+    a.stoere = null; a.oeffne(); await a.db.start(() => assert.fail(text)); await ruhe(a); assert.deepEqual(a.namen(), soll, text);
+    if (a.db.lokal() && richtung === 'aus') assert.deepEqual(server(), [], text); // Aufgeschobenes Löschen wird nachgeholt
+    // Ein zweiter Versuch bringt es zu Ende
+    await (richtung === 'aus' ? a.db.nurLokal() : a.db.einwilligen(FASSUNG)); await ruhe(a);
+    assert.deepEqual([a.namen(), server()], [soll, richtung === 'aus' ? [] : ['log/1', 'log/2', 'log/3']], text);
+  }
+});
+test('Lokale Einträge überstehen Abmelden und eine fremde Anmeldung', async () => {
+  const { geraet, server } = await welt(), a = geraet();
+  await a.rein('AAAA'); await a.db.einwilligen(FASSUNG); a.db.setze('log/1', essen(1)); await ruhe(a); await a.db.nurLokal(); a.db.setze('log/2', essen(2));
+  await assert.rejects(a.db.code('BBBB'), /fremd/); assert.deepEqual([a.namen(), a.db.ich().id, a.keks], [['Test 1', 'Test 2'], 'a', '']);
+  await a.rein('AAAA'); await a.db.abmelden(); a.oeffne(); assert.deepEqual([a.namen(), a.db.ich().id, a.db.lokal()], [['Test 1', 'Test 2'], undefined, true]);
+  await a.db.allesLoeschen(); a.oeffne(); assert.deepEqual([a.namen(), a.db.lokal(), a.ls.size, server()], [[], false, 0, []]);
+});
+test('Wer ohne Konto startet, sieht nichts von der Person, die vorher hier war', async () => {
+  const { geraet } = await welt(), a = geraet();
+  await a.rein('AAAA'); await a.db.einwilligen(FASSUNG); await ruhe(a); a.stoere = () => 'hin'; a.db.setze('log/1', essen(1)); a.stoere = null; a.keks = ''; await a.db.sync();
+  a.db.ohneKonto(); assert.deepEqual(a.namen(), []); a.oeffne(); assert.deepEqual(a.namen(), []);
+});
+test('Der Server löscht nur ohne gültiges Ja und überschreibt beim Nachreichen nichts', async () => {
+  const { env, sql } = await welt(), ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, cookie: '__Host-s=' + s }, body: JSON.stringify(body) }), env); return { st: r.status, s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] }; };
+  const { s } = await ruf('POST /code', { code: 'AAAA' }), docs = { 'log/1': essen(1), 'meta/zyklus': { an: true } }, sicher = { sicher: 'ja' };
+  assert.equal((await ruf('POST /docs', { docs }, s)).st, 403); assert.equal((await ruf('POST /docs', { docs })).st, 401);
+  await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }, s); await ruf('PUT /doc', { path: 'log/1', data: essen(5) }, s);
+  for (const d of [undefined, {}, [], { 'x/1': {} }, { 'log/1': 'text' }]) assert.equal((await ruf('POST /docs', { docs: d }, s)).st, 400);
+  assert.equal((await ruf('POST /docs', { docs }, s)).st, 200);
+  assert.deepEqual(sql('SELECT path, data, t FROM eintraege ORDER BY path').map(x => ({ ...x })), [{ path: 'log/1', data: JSON.stringify(essen(5)), t: essen(5).t }, { path: 'meta/zyklus', data: '{"an":true}', t: null }]);
+  assert.equal((await ruf('DELETE /eintraege', sicher, s)).st, 409); assert.equal(sql('SELECT * FROM eintraege').length, 2);
+  assert.equal((await ruf('DELETE /einwilligung', {}, s)).st, 400); assert.equal((await ruf('DELETE /einwilligung', sicher, s)).st, 200);
+  assert.equal((await ruf('PUT /doc', { path: 'log/2', data: essen(2) }, s)).st, 403); assert.equal((await ruf('DELETE /eintraege', {}, s)).st, 400);
+  assert.equal((await ruf('DELETE /eintraege', sicher, s)).st, 200); assert.equal(sql('SELECT * FROM eintraege').length, 0);
+});

@@ -1,4 +1,5 @@
 import * as EN from './englisch.js';
+import { FASSUNG } from './fassung.js';
 import * as Mitteilung from './mitteilung.js';
 import * as Oidc from './oidc.js';
 import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne, codeAus } from './anmeldung.js';
@@ -93,7 +94,8 @@ const ergaenze = (db, ich, pfad, teil) => db.prepare("INSERT INTO eintraege VALU
 const werHat = async (db, code) => db.prepare('SELECT p.id ich, c.code IS NULL start FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)=?').bind(await hash(code)).first();
 const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen, 20 davon sind 100 Bit
 const neuerCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => ZEICHEN[b & 31]).join('');
-const gueltig = (p, d) => PFAD.test(p) && d && typeof d === 'object' && !Array.isArray(d) && JSON.stringify(d).length < 20000;
+const istObjekt = d => !!d && typeof d === 'object' && !Array.isArray(d);
+const gueltig = (p, d) => PFAD.test(p) && istObjekt(d) && JSON.stringify(d).length < 20000;
 
 // Einträge aus der Rücken-App Unslip. Der Schlüssel (Secret UNSLIP_KEY) darf nur log/unslip-… einer einzigen Person schreiben und löschen, nichts lesen.
 // Der Server baut den Eintrag selbst zusammen, unbekannte Felder fallen weg
@@ -334,11 +336,9 @@ async function empfiehl(ai, zeilen, en) {
     .filter(x => zeilen[x.zu] && !da.has(x.zu) && da.add(x.zu) && x.text.length <= 240 && !/\d/.test(x.text) && !TIPP_NIE.test(x.text) && !(en && EN.TIPP_NIE.test(x.text))).slice(0, 3);
 }
 
-// Fassung des Einwilligungstextes in public/app.js. Ändert sich, wozu jemand Ja sagt, hier erhöhen: Dann fragt die App alle neu
-export const FASSUNG = 1;
 const eingewilligt = async (db, ich) => !!await db.prepare('SELECT 1 da FROM einwilligungen WHERE nutzer=? AND fassung=?').bind(ich, FASSUNG).first('da');
 // Was Gesundheitsdaten speichert oder weitergibt, geht nur mit Einwilligung. Lesen, Herunterladen und Löschen gehen immer
-const NUR_MIT = ['PUT /doc', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push'];
+const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push'];
 
 async function api(req, env) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
@@ -407,6 +407,13 @@ async function api(req, env) {
       if (!gueltig(body.path, body.data)) return json({ fehler: 'daten' }, 400);
       await schreibe(db, ich, body.path, body.data).run();
       return json({ ok: true });
+    // Einträge, die bisher nur auf einem Gerät lagen. Was es hier schon gibt, bleibt, wie es ist
+    case 'POST /docs': {
+      const l = istObjekt(body.docs) ? Object.entries(body.docs) : [];
+      if (!l.length || l.length > 200 || !l.every(([p, d]) => gueltig(p, d))) return json({ fehler: 'daten' }, 400);
+      await db.prepare("INSERT INTO eintraege(nutzer, path, data, t) SELECT ?1, key, value, CASE WHEN json_type(value,'$.t')='text' THEN json_extract(value,'$.t') END FROM json_each(?2) WHERE 1 ON CONFLICT(nutzer, path) DO NOTHING").bind(ich, JSON.stringify(body.docs)).run();
+      return json({ ok: true });
+    }
     case 'POST /mahlzeit': {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text || text.length > 500) return json({ fehler: 'daten' }, 400);
@@ -480,6 +487,16 @@ async function api(req, env) {
       if (body.gesundheit !== true || body.alter !== true || body.fassung !== FASSUNG) return json({ fehler: 'daten' }, 400);
       await db.prepare('INSERT OR REPLACE INTO einwilligungen VALUES(?,?,?)').bind(ich, FASSUNG, Date.now()).run();
       return json({ ok: true });
+    // Widerruf ohne das Konto zu löschen (ADR-0020). Ab hier nimmt der Server nichts mehr an, auch keine Mitteilungen
+    case 'DELETE /einwilligung':
+      if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
+      await db.batch(['einwilligungen', 'push'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
+      return json({ ok: true });
+    // Danach holt das Gerät alles zu sich und ruft dies hier. Gilt inzwischen wieder ein Ja, etwa von einem anderen Gerät, wird nichts gelöscht
+    case 'DELETE /eintraege':
+      if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
+      await db.prepare('DELETE FROM eintraege WHERE nutzer=?1 AND NOT EXISTS (SELECT 1 FROM einwilligungen WHERE nutzer=?1 AND fassung=?2)').bind(ich, FASSUNG).run();
+      return await eingewilligt(db, ich) ? json({ fehler: 'eingewilligt' }, 409) : json({ ok: true });
     // Widerruft die Einwilligung und löscht das Konto mit allem, was dazugehört. personen zuletzt, daran hängt jede Anmeldung
     case 'POST /konto/loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);

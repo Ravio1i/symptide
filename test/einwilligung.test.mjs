@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker, { FASSUNG } from '../src/worker.js';
+import worker from '../src/worker.js';
+import { FASSUNG } from '../src/fassung.js';
 import { hash } from '../src/anmeldung.js';
 import { d1 } from './hilfe/d1.mjs';
 

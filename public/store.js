@@ -1,13 +1,15 @@
-// Einträge liegen auf dem Server und als Kopie auf dem Gerät. Ohne Netz wird
+// Mit Einwilligung liegen Einträge auf dem Server und als Kopie auf dem Gerät. Ohne Netz wird
 // hier gesammelt und später nachgereicht, damit kein Eintrag verloren geht.
+// Lokal (ADR-0020) heißt: Sie liegen nur hier, und von selbst geht nichts an den Server. KOPIE ist dann der Stand beim Umschalten
+// und wird nicht mehr angefasst, alles Neue steht in W. Beides zusammen ist der einzige Bestand, darum darf dort nichts verfallen
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
-  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', hoerer = new Set();
+  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', RAEUMEN = 2, hoerer = new Set();
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
   const schluessel = () => Object.keys(localStorage).filter(k => k.startsWith(W)).sort();
-  let docs = lies(KOPIE, {}), ich = lies(ICH, null), nurHier = [], laeuft = null, raus = () => {}, frisch = false, nr = 0;
+  let docs = lies(KOPIE, {}), ich = lies(ICH, null), nurHier = [], lokal = !!lies(LOKAL, 0), laeuft = null, raus = () => {}, frisch = false, nr = 0;
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
@@ -23,11 +25,25 @@ window.Konto = (() => {
   const istO = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const mische = (a, b) => { if (!istO(b)) return b; const o = istO(a) ? { ...a } : {}; for (const k in b) if (b[k] === null) delete o[k]; else o[k] = mische(o[k], b[k]); return o; };
   const setze = w => { if (w.teil) docs = { ...docs, [w.path]: mische(docs[w.path], w.teil) }; else if (w.data) docs = { ...docs, [w.path]: w.data }; else { docs = { ...docs }; delete docs[w.path]; } };
-  const wartet = () => [...schluessel().map(k => ({ k, ...lies(k, {}) })), ...nurHier].filter(w => w.path && (!w.ich || !ich || w.ich === ich.id));
+  const wartet = () => [...schluessel().map(k => ({ k, ...lies(k, {}) })), ...nurHier].filter(w => w.path && (!w.ich || (ich ? w.ich === ich.id : !lokal)));
+  // Zwei Änderungen an derselben Stelle zu einer, null bleibt als „löschen“ stehen
+  const fasse = (a, b) => { const o = { ...a }; for (const k in b) o[k] = istO(o[k]) && istO(b[k]) ? fasse(o[k], b[k]) : b[k]; return o; };
   wartet().forEach(setze);
 
-  const melde = () => { merke(KOPIE, docs); hoerer.forEach(f => f()); };
+  // Der Merker wird frisch gelesen: Ein anderes Fenster kann gerade umgeschaltet haben
+  const melde = () => { if (!lies(LOKAL, 0)) merke(KOPIE, docs); hoerer.forEach(f => f()); };
+  function werdeLokal(wert = 1) {
+    if (!merke(LOKAL, wert)) throw new Error('platz');
+    lokal = true; weg(PUSH); navigator.storage?.persist?.().catch(() => {}); // bittet den Browser, bei Platzmangel nicht hier aufzuräumen
+  }
+  // Beim Umschalten blieb das Löschen auf dem Server offen. 409: Dort gilt inzwischen wieder ein Ja, dann gehören die Einträge dorthin
+  async function raeume() {
+    if (lies(LOKAL, 0) !== RAEUMEN) return;
+    try { await ruf('DELETE', '/eintraege', { sicher: 'ja' }); } catch (e) { if (e.message !== 'eingewilligt') throw e; }
+    merke(LOKAL, 1);
+  }
   async function abgleich() {
+    if (lies(LOKAL, 0)) { if (!lokal) { lokal = true; docs = lies(KOPIE, {}); wartet().forEach(setze); melde(); } return raeume(); }
     for (let w; (w = wartet()[0]);) {
       const { k, ich: _, ...x } = w;
       try { await (w.data || w.teil ? ruf('PUT', '/doc', x) : ruf('DELETE', '/doc', x)); }
@@ -35,7 +51,11 @@ window.Konto = (() => {
       if (k) weg(k); else nurHier = nurHier.filter(n => n !== w);
     }
     const neu = await ruf('GET', '/all');
-    ich = neu.ich; merke(ICH, ich); weg(ZU); docs = neu.docs; wartet().forEach(setze); frisch = true; melde();
+    // Auf einem anderen Gerät widerrufen: Der Server ist leer, was hier liegt, bleibt hier
+    const kopie = lies(KOPIE, {}), bleibt = !neu.ich.einwilligung && !Object.keys(neu.docs).length && (ich?.einwilligung ? Object.keys(kopie).length : Object.keys(kopie).some(p => p.startsWith('log/')));
+    ich = neu.ich; merke(ICH, ich); weg(ZU);
+    if (bleibt) { werdeLokal(); docs = kopie; } else docs = neu.docs;
+    wartet().forEach(setze); frisch = true; melde();
   }
   // Immer nur ein Abgleich gleichzeitig, auch über mehrere Fenster
   const einzeln = f => navigator.locks ? navigator.locks.request('symptide-abgleich', f) : f();
@@ -45,7 +65,8 @@ window.Konto = (() => {
   const zu = e => e.status === 401 || e.status === 409;
   // Bleibt etwas liegen, kommt von selbst ein neuer Versuch: nach 3 Sekunden, dann immer seltener bis einmal pro Minute
   let wieder = 0, pause = 3000;
-  const sync = () => versuch().then(() => { pause = 3000; return true; }, e => {
+  const sync = () => lokal && lies(LOKAL, 0) !== RAEUMEN ? Promise.resolve(true) : versuch().then(() => { pause = 3000; return true; }, e => {
+    if (lokal) return false;
     if (zu(e)) { sperre(); raus(); }
     else if (wartet().length) { clearTimeout(wieder); wieder = setTimeout(sync, pause); pause = Math.min(pause * 2, 6e4); }
     return false;
@@ -53,20 +74,26 @@ window.Konto = (() => {
   let spaeter = 0;
   function aendere(w, warte = 0) {
     setze(w);
+    // Lokal wartet alles womöglich jahrelang. Damit es nicht unnötig wächst, bleibt je Stelle nur eine Änderung
+    const alt = lokal ? wartet().filter(a => a.k && a.path === w.path) : [];
+    w = [...alt, w].reduce((a, b) => !b.teil ? b : { path: b.path, ...(a.teil ? { teil: fasse(a.teil, b.teil) } : { data: mische(a.data || {}, b.teil) }) });
     const x = { ...w, ich: ich?.id }, k = W + Date.now().toString(36).padStart(9, '0') + '-' + String(nr++).padStart(5, '0') + '-' + Math.random().toString(36).slice(2, 6);
     let ok = merke(k, x);
-    if (!ok) { weg(KOPIE); ok = merke(k, x); } // Ungesendetes ist wichtiger als die Kopie
-    if (!ok) nurHier.push(x);
+    if (!ok && !lokal) { weg(KOPIE); ok = merke(k, x); } // Ungesendetes ist wichtiger als die Kopie
+    if (!ok) nurHier.push(x); else alt.forEach(a => weg(a.k));
     melde();
     clearTimeout(spaeter); spaeter = setTimeout(() => (laeuft || Promise.resolve()).then(sync, sync), warte);
     return ok;
   }
-  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ICH, ZU, SCHLOSS, PUSH, ...schluessel()].forEach(weg); };
+  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; lokal = false; [KOPIE, ICH, ZU, SCHLOSS, PUSH, LOKAL, ...schluessel()].forEach(weg); };
   // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
-  const drin = r => { const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
+  const drin = async r => {
+    // Was nur hier liegt, darf eine fremde Anmeldung nicht löschen
+    if (lokal && ich && ich.id !== r.ich) { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); throw Object.assign(new Error('fremd'), { status: 409 }); }
+    const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-  addEventListener('storage', e => { if (e.key?.startsWith(W) && e.newValue) { const w = JSON.parse(e.newValue); if (!w.ich || w.ich === ich?.id) { setze(w); hoerer.forEach(f => f()); } } });
+  addEventListener('storage', e => { if (e.key === LOKAL && !!e.newValue !== lokal) return location.reload(); if (e.key?.startsWith(W) && e.newValue) { const w = JSON.parse(e.newValue); if (!w.ich || w.ich === ich?.id) { setze(w); hoerer.forEach(f => f()); } } });
 
   return {
     sync, setze: (path, data) => aendere({ path, data }), loesche: path => aendere({ path, data: null }),
@@ -77,24 +104,28 @@ window.Konto = (() => {
     ich: () => ich || {},
     // Ein anderes Objekt nach jeder Änderung, daran merkt die App, ob sie neu lesen muss
     stand: () => docs,
-    offen: () => wartet().length,
+    offen: () => lokal ? 0 : wartet().length,
+    lokal: () => lokal,
+    // Der Speicher des Browsers ist voll, und einen Server gibt es nicht: Das Neueste geht beim Schließen verloren
+    voll: () => lokal && !!nurHier.length,
     // Hat dieses Gerät seit dem Öffnen den Stand vom Server? Erst dann darf die App von selbst etwas ändern
-    frisch: () => frisch,
+    frisch: () => frisch || lokal,
     // true angemeldet, false abgemeldet, null ohne Netz und keine Kopie, die gezeigt werden darf
     async start(beiAbmeldung) {
       raus = beiAbmeldung;
+      if (lokal) { sync(); return true; }
       if (ich && !lies(ZU, 0) && Object.keys(docs).length) { sync(); return true; } // Kopie sofort zeigen, Abgleich läuft daneben
       try { await versuch(); return true; }
       catch (e) { if (zu(e)) { sperre(); return false; } return null; }
     },
     // Beim Startcode kommt der neue eigene Code zurück, sonst nichts
-    async code(code) { const r = await ruf('POST', '/code', { code }); drin(r); ich ??= { id: r.ich }; return r.code; },
+    async code(code) { const r = await ruf('POST', '/code', { code }); await drin(r); ich ??= { id: r.ich }; return r.code; },
     // Welche Wege es gibt, als { email, google, apple }
     anbieter: () => ruf('GET', '/auth/providers', null, 5000),
     mailStart: (email, sprache) => ruf('POST', '/auth/email/start', { email, sprache }),
-    async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); drin(r); ich ??= { id: r.ich }; },
+    async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); ich ??= { id: r.ich }; },
     // Zurück von Google oder Apple: übernimmt die Person der neuen Anmeldung. true, wenn sie höchstens eine Minute alt ist
-    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } drin(r); ich ??= { id: r.ich }; return r.eben; },
+    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); ich ??= { id: r.ich }; return r.eben; },
     // Verbundene Wege als { wege: ['google', …], code: gilt der Zugangscode noch }
     wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }), codeAus: () => ruf('POST', '/code/aus', {}),
     verbinde: async anbieter => (await ruf('POST', '/wege/verbinden', { anbieter })).url,
@@ -121,8 +152,13 @@ window.Konto = (() => {
     },
     async abmelden() {
       await ruf('POST', '/logout', {});
-      leere();
+      if (!lokal) return leere();
+      // Nur hier vorhanden: bleibt da, gehört danach aber zu keinem Konto mehr
+      for (const { k, ich: _, ...x } of wartet()) if (k) merke(k, x);
+      ich = null; [ICH, SCHLOSS].forEach(weg); melde();
     },
+    // Ohne Konto loslegen. Was eine andere Person hier noch nicht gesendet hat, bleibt verdeckt liegen
+    ohneKonto() { ich = null; docs = {}; werdeLokal(); [ICH, KOPIE, ZU, SCHLOSS].forEach(weg); wartet().forEach(setze); melde(); },
     // Bestandteile einer Mahlzeit als { teile: [...] }
     zerlege: (text, sprache) => ruf('POST', '/mahlzeit', { text, sprache }, 10000),
     // Aufnahme als Base64 in Text, als { text }
@@ -135,10 +171,33 @@ window.Konto = (() => {
     pushKey: () => ruf('GET', '/push'), pushAn: x => ruf('POST', '/push', x), pushAus: endpoint => ruf('DELETE', '/push', { endpoint }),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
-    // Danach geht alles hinaus, was bis dahin gewartet hat
-    async einwilligen(fassung) { await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung }); ich = { ...ich, einwilligung: true }; merke(ICH, ich); melde(); sync(); },
+    // Danach geht alles hinaus, was bis dahin gewartet hat. Lag es nur hier, kommt zuerst dazu, was dem Server fehlt.
+    // Was er schon hat, bleibt. Bricht es ab, ist das Gerät weiter lokal und ein neuer Versuch schadet nicht
+    einwilligen: fassung => einzeln(async () => {
+      await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung });
+      if (lokal) {
+        const l = Object.entries(lies(KOPIE, {}));
+        for (let i = 0; i < l.length; i += 200) await ruf('POST', '/docs', { docs: Object.fromEntries(l.slice(i, i + 200)) }, 60000);
+        weg(LOKAL); lokal = false;
+      }
+      ich = { ...ich, einwilligung: true }; merke(ICH, ich); melde(); sync();
+    }),
+    // Widerruf: Die Einträge liegen danach nur noch hier. Erst nimmt der Server nichts mehr an, dann kommt alles auf das Gerät,
+    // und erst wenn es dort sicher steht, wird auf dem Server gelöscht. Wo auch immer es abbricht, fehlt nichts
+    async nurLokal() {
+      if (!await sync() && ich?.einwilligung) throw new Error('netz');
+      await einzeln(async () => {
+        if (lokal) return;
+        await ruf('DELETE', '/einwilligung', { sicher: 'ja' });
+        const alle = { ...lies(KOPIE, {}), ...(await ruf('GET', '/all?alles', null, 60000)).docs };
+        if (!merke(KOPIE, alle)) throw new Error('platz');
+        werdeLokal(RAEUMEN); docs = alle; wartet().forEach(setze);
+        ich = { ...ich, einwilligung: false }; merke(ICH, ich); melde();
+      });
+      return sync();
+    },
     async kontoLoeschen() { await ruf('POST', '/konto/loeschen', { sicher: 'ja' }); leere(); },
-    async allesLoeschen() { await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },
-    sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: (await ruf('GET', '/all?alles', null, 60000)).docs }),
+    async allesLoeschen() { if (ich) await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },
+    sicherung: async () => ({ person: ich?.id, datum: new Date().toISOString(), docs: lokal ? docs : (await ruf('GET', '/all?alles', null, 60000)).docs }),
   };
 })();

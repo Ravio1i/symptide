@@ -1,6 +1,6 @@
 # ADR-0018: Ohne ausdrückliche Einwilligung wird nichts gespeichert, der Widerruf löscht das Konto
 
-Status: **Vorgeschlagen** · 2026-12-27 · Issue #2
+Status: **Vorgeschlagen** · 2026-12-27 · Issue #2 · teilweise ersetzt durch [ADR-0020](0020-ohne-einwilligung-nur-auf-dem-geraet.md) (Nutzung ohne Ja und Widerruf)
 
 ## Kontext
 

@@ -12,7 +12,7 @@ window.Anmelden = (() => {
   })[grund];
   const fehlerText = e => !e.status ? T`Keine Verbindung.` : ({
     code: T`Der Code stimmt nicht.`, adresse: T`Das ist keine E-Mail-Adresse.`, mail: T`Die Mail ließ sich gerade nicht verschicken. Versuch es gleich nochmal.`, passkey: T`Diesen Passkey kenne ich nicht. Nimm einen anderen Weg.`,
-    'zu oft': T`Zu viele Versuche. Probier es später nochmal.`, 'kein konto': meldung('kein-konto'), vergeben: meldung('vergeben'), 'schon da': meldung('schon-da'),
+    'zu oft': T`Zu viele Versuche. Probier es später nochmal.`, 'kein konto': meldung('kein-konto'), vergeben: meldung('vergeben'), 'schon da': meldung('schon-da'), fremd: T`Das ist ein anderes Konto. Die Einträge auf diesem Gerät gehören zu deinem bisherigen.`,
   })[e.message] || meldung('fehler');
 
   // form: leeres <form>. fertig(code) läuft nach der Anmeldung, code ist der neue eigene Code nach einem Startcode.
