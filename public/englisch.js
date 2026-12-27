@@ -70,7 +70,12 @@ globalThis.ENGLISCH = {
     // Erinnerungen
     'Erinnerung {0}': 'Reminder {0}', 'Hab ich genommen': 'I took it', 'Später': 'Later', 'Heute nicht': 'Not today', 'Wieder ab {0}': 'Back from {0}', 'Heute nicht mehr': 'Not again today',
     'Erinnerungen': 'Reminders', '{0} am Tag': '{0} a day', 'Neue Erinnerung': 'New reminder', 'Erinnerung ändern': 'Change reminder', 'Uhrzeit': 'Time', 'Was nimmst du?': 'What do you take?',
-    'Sie stehen in der Timeline, wenn du Symptide öffnest. Eine Mitteilung aufs Handy kommt nicht.': 'They show up in the timeline when you open Symptide. There is no notification on your phone.',
+    'Sie stehen in der Timeline, wenn du Symptide öffnest.': 'They show up in the timeline when you open Symptide.', 'Mitteilungen gehen auf dem iPhone nur, wenn Symptide auf dem Home-Bildschirm liegt.': 'On the iPhone, notifications only work if Symptide is on the home screen.', 'Mitteilungen kann dieser Browser nicht.': 'This browser cannot show notifications.',
+    'Mitteilungen': 'Notifications', 'Anzeige': 'Shows', 'Privat': 'Private', 'Mit Namen': 'With name', 'Damit kommen sie auch, wenn Symptide zu ist.': 'They then also arrive when Symptide is closed.',
+    'Auf dem Sperrbildschirm steht zum Beispiel „{0}“.': 'The lock screen shows, for example, “{0}”.', 'Auf dem Sperrbildschirm steht nur „Du hast eine Erinnerung“.': 'The lock screen only shows “You have a reminder”.',
+    'Zugestellt werden sie vom Anbieter deines Browsers, zum Beispiel Apple oder Google. Er sieht, wann eine kommt, aber nicht, was darin steht.': 'They are delivered by the maker of your browser, for example Apple or Google. It sees when one arrives, but not what it says.',
+    'Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.': 'Notifications for reminders only arrive if you turn them on. The maker of your browser delivers them encrypted.',
+    'Dein Gerät lässt keine Mitteilungen zu. Erlaube sie in den Einstellungen.': 'Your device does not allow notifications. Allow them in its settings.',
     '„{0}“ löschen?': 'Delete “{0}”?', 'Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.': 'It only disappears from the selection. What you have already logged stays.', '„{0}“ gelöscht': '“{0}” deleted',
     // Sprechen
     'Sprechen': 'Speak', 'Dein Browser schreibt mit, was du sagst. Dafür schickt er die Aufnahme meist an seinen Anbieter, Chrome zum Beispiel an Google. Symptide speichert nur den Text.': 'Your browser writes down what you say. To do that it usually sends the recording to its maker, Chrome for example to Google. Symptide only stores the text.', 'Verstanden, aufnehmen': 'Got it, record',

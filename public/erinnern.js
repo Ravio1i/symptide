@@ -18,14 +18,14 @@ globalThis.Erinnern = (() => {
     }
     return weg;
   }
-  // Was jetzt dran ist. Je Mittel höchstens eine: Ist die nächste Uhrzeit da, ist die vorige überholt
+  // Was jetzt dran ist, seit sagt ab wann. Je Mittel höchstens eine: Ist die nächste Uhrzeit da, ist die vorige überholt
   function faellig(meta, log, jetzt = new Date()) {
     const tag = Z.tag(jetzt), je = new Map();
     for (const x of liste(meta)) { const k = gleich(x.name); je.set(k, [...(je.get(k) || []), { ...x, wann: am(tag, x.um) }]); }
     return [...je.values()].flatMap(plan => {
       const i = plan.findLastIndex(p => p.wann <= jetzt), x = plan[i]; if (!x || x.ab && new Date(x.ab) > x.wann || erledigt(plan, schon(log, x.name, tag)).has(i)) return [];
       const h = x.heute?.tag === tag ? x.heute : {};
-      return h.aus || h.bis && new Date(h.bis) > jetzt ? [] : [x];
+      return h.aus || h.bis && new Date(h.bis) > jetzt ? [] : [{ ...x, seit: h.bis ? new Date(h.bis) : x.wann }];
     }).sort((a, b) => a.wann - b.wann);
   }
   // „Später“ heißt in einer Stunde, aber noch heute
