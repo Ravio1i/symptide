@@ -1,65 +1,63 @@
 # Symptide
 
-[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE) [![Sponsern](https://img.shields.io/badge/Sponsern-GitHub-ea4aaa)](https://github.com/sponsors/Ravio1i)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE) [![Sponsor](https://img.shields.io/badge/sponsor-GitHub-ea4aaa)](https://github.com/sponsors/Ravio1i)
 
-*Symptoms, meals, medication and cycle on one timeline. An installable web app on Cloudflare Workers, in German and English.*
+Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, plus an optional cycle that colours the sky. Installable PWA in German and English, runs as one Cloudflare Worker with a D1 database (EU).
 
-Symptome, Gefühle, Medikamente, Stuhlgang, Mahlzeiten und Sex auf einem Zeitstrahl, dazu ein optionaler Zyklus, der den Himmel färbt. Installierbare PWA, läuft als ein Cloudflare Worker mit D1-Datenbank (EU).
+- `public/` app without a build step, `src/worker.js` server
+- `public/zyklus.js` phase calculation (ovulation about 14 days before the next period, length from the last cycles). An estimate, not for contraception
+- `public/rueckblick.js` computes week and cycle. `zeilen` and `ausblick` may go to the AI, `bild` is only for the drawing in the app
+- `public/muster.js` looks for connections between all kinds of entries for the review (same day, day after, up to 12 hours after food or medication, cycle, weekday, time of day). Runs only on the device, nothing of it goes to the AI. The rules against chance findings are in ADR-0011
+- `public/daten.js` choices, colours, texts. `public/bristol.js` is built with `node werkzeug/bristol.mjs > public/bristol.js`
+- `public/wellen.js` draws the waves of the timeline: one per day and the sea under "Jetzt" (now)
+- `public/wissen.js` texts about symptoms and feelings with sources and the date they were read, fixed in the code and never from AI. A new symptom in `daten.js` also means a new text here, a test checks this
+- `public/schwanger.js` pregnancy mode: weeks, check-ups, warnings after an entry and texts, fixed in the code. Stored in `meta/schwanger` (`lauf` while it is on, then `vorbei`, so the time does not count as a cycle). Week and due date never go to the AI, the server blocks recommendations in this mode. The texts have not been medically reviewed
+- `public/gesagt.js` interprets spoken times, the stool type and details about sex. To speak freely, hold the microphone or tap it twice. The recording then goes directly to Mistral (`POST /ton`, Voxtral via the EU endpoint, needs the secret `MISTRAL_KEY` per environment), the text afterwards to Mistral on Workers AI (`POST /frei`), both only after opting in. The server stores none of it, discards everything without evidence in the text, and the app shows the result before it is entered
+- `public/sprache.js` and `public/englisch.js`: German and English, switchable per person (`meta/sprache`). The German names are always what is stored, translation happens on display. New text in the interface is written as ``T`…` `` and gets a line in `englisch.js`, a test checks this. The English rules for the AI and for speaking freely are in `src/englisch.js`. The English health texts are our own translations and have not been medically reviewed
+- `public/fahrt.js` Drift: a ride through your own past, via the button at the bottom left of the timeline. Drawn as tides: each day is a wave, its height is the turmoil of the day (`DATEN.aufruhr` in `daten.js`, from mood, symptoms and difficult feelings): calm days are flat and smooth, rough ones high and choppy with spray. The crest has the colour of the feeling. A canvas without a third-party library, `baue()` lays out the route and is tested
+- `public/schloss.js` private mode, per device in the settings: the app only opens with fingerprint, face or screen lock (passkey, checked on the device, works offline). It locks on opening and after one minute in the background. The fallback is the access code, which turns the mode off. A privacy screen, not encryption, see ADR-0010
+- `public/store.js` entries are on the server and as a copy on the device, without a network they are collected. The last 5000 entries are loaded, the download in the settings contains all of them
+- The timeline can be turned around its time axis (swipe sideways or tap the column headings). The front shows everything, the other sides each show one dimension left and right: food and drink, medicine and digestion, mood and feeling. Everything else stays as a dot on the line. Which kind goes where is defined in `DATEN.seiten` and `DATEN.ort`. The turned sides can be switched off individually in the settings (`meta/seiten`, e.g. `{ essen: false }`)
+- Recently eaten and taken items come from the entries themselves, there is no separate storage for them
+- `npm run dev` starts it locally, `npm test` checks cycle, pregnancy, review, health texts, language and server
+- Two environments in `wrangler.jsonc`, the server creates its tables itself. Publishing: see "Versions and deployments"
+- Change bindings only in `wrangler.jsonc`, new bindings also under `env.dev`, the next deployment overwrites changes made in the dashboard
+- Sign-in: who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the start code, base64url>')`. This takes effect immediately, without a release. The start code works exactly once and is then replaced by a personal code, after that a passkey is enough. Code lost: delete the person's row in `codes` and enter a new `start` in `personen`. Locally this works with `npx wrangler d1 execute DB --local --command "…"`
+- Entries from the back care app Unslip arrive via `POST /api/unslip` with a key (secret `UNSLIP_KEY`, the same value as `SYMPTIDE_KEY` in Unslip). It may only write and delete `log/unslip-…` of the person with `unslip = 1` in `personen`, it cannot read anything. Pain becomes the symptom "Rückenschmerzen" (back pain), sessions get the kind `unslip`. Can be switched off in the settings (`meta/unslip` `an`): the server then accepts nothing and the app hides existing entries. To switch it off completely: delete the secret
+- Health data and codes do not belong in this repository
 
-- `public/` App ohne Build-Schritt, `src/worker.js` Server
-- `public/zyklus.js` Phasenrechnung (Eisprung etwa 14 Tage vor der nächsten Periode, Länge aus den letzten Zyklen). Eine Schätzung, nicht zur Verhütung
-- `public/rueckblick.js` zählt Woche und Zyklus aus. `zeilen` und `ausblick` dürfen an die KI, `bild` ist nur für die Zeichnung in der App
-- `public/muster.js` sucht Zusammenhänge zwischen allen Arten von Einträgen für den Rückblick (gleicher Tag, Tag danach, bis 12 Stunden nach Essen oder Medikament, Zyklus, Wochentag, Tageszeit). Läuft nur auf dem Gerät, nichts davon geht an die KI. Regeln gegen Zufallsfunde stehen in ADR-0011
-- `public/daten.js` Auswahl, Farben, Texte. `public/bristol.js` wird mit `node werkzeug/bristol.mjs > public/bristol.js` gebaut
-- `public/wellen.js` zeichnet die Wellen der Timeline: eine je Tag und das Meer unter „Jetzt“
-- `public/wissen.js` Texte zu Symptomen und Gefühlen mit Quellen und Lesedatum, fest im Code und nie von der KI. Neues Symptom in `daten.js` heißt auch neuer Text hier, ein Test prüft das
-- `public/schwanger.js` Schwangerschaftsmodus: Wochen, Vorsorge, Warnhinweise nach dem Eintragen und Texte, fest im Code. Gespeichert in `meta/schwanger` (`lauf` solange er an ist, danach `vorbei`, damit die Zeit nicht als Zyklus zählt). Woche und Termin gehen nie an die KI, der Server sperrt im Modus die Empfehlungen. Die Texte sind nicht ärztlich geprüft
-- `public/gesagt.js` deutet gesprochene Zeiten, den Typ der Verdauung und Angaben zum Sex. Zum freien Sprechen hält man das Mikrofon oder tippt es zweimal an. Dabei geht die Aufnahme direkt an Mistral (`POST /ton`, Voxtral über den EU-Zugang, braucht das Secret `MISTRAL_KEY` je Umgebung), der Text danach an Mistral auf Workers AI (`POST /frei`), beides nur nach eigenem Einschalten. Der Server speichert davon nichts, verwirft alles ohne Beleg im Text, und die App zeigt es vor dem Eintragen
-- `public/sprache.js` und `public/englisch.js`: Deutsch und Englisch, je Person umschaltbar (`meta/sprache`). Gespeichert werden immer die deutschen Namen, übersetzt wird beim Anzeigen. Neuer Text in der Oberfläche steht in ``T`…` `` und bekommt eine Zeile in `englisch.js`, ein Test prüft das. Die englischen Regeln für die KI und das freie Sprechen stehen in `src/englisch.js`. Die englischen Gesundheitstexte sind eigene Übersetzungen und nicht ärztlich geprüft
-- `public/fahrt.js` Drift: Fahrt durch die eigene Vergangenheit, über den Knopf unten links in der Timeline. Gezeichnet als Gezeiten: jeder Tag ist eine Welle, ihre Höhe ist der Aufruhr des Tages (`DATEN.aufruhr` in `daten.js`, aus Stimmung, Beschwerden und schweren Gefühlen): ruhige Tage sind flach und glatt, heftige hoch und kabbelig mit Gischt. Der Kamm trägt die Farbe des Gefühls. Eine Leinwand ohne fremde Bibliothek, `baue()` legt die Strecke fest und ist getestet
-- `public/schloss.js` Privatmodus, je Gerät in den Einstellungen: Die App öffnet sich nur mit Fingerabdruck, Gesicht oder Bildschirmsperre (Passkey, auf dem Gerät geprüft, geht ohne Netz). Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund. Ersatz ist der Zugangscode, er schaltet den Modus aus. Ein Sichtschutz, keine Verschlüsselung, siehe ADR-0010
-- `public/store.js` Einträge liegen auf dem Server und als Kopie auf dem Gerät, ohne Netz wird gesammelt. Geladen werden die letzten 5000 Einträge, der Download in den Einstellungen enthält alle
-- Die Timeline lässt sich um die Zeitlinie drehen (seitlich wischen oder die Spaltenköpfe antippen). Vorn steht alles, die anderen Seiten zeigen je eine Dimension links und rechts: Essen und Trinken, Medizin und Verdauung, Stimmung und Gefühl. Alles andere bleibt als Punkt auf der Linie. Welche Art wohin gehört, steht in `DATEN.seiten` und `DATEN.ort`. Die gedrehten Seiten lassen sich in den Einstellungen einzeln abschalten (`meta/seiten`, etwa `{ essen: false }`)
-- Zuletzt Gegessenes und Genommenes kommt aus den Einträgen selbst, dafür gibt es keinen eigenen Speicher
-- `npm run dev` startet lokal, `npm test` prüft Zyklus, Schwangerschaft, Rückblick, Wissen, Sprache und Server
-- Zwei Umgebungen in `wrangler.jsonc`, Tabellen legt der Server selbst an. Online stellen: siehe „Versionen und Deployments“
-- Bindungen nur in `wrangler.jsonc` ändern, neue Bindungen auch unter `env.dev`, das nächste Veröffentlichen überschreibt Änderungen im Dashboard
-- Anmeldung: Wer die App nutzt, steht nur in der Tabelle `personen`, nie im Repo: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 des Startcodes, base64url>')`. Das wirkt sofort, ohne Release. Der Startcode geht genau einmal und wird dabei durch einen eigenen Code ersetzt, danach reicht ein Passkey. Code verloren: Zeile der Person in `codes` löschen und in `personen` einen neuen `start` eintragen. Lokal geht das mit `npx wrangler d1 execute DB --local --command "…"`
-- Einträge aus der Rücken-App Unslip kommen über `POST /api/unslip` mit einem Schlüssel (Secret `UNSLIP_KEY`, gleicher Wert wie `SYMPTIDE_KEY` in Unslip). Er darf nur `log/unslip-…` der Person mit `unslip = 1` in `personen` schreiben und löschen, lesen darf er nichts. Schmerz wird zum Symptom „Rückenschmerzen“, Einheiten bekommen die Art `unslip`. In den Einstellungen abschaltbar (`meta/unslip` `an`): Dann nimmt der Server nichts an und die App blendet Vorhandenes aus. Ganz abschalten: Secret löschen
-- Gesundheitsdaten und Codes gehören nicht in dieses Repository
+Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`.
 
-Schrift: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), auf deutsche Zeichen und die Stärken 500 bis 600 verkleinert. Icons: `node werkzeug/icons.mjs`.
+## Versions and deployments
 
-## Versionen und Deployments
+**Transition:** until "One-time setup" is done ([#24](https://github.com/Ravio1i/symptide/issues/24)), Cloudflare Workers Builds still puts every commit on `main` on dev, and a release only creates the tag and the notes.
 
-**Übergang:** Bis „Einmal einrichten“ erledigt ist ([#24](https://github.com/Ravio1i/symptide/issues/24)), stellt noch Cloudflare Workers Builds jeden Commit auf `main` auf dev, und ein Release setzt nur Tag und Notizen.
-
-| Umgebung | Adresse | Was dort läuft |
+| Environment | Address | What runs there |
 |---|---|---|
-| dev | https://dev.symptide.workers.dev | jeder Merge auf `main`, Datenbank `symptide-dev`, nur erfundene Einträge. Die App heißt dort „Symptide Dev“ |
-| prod | https://app.symptide.workers.dev | nur Versionen `vX.Y.Z`, Datenbank `symptide`, echte Einträge |
+| dev | https://dev.symptide.workers.dev | every merge to `main`, database `symptide-dev`, only made-up entries. The app is called "Symptide Dev" there |
+| prod | https://app.symptide.workers.dev | only versions `vX.Y.Z`, database `symptide`, real entries |
 
-- GitHub Actions deployt beides nach bestandenem `npm test` und prüft danach, ob die neue Version läuft.
-- Release: Actions > `release` > Run workflow. semantic-release liest die Commits seit dem letzten Tag (Conventional Commits, siehe `CLAUDE.md`), setzt den Tag und schreibt die Notizen. Mit `dry_run` zeigt es nur die nächste Version. Auf prod geht es erst, wenn die Repo-Variable `PROD_ENABLED` auf `true` steht.
-- Zurückrollen: Actions > `deploy` > `prod` mit einer älteren Version. Die Datenbank geht dabei nicht zurück, Tabellen deshalb nur ergänzen.
-- Welche Version läuft, steht unten in den Einstellungen und unter `/version.json`. Eingetragen wird sie erst beim Deploy (`deploy/stand.sh`). Notfalls von Hand: `npm run deploy`, dann ohne Version.
+- GitHub Actions deploys both once `npm test` passes, then checks that the new version is running.
+- Release: Actions > `release` > Run workflow. semantic-release reads the commits since the last tag (Conventional Commits, see `CLAUDE.md`), sets the tag and writes the notes. With `dry_run` it only shows the next version. It only goes to prod once the repository variable `PROD_ENABLED` is set to `true`.
+- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
+- The running version is shown at the bottom of the settings and at `/version.json`. It is only filled in during the deploy (`deploy/stand.sh`). In an emergency from your own machine: `npm run deploy`, then without a version.
 
-### Einmal einrichten
+### One-time setup
 
-In dieser Reihenfolge, damit nie beide Wege zugleich deployen:
+In this order, so that the two ways never deploy at the same time:
 
-1. Repo-Secret `CLOUDFLARE_API_TOKEN`, nur für dieses Cloudflare-Konto, mit den Rechten Workers Editor und D1 Write
-2. Im Cloudflare-Dashboard bei den Workern `dev` und `app` unter Settings > Builds die Verbindung zum Repo trennen
-3. Repo-Variable `DEV_ENABLED` auf `true` setzen, Actions > `deploy` > `dev` starten und den Stand prüfen
-4. Repo-Variable `PROD_ENABLED` auf `true` setzen, danach ein Release starten
-5. Aufräumen: Branch `live` samt seiner Regel, `werkzeug/dev.sh`, `deploy:dev` in `package.json` und `.node-version` löschen
+1. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
+2. In the Cloudflare dashboard, disconnect the repository of the Workers `dev` and `app` under Settings > Builds
+3. Set the repository variable `DEV_ENABLED` to `true`, start Actions > `deploy` > `dev` and check the result
+4. Set the repository variable `PROD_ENABLED` to `true`, then start a release
+5. Clean up: delete the branch `live` and its ruleset, `werkzeug/dev.sh`, `deploy:dev` in `package.json` and `.node-version`
 
-## Mitmachen
+## Contributing
 
-Fragen und Ideen gehören in die [Discussions](https://github.com/Ravio1i/symptide/discussions), Fehler in die [Issues](https://github.com/Ravio1i/symptide/issues/new/choose). Wie du mitentwickelst, steht in [CONTRIBUTING.md](CONTRIBUTING.md), der Umgang miteinander im [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md). Wenn dir die App hilft, freue ich mich über [Unterstützung](https://github.com/sponsors/Ravio1i).
+Questions and ideas belong in the [Discussions](https://github.com/Ravio1i/symptide/discussions), bugs in the [Issues](https://github.com/Ravio1i/symptide/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help with development, the [Code of Conduct](CODE_OF_CONDUCT.md) how we treat each other. Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). If the app helps you, I appreciate your [support](https://github.com/sponsors/Ravio1i).
 
-Symptide ersetzt keine ärztliche Beratung, die Texte zur Gesundheit sind noch nicht ärztlich geprüft. Bei starken oder neuen Beschwerden bitte ärztlich abklären lassen.
+Symptide does not replace medical advice, and its health texts have not been medically reviewed yet. Please see a doctor about severe or new symptoms.
 
-## Lizenz
+## Licence
 
-Copyright 2026 Luka (@Ravio1i) und Beitragende. [AGPL-3.0-only](LICENSE). Die Lizenz gibt kein Recht, unter dem Namen dieser App aufzutreten. Die Schrift Inter steht unter der SIL Open Font License (`licenses/Inter-OFL.txt`).
+Copyright 2026 Luka (@Ravio1i) and contributors. [AGPL-3.0-only](LICENSE). The licence does not grant any right to use the name of this app. The font Inter is licensed under the SIL Open Font License (`licenses/Inter-OFL.txt`).
