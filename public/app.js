@@ -543,13 +543,28 @@ function tuer(netz = true, hinweis = '') {
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button></div>`);
   // Den Namen zeichnet Startbild, hier steht er für Vorleser
-  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form>${sprachWahl()}</main>`;
+  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form>${sprachWahl()}${rechtliches()}</main>`;
   Anmelden.zeige($('.tor form'), { hinweis, knapp: true, fertig: code => { S.code = code || null; return drin(); } });
 }
 const codeText = c => c.match(/.{5}/g).join('-');
 function codeSeite() {
   seite(`<h1 class="h1">${T`Dein eigener Code`}</h1><p class="body">${T`Der Startcode ist jetzt verbraucht. Speichere diesen hier, am besten im Passwort-Manager. Er wird nur dieses eine Mal gezeigt.`}</p><div class="card codebox">${codeText(S.code)}</div><button type="button" class="btn2 ac" data-kopier>${T`Kopieren`}</button><p class="body">${T`Mit einem Passkey reicht danach Gesicht oder Finger.`}</p><div class="unten"><button type="button" class="btn" data-passkey>${T`Passkey einrichten`}</button><button type="button" class="btn2" data-weiter>${T`Ich habe den Code, weiter`}</button></div>`);
 }
+// Muss zu FASSUNG in src/worker.js passen, ein Test prüft das
+const FASSUNG = 1, SEITEN = 'https://get.sympti.de/';
+const rechtliches = () => `<p class="cap recht"><a href="${SEITEN}datenschutz/" target="_blank" rel="noopener">${T`Datenschutzerklärung`}</a> · <a href="${SEITEN}impressum/" target="_blank" rel="noopener">${T`Impressum`}</a></p>`;
+// Ohne Ja kein Eintrag. Wer nicht will, kommt trotzdem an die eigenen Daten und an das Löschen
+function einwilligung() {
+  if ($('#einwilligung')) return;
+  blatt.close(); himmel();
+  const haken = (id, text) => `<label class="haken"><input type="checkbox" id="${id}"><span>${text}</span></label>`;
+  seite(`<h1 class="h1" id="einwilligung">${T`Bevor du etwas einträgst`}</h1><p class="body">${T`Symptide speichert, was du einträgst: Symptome, Gefühle, Medikamente, Verdauung, Essen, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
+  <p class="body">${T`Die Einträge liegen in einer Datenbank in der EU bei Cloudflare und als Kopie auf diesem Gerät. Den Text einer Mahlzeit zerlegt eine KI bei Cloudflare. Sprechen, Empfehlungen und Mitteilungen schaltest du selbst ein.`}</p>
+  <p class="body">${T`Du kannst jederzeit widerrufen, indem du dein Konto löschst: Einstellungen, Daten und Datenschutz. Was bis dahin passiert ist, bleibt erlaubt.`}</p>
+  <div class="unten">${haken('ja-daten', T`Ich willige ein, dass Symptide die Daten über meine Gesundheit und mein Sexualleben so verarbeitet, wie es hier und in der Datenschutzerklärung steht.`)}${haken('ja-alter', T`Ich bin mindestens 16 Jahre alt.`)}
+  <button type="button" class="btn" data-einwilligen disabled>${T`Einwilligen und weiter`}</button><button type="button" class="btn2" data-konto="daten">${T`Ich möchte nicht`}</button></div>${rechtliches()}`);
+}
+app.addEventListener('change', ev => { if (ev.target.closest('.haken')) $('[data-einwilligen]').disabled = !($('#ja-daten').checked && $('#ja-alter').checked); });
 function frage() {
   if (!P || P.fest) neuerPicker(); himmel();
   if ($('#picker')) return;
@@ -569,6 +584,8 @@ function male() {
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
   if (S.code) return $('.codebox') || codeSeite();
+  if (db.ich().einwilligung === false) return einwilligung();
+  if ($('#einwilligung')) app.innerHTML = '';
   if (!('an' in meta('zyklus'))) return frage();
   if (S.tab === 'kal') return kalender(!$('.kal'));
   if (S.tab === 'wissen') return wissen();
@@ -1361,8 +1378,8 @@ function kontoBlatt(seite = '') {
     return oeffne(M.id ? T`Erinnerung ändern` : T`Neue Erinnerung`, M.id ? `<button type="button" class="link" data-merkweg>${T`Löschen`}</button>` : '', merkFelder(),
     `<button type="button" class="btn" data-merkok${merkGeht() ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="erinnern"'));
   }
-  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, '', '', ' weg'))}
-  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p></div>`, '', zurueck);
+  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, T`Dein Konto bleibt`, '', ' weg') + ez('data-kontoweg', T`Konto löschen`, T`Widerruft deine Einwilligung und löscht alles`, '', ' weg') + (db.ich().einwilligung === false ? ez('data-raus', T`Abmelden`) : ''))}
+  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p></div>`, '', db.ich().einwilligung === false ? '' : zurueck);
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} aktiv` : '')(Erinnern.liste(meta('erinnern')).length), 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
@@ -1532,6 +1549,8 @@ addEventListener('click', async ev => {
   else if ('andere' in d) { if (sicher(k, T`Wirklich abmelden? Nochmal tippen`)) versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
   else if ('alles' in d) { if (sicher(k, T`Wirklich alles löschen? Nochmal tippen`)) versuch(k, async () => { await db.allesLoeschen(); tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
+  else if ('kontoweg' in d) { if (sicher(k, T`Konto wirklich löschen? Nochmal tippen`)) versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`); }
+  else if ('einwilligen' in d) versuch(k, async () => { await db.einwilligen(FASSUNG); }, T`Das hat nicht geklappt.`);
   else if ('raus' in d) {
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
