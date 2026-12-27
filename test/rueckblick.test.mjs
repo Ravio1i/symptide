@@ -36,3 +36,18 @@ test('Hinweise bei mehrfach starken Beschwerden und langer Tiefphase', () => {
   assert.deepEqual(R([0, 1, 2].map(i => e(t(i), { kind: 'symptom', side: 'g', name: 'Gut gelaunt', level: 3 })), {}, H, 'woche', ST).hinweise, []);
   assert.match(r.hinweise[0], /Krämpfe.*Ärztin/); assert.match(r.hinweise[1], /0800 1110111/);
 });
+test('Bild: je Tag die stärkste Stufe, Lücken sind keine beschwerdefreien Tage, Vergleich nur bei ähnlich vielen Tagen', () => {
+  const l = [s('2026-12-18', 'Krämpfe', 1), s('2026-12-18', 'Krämpfe', 3), m('2026-12-19', 4), s('2026-12-20', 'Krämpfe')], b = R(l, {}, H, 'woche', ST).bild;
+  assert.deepEqual(b.symptome, [{ name: 'Krämpfe', zahl: 2, stark: 1, davor: null, tage: [null, null, null, null, 3, 0, 2] }]);
+  assert.deepEqual(b.tage.map(x => x.laune), [null, null, null, null, null, 4, null]);
+  const vor = ['2026-12-08', '2026-12-09', '2026-12-10'].map(t => s(t, 'Krämpfe'));
+  assert.equal(R([...vor, ...l], {}, H, 'woche', ST).bild.symptome[0].davor, 3);
+  assert.equal(R([...vor.slice(1), ...l], {}, H, 'woche', ST).bild.symptome[0].davor, null);
+});
+test('Bild: Tropfen je Zyklus passen zum Satz, und der Hinweis mit der Telefonseelsorge steht zuletzt', () => {
+  const p = { '2026-10-18': {}, '2026-11-15': {}, '2026-12-13': {} }, vor = (t, ...n) => n.flatMap(x => [s(Zyklus.plus(t, -3), x), s(Zyklus.plus(t, -2), x)]);
+  const r = R([...vor('2026-10-18', 'Gereizt'), ...vor('2026-11-15', 'Wut'), ...vor('2026-12-13', 'Gereizt')], p, H, 'zyklus', ST);
+  assert.deepEqual(r.bild.vor, [{ name: 'Gereizt', da: [true, false, true], zahl: 2 }]); assert.equal(r.ausblick.length, 1);
+  const t = [0, 1, 2, 3, 4].flatMap(i => [s(Zyklus.plus(H, -i), 'Krämpfe', 3), m(Zyklus.plus(H, -i), 1)]), q = R(t, {}, H, 'woche', ST);
+  assert.ok(q.bild.tief); assert.match(q.hinweise.at(-1), /0800/); assert.ok(!r.bild.tief);
+});
