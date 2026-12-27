@@ -32,3 +32,10 @@ test('Das Meer rollt nahtlos: beide Hälften jeder Lage sind gleich', () => {
     for (let i = 0; i + 24 < h.length; i++) assert.ok(Math.abs(h[i] - h[i + 24]) < .11);
   }
 });
+test('Breite Fenster: die Mitte bleibt wie am Handy, nach außen laufen die Wellen aus', () => {
+  const k = W.kamm(1, 1, .5, 3), hub = x => 45 - k(x);
+  assert.ok(hub(-.42) > 10 && hub(-.42) < hub(.2) && hub(-1.04) < hub(-.42)); // kleiner werdende Berge
+  for (let x = -4; x <= 5; x += .02) assert.ok(k(x) > 1 && k(x) < 50);
+  assert.match(W.tag(.5, 1, 1, 3, '', 3.6), /viewBox="0 0 1440 150"/);
+  assert.match(W.meer(4), /viewBox="0 0 3200 200"/);
+});
