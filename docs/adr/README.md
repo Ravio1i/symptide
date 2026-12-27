@@ -17,3 +17,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0011](0011-zusammenhaenge-rechnet-das-geraet.md) | The device computes connections, not the AI | Proposed | [#6](https://github.com/trashures/symptide/issues/6) |
 | [0012](0012-github-actions-deployt.md) | GitHub Actions deploys dev and prod, no longer Cloudflare | Proposed | [#24](https://github.com/trashures/symptide/issues/24) |
 | [0013](0013-repo-in-der-organisation.md) | The repository moves to the organization `trashures` | Proposed |  |
+| [0014](0014-mitteilungen-ueber-web-push.md) | Reminders arrive as encrypted web push, by default without the name of the medicine | Proposed |  |

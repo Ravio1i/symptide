@@ -1238,6 +1238,16 @@ const VERSION = $('meta[name=version]')?.content || '';
 const ez = (attr, text, cap = '', ic = '', kl = '') => `<button type="button" class="ez${kl}" ${attr}><span class="name">${text}${cap ? `<span class="cap">${cap}</span>` : ''}</span>${ic && icon(ic)}</button>`;
 const schalter = (attr, text, an, mehr = '') => `<div class="ez">${mehr ? `<button type="button" class="oeffnet" ${mehr}><span class="name">${text}</span>${icon('re')}</button>` : `<span class="name">${text}</span>`}<button type="button" class="schalter" role="switch" ${attr} aria-checked="${an}" aria-label="${text}"></button></div>`;
 const kStand = () => { const n = db.offen(), da = navigator.onLine; return !n ? T`Alles gespeichert` : n === 1 ? da ? T`1 Änderung wird noch gespeichert` : T`1 Änderung wartet auf Netz` : da ? T`${n} Änderungen werden noch gespeichert` : T`${n} Änderungen warten auf Netz`; };
+// Mitteilungen gelten je Gerät. Was auf dem Sperrbildschirm steht, zeigt der Satz darunter
+function meldeTeil(l) {
+  const cap = t => `<p class="cap">${t}</p>`;
+  if (!Melden.kann()) return cap(T`Sie stehen in der Timeline, wenn du Symptide öffnest.`) + cap(/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? T`Mitteilungen gehen auf dem iPhone nur, wenn Symptide auf dem Home-Bildschirm liegt.` : T`Mitteilungen kann dieser Browser nicht.`);
+  const an = Melden.an(), offen = Melden.offen(), bsp = l[0] ? mittel(l[0]) : 'Magnesium';
+  const wahl = `<div class="ez"><span class="name">${T`Anzeige`}</span><div class="seg sprache" role="group" aria-label="${T`Anzeige`}">${[['0', T`Privat`], ['1', T`Mit Namen`]].map(([k, t]) => `<button type="button" data-meldeart="${k}" aria-pressed="${offen === (k === '1')}"${offen === (k === '1') ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
+  return `<div class="card block">${schalter('data-melden', T`Mitteilungen`, an)}${an ? wahl : ''}</div>`
+    + cap(!an ? T`Damit kommen sie auch, wenn Symptide zu ist.` : offen ? T`Auf dem Sperrbildschirm steht zum Beispiel „${E(bsp)}“.` : T`Auf dem Sperrbildschirm steht nur „Du hast eine Erinnerung“.`)
+    + cap(T`Zugestellt werden sie vom Anbieter deines Browsers, zum Beispiel Apple oder Google. Er sieht, wann eine kommt, aber nicht, was darin steht.`);
+}
 function kontoBlatt(seite = '') {
   B = null; kSeite = seite;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`;
@@ -1249,7 +1259,7 @@ function kontoBlatt(seite = '') {
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
-    return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, `<span class="num um">${x.um}</span> ${E(mittel(x))}`, '', 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}<p class="cap">${T`Sie stehen in der Timeline, wenn du Symptide öffnest. Eine Mitteilung aufs Handy kommt nicht.`}</p>`, '', zurueck);
+    return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, `<span class="num um">${x.um}</span> ${E(mittel(x))}`, '', 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${meldeTeil(l)}`, '', zurueck);
   }
   if (seite === 'merk') {
     const l = M.id ? [] : zuletzt('med', 5);
@@ -1258,7 +1268,7 @@ function kontoBlatt(seite = '') {
     `<button type="button" class="btn" data-merkok${M.name ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="erinnern"'));
   }
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, '', '', ' weg'))}
-  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p></div>`, '', zurueck);
+  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3><p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p></div>`, '', zurueck);
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} am Tag` : '')(Erinnern.liste(meta('erinnern')).length), 're') + schalter('data-freium', T`Frei sprechen`, freiAn()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + (db.ich().unslip ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
@@ -1277,7 +1287,7 @@ blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck'
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
-const drin = async () => { S.da = true; await db.sync(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
+const drin = async () => { S.da = true; await db.sync(); Melden.frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
 const sicher = (k, text) => { if (k.dataset.sicher) return true; k.dataset.sicher = 1; k.querySelector('.name').textContent = text; setTimeout(() => { if (k.isConnected) kontoBlatt(kSeite); }, 5000); return false; };
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
@@ -1309,6 +1319,7 @@ addEventListener('click', async ev => {
     if (!await Schloss.kann()) return toast(T`Dieses Gerät hat keine Bildschirmsperre, die der Browser nutzen kann.`);
     if (!db.ich().name) await db.sync();
     Schloss.ein(await db.passkey(true).catch(e => { if (e.ids) return Schloss.pruefe(e.ids); throw e; }));
+    if (Melden.an() && Melden.offen()) await Melden.ein(false).catch(() => {}); // wer die App verbirgt, will das Mittel nicht auf dem Sperrbildschirm
     kontoBlatt(); $('[data-privat]').focus(); toast(T`Privatmodus ist an`);
   }, T`Das hat nicht geklappt.`);
   else if (d.fzeit) { liesRaeder(); B.dran = B.dran === d.fzeit ? null : d.fzeit; if (B.zeit) { B.zeit = false; freiBlatt(); } else zeigeFrei(); blatt.querySelector(`[data-fzeit="${d.fzeit}"]`).focus(); }
@@ -1386,6 +1397,11 @@ addEventListener('click', async ev => {
   else if (d.pweg) { const alt = perioden()[d.pweg]; db.ergaenze('meta/perioden', { [d.pweg]: null }); zyklusBlatt(); toast(T`Gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/perioden', { [d.pweg]: alt }); if (blatt.open) zyklusBlatt(); }); }
   else if ('ja' in d) { merkePeriode(P.von, P.raum ? P.bis : null); P = null; db.ergaenze('meta/zyklus', { an: true }); }
   else if ('nein' in d) { P = null; db.ergaenze('meta/zyklus', { an: false }); }
+  else if ('melden' in d) versuch(k, async () => {
+    if (Melden.an()) await Melden.aus(); else if (!await Melden.ein()) return toast(T`Dein Gerät lässt keine Mitteilungen zu. Erlaube sie in den Einstellungen.`);
+    kontoBlatt('erinnern'); $('[data-melden]').focus();
+  }, T`Das hat nicht geklappt.`);
+  else if (d.meldeart) versuch(k, async () => { await Melden.ein(d.meldeart === '1'); kontoBlatt('erinnern'); $(`[data-meldeart="${d.meldeart}"]`).focus(); }, T`Das hat nicht geklappt.`);
   else if (d.genommen) beantworte(d.genommen, 'genommen');
   else if (d.spaeter) beantworte(d.spaeter, 'spaeter');
   else if (d.heutenicht) beantworte(d.heutenicht, 'nicht');
@@ -1471,6 +1487,7 @@ blatt.addEventListener('pointerup', zugEnde); blatt.addEventListener('pointercan
 // Bildschirmtastatur: Knopf darüber halten
 visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--tast', Math.max(0, innerHeight - visualViewport.height) + 'px'); document.documentElement.classList.toggle('tippt', innerHeight - visualViewport.height > 120); if (blatt.open) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); });
 
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.da) Melden.frische(); });
 // Die Uhr läuft mit
 let minute = '', tagJetzt = heute();
 setInterval(() => {
@@ -1484,7 +1501,7 @@ setInterval(() => {
 
 async function los() {
   const r = await db.start(() => tuer());
-  if (r) { S.da = true; male(); } else tuer(r !== null);
+  if (r) { S.da = true; male(); Melden.frische(); } else tuer(r !== null);
 }
 // Mit dem Zugangscode geht der Privatmodus aus: Wer ihn braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
 async function oeffneMitCode(code) {

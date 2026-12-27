@@ -16,6 +16,8 @@
   // Mistral für die Mahlzeiten, im kostenlosen Tarif mit Tageskontingent
   "ai": { "binding": "AI" },
   // Spracherkennung beim freien Sprechen: Secret MISTRAL_KEY, je Umgebung eigens im Dashboard hinterlegt. Ohne geht nur Tippen
+  // Jede Minute nachsehen, ob eine Erinnerung fällig ist (src/mitteilung.js)
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   // Dev: dev.symptide.workers.dev, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
   // Umgebung nicht, darum stehen sie hier noch einmal. Ohne UNSLIP_KEY nimmt Dev nichts aus Unslip an
@@ -24,7 +26,8 @@
       "name": "dev",
       "d1_databases": [{ "binding": "DB", "database_name": "symptide-dev", "database_id": "52d7ab8c-a214-4a6f-9063-38c7ea931b8a", "jurisdiction": "eu" }],
       "ratelimits": [{ "name": "BREMSE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
-      "ai": { "binding": "AI" }
+      "ai": { "binding": "AI" },
+      "triggers": { "crons": ["* * * * *"] }
     }
   }
 }

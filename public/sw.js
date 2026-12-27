@@ -1,7 +1,7 @@
 // App-Dateien: erst Netz, sonst Kopie. So kommt jede neue Version sofort an und die App läuft auch offline.
 // Antwortet das Netz 3 Sekunden lang nicht, kommt die Kopie.
 const C = 'symptide-1', GEDULD = 3000;
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/app.css', '/sprache.js', '/englisch.js', '/zyklus.js', '/erinnern.js', '/rueckblick.js', '/daten.js', '/muster.js', '/wissen.js', '/schwanger.js', '/gesagt.js', '/bristol.js', '/fahrt.js', '/wellen.js', '/store.js', '/schloss.js', '/app.js', '/inter.woff2', '/manifest.webmanifest', '/icon-192.png'])).then(() => skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/app.css', '/sprache.js', '/englisch.js', '/zyklus.js', '/erinnern.js', '/rueckblick.js', '/daten.js', '/muster.js', '/wissen.js', '/schwanger.js', '/gesagt.js', '/bristol.js', '/fahrt.js', '/wellen.js', '/store.js', '/melden.js', '/schloss.js', '/app.js', '/inter.woff2', '/manifest.webmanifest', '/icon-192.png'])).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -14,4 +14,13 @@ self.addEventListener('fetch', e => {
   e.waitUntil(netz.catch(() => {}));
   const warte = new Promise(f => setTimeout(f, GEDULD)).then(kopie);
   e.respondWith(Promise.race([netz.catch(async () => await kopie() || Response.error()), warte.then(k => k || netz)]).catch(() => Response.error()));
+});
+// Mitteilung zu einer Erinnerung. Safari verlangt, dass jede sichtbar wird, darum kommt auch ohne lesbaren Inhalt eine
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch (_) {}
+  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: 'erinnerung', renotify: true, icon: '/icon-192.png' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : clients.openWindow('/')));
 });
