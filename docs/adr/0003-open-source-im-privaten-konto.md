@@ -1,6 +1,6 @@
 # ADR-0003: Das Repo wird Open Source mit Sponsoring und bleibt im privaten Konto
 
-Status: **Angenommen** · 2026-12-25 · Issue [#1](https://github.com/trashures/symptide/issues/1)
+Status: **Angenommen** · 2026-12-25 · Issue [#1](https://github.com/trashures/symptide/issues/1) · Ort ersetzt durch [ADR-0013](0013-repo-in-der-organisation.md)
 
 ## Kontext
 
