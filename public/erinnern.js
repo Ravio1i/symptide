@@ -1,6 +1,7 @@
 // Erinnerungen an Mittel und an alles andere. Gespeichert in meta/erinnern, je Kennung
-// { name, dose, art, um, zeiten: ['08:00', …] oder stunden: { alle, von, bis }, ab, heute: { tag, um, aus, fertig, bis } }
+// { name, dose, art, um, zeiten: ['08:00', …] oder stunden: { alle, von, bis }, tage, am, ab, heute: { tag, um, aus, fertig, bis } }
 // art 'frei' ist kein Mittel und wird nur abgehakt. um ist die erste Uhrzeit, ältere Einträge haben nur sie.
+// tage: nur an diesen Wochentagen (0 ist Sonntag). am: nur einmal an diesem Tag, danach bleibt sie stehen, bis sie beantwortet ist.
 // ab: seit wann es sie so gibt, damit eine um 15 Uhr angelegte für 8 Uhr erst morgen kommt.
 // heute gilt nur für diesen Tag: aus für die ganze Erinnerung, fertig (abgehakt) und bis (Später) nur für die Uhrzeit um
 globalThis.Erinnern = (() => {
@@ -26,13 +27,14 @@ globalThis.Erinnern = (() => {
     }
     return weg;
   }
+  const EINMAL = /^\d{4}-\d\d-\d\d$/;
   // Was jetzt dran ist, um sagt welche Uhrzeit, seit ab wann. Je Mittel höchstens eine: Ist die nächste Uhrzeit da, ist die vorige überholt
   function faellig(meta, log, jetzt = new Date()) {
     const tag = Z.tag(jetzt), je = new Map();
-    for (const x of liste(meta)) { const k = x.art === 'frei' ? 'frei ' + x.id : 'med ' + gleich(x.name); je.set(k, [...(je.get(k) || []), ...zeiten(x).map(um => ({ ...x, um, wann: am(tag, um) }))]); }
+    for (const x of liste(meta)) { if (x.tage?.length && !x.tage.includes(Z.datum(tag).getDay())) continue; const einmal = EINMAL.test(x.am), k = einmal ? 'einmal ' + x.id : x.art === 'frei' ? 'frei ' + x.id : 'med ' + gleich(x.name); je.set(k, [...(je.get(k) || []), ...zeiten(x).map(um => ({ ...x, um, wann: am(einmal ? x.am : tag, um) }))]); }
     return [...je.values()].flatMap(plan => {
       plan.sort((a, b) => a.wann - b.wann);
-      const i = plan.findLastIndex(p => p.wann <= jetzt), x = plan[i]; if (!x || x.ab && new Date(x.ab) > x.wann || x.art !== 'frei' && erledigt(plan, schon(log, x.name, tag)).has(i)) return [];
+      const i = plan.findLastIndex(p => p.wann <= jetzt), x = plan[i]; if (!x || x.ab && new Date(x.ab) > x.wann || x.art !== 'frei' && (x.am ? log.some(e => e.kind === 'med' && gleich(e.name) === gleich(x.name) && new Date(e.t) >= am(x.am, '00:00')) : erledigt(plan, schon(log, x.name, tag)).has(i))) return [];
       const h = x.heute?.tag === tag ? x.heute : {}; if (h.aus) return [];
       if (h.um && h.um !== x.um) return [{ ...x, seit: x.wann }]; // die Antwort galt einer früheren Uhrzeit
       return h.fertig || h.bis && new Date(h.bis) > jetzt ? [] : [{ ...x, seit: h.bis ? new Date(h.bis) : x.wann }];

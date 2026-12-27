@@ -67,3 +67,14 @@ test('Mehrere Uhrzeiten in einer Erinnerung: Ein Eintrag erledigt eine, Freies z
   // Dasselbe Mittel in zwei Erinnerungen, durcheinander angelegt
   assert.equal(R.faellig({ x: { name: 'A', zeiten: ['08:00', '20:00'] }, y: { name: 'a', zeiten: ['13:00'] } }, [], um(14))[0].id, 'y');
 });
+test('Nur an bestimmten Wochentagen', () => {
+  const m = { a: { name: 'Dehnen', art: 'frei', zeiten: ['08:00'], tage: [1, 3] } }; // 27.12.2026 ist ein Sonntag
+  assert.deepEqual([27, 28, 29, 30].map(t => da(m, [], um(9, 0, t)).length), [0, 1, 0, 1]);
+});
+test('Nur einmal: erst an ihrem Tag, bleibt danach stehen, ein Eintrag erledigt sie für immer', () => {
+  const frei = { a: { name: 'Rezept', art: 'frei', zeiten: ['09:00'], am: '2026-12-28' } }, med = { a: { name: 'Testmittel', zeiten: ['09:00'], am: '2026-12-28' } };
+  assert.deepEqual(da(frei, [], um(10)), []); assert.deepEqual(da(frei, [], um(8, 59, 28)), []); assert.deepEqual(da(frei, [], um(9, 0, 28)), ['a']); assert.deepEqual(da(frei, [], um(7, 0, 30)), ['a']);
+  // „Heute nicht“ heißt hier: morgen wieder
+  const h = { a: { ...frei.a, heute: { tag: '2026-12-28', um: '09:00', aus: true } } }; assert.deepEqual(da(h, [], um(12, 0, 28)), []); assert.deepEqual(da(h, [], um(12, 0, 29)), ['a']);
+  assert.deepEqual(da(med, [nahm(9)], um(10, 0, 28)), ['a']); assert.deepEqual(da(med, [nahm(8, 0, 'Testmittel', 28)], um(10, 0, 28)), []); assert.deepEqual(da(med, [nahm(8, 0, 'Testmittel', 28)], um(10, 0, 30)), []);
+});
