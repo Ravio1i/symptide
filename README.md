@@ -8,6 +8,7 @@ Symptome, Gefühle, Medikamente, Stuhlgang, Mahlzeiten und Sex auf einem Zeitstr
 
 - `public/` App ohne Build-Schritt, `src/worker.js` Server
 - `public/zyklus.js` Phasenrechnung (Eisprung etwa 14 Tage vor der nächsten Periode, Länge aus den letzten Zyklen). Eine Schätzung, nicht zur Verhütung
+- `public/rueckblick.js` zählt Woche und Zyklus aus. `zeilen` und `ausblick` dürfen an die KI, `bild` ist nur für die Zeichnung in der App
 - `public/muster.js` sucht Zusammenhänge zwischen allen Arten von Einträgen für den Rückblick (gleicher Tag, Tag danach, bis 12 Stunden nach Essen oder Medikament, Zyklus, Wochentag, Tageszeit). Läuft nur auf dem Gerät, nichts davon geht an die KI. Regeln gegen Zufallsfunde stehen in ADR-0011
 - `public/daten.js` Auswahl, Farben, Texte. `public/bristol.js` wird mit `node werkzeug/bristol.mjs > public/bristol.js` gebaut
 - `public/wellen.js` zeichnet die Wellen der Timeline: eine je Tag und das Meer unter „Jetzt“

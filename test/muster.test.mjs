@@ -55,6 +55,10 @@ test('Zeiten vor einer Schwangerschaft zählen danach nicht mit', () => {
   const l = reihe(80, i => i % 5 ? [iss(i, 9, 'Brot')] : [iss(i, 9, 'Milch'), s(i, 13, 'Blähbauch')]);
   assert.deepEqual(suche(l, { zeiten: [{ beginn: tag(20) }] }), []);
 });
+test('Der Zeitraum steht ehrlich dabei', () => {
+  assert.equal(M.seit([iss(179, 9, 'Brot')], H, []), null); assert.equal(M.seit([iss(30, 9, 'Brot')], H, []), tag(30));
+  assert.equal(M.seit([iss(100, 9, 'Brot'), iss(15, 9, 'Brot')], H, [{ beginn: tag(20) }]), tag(15));
+});
 test('Nichts davon steht in den Zeilen für die KI', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(app, /z = \[\.\.\.r\.zeilen, \.\.\.r\.ausblick\]/); assert.doesNotMatch(readFileSync(new URL('../public/rueckblick.js', import.meta.url), 'utf8'), /Muster/);

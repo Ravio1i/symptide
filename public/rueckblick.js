@@ -44,15 +44,30 @@ globalThis.Rueckblick = (() => {
       for (const [k, text] of [[1, T`An mehreren Tagen sehr harter Stuhlgang: Hält das an, lass es ärztlich abklären.`], [7, T`An mehreren Tagen flüssiger Stuhlgang: Hält das an, lass es ärztlich abklären.`]]) if (new Set(stuhl.filter(e => e.typ === k).map(e => e.tag)).size >= MIN) hinweise.push(text);
     }
     const tief = {}; for (const e of zwischen(Z.plus(heute, -13), heute)) if (e.kind === 'stimmung') (tief[e.tag] ||= []).push(e.level);
-    if (Object.values(tief).filter(x => schnitt(x) <= 2).length >= 5) hinweise.push(T`Deine Stimmung war zuletzt an vielen Tagen niedrig. Du musst damit nicht allein bleiben: Sprich mit jemandem, dem du vertraust, oder in einer ärztlichen Praxis. Die Telefonseelsorge ist rund um die Uhr kostenlos da: 0800 1110111.`);
-    let zyklen = 0;
+    const niedrig = Object.values(tief).filter(x => schnitt(x) <= 2).length >= 5; // dieser Hinweis steht immer zuletzt
+    if (niedrig) hinweise.push(T`Deine Stimmung war zuletzt an vielen Tagen niedrig. Du musst damit nicht allein bleiben: Sprich mit jemandem, dem du vertraust, oder in einer ärztlichen Praxis. Die Telefonseelsorge ist rund um die Uhr kostenlos da: 0800 1110111.`);
+    let zyklen = 0; const vor = [];
     if (art === 'zyklus') {
       const wochen = Z.starts(perioden).filter(x => x <= heute).map(x => zwischen(Z.plus(x, -7), Z.plus(x, -1))).filter(w => aktiv(w) >= 2).slice(-6), m = {};
       zyklen = wochen.length;
       if (zyklen >= 2) for (const w of wochen) for (const x of symptome(w)) m[x.name] = (m[x.name] || 0) + 1;
-      for (const [name, z] of Object.entries(m).sort((x, y) => y[1] - x[1])) if (z >= 2 && z * 2 >= zyklen && ausblick.length < 5) ausblick.push(T`${nenne(name)}: in ${z} von ${zyklen} Zyklen in der Woche vor der Periode`);
+      for (const [name, z] of Object.entries(m).sort((x, y) => y[1] - x[1])) if (z >= 2 && z * 2 >= zyklen && ausblick.length < 5) vor.push({ name, da: wochen.map(w => w.some(e => e.kind === 'symptom' && e.name === name)), zahl: z }) && ausblick.push(T`${nenne(name)}: in ${z} von ${zyklen} Zyklen in der Woche vor der Periode`);
     }
-    return { start, n, aktiv: aktiv(l), wenig: aktiv(l) < MIN, zeilen, hier, ausblick, hinweise, zyklen };
+    // Dasselbe für die Zeichnung in der App, geht nie an die KI. Je Tag: 0 nichts davon, 1 bis 3 stärkste Stufe, null ohne jeden Eintrag
+    function bild() {
+      const tage = Array.from({ length: n }, (_, i) => Z.plus(start, i)), da = new Set(l.map(e => e.tag)), max = (name, t) => Math.max(0, ...l.filter(e => e.kind === 'symptom' && e.name === name && e.tag === t).map(e => e.level || 1));
+      const vorher = art === 'woche' ? zwischen(Z.plus(start, -7), Z.plus(start, -1)) : [], alt = symptome(vorher), fair = aktiv(vorher) >= MIN && aktiv(vorher) >= aktiv(l) - 1; // sonst sähe weniger Eintragen aus wie weniger Beschwerden
+      const st = l.filter(e => e.kind === 'stimmung').map(e => e.level), sv = vorher.filter(e => e.kind === 'stimmung').map(e => e.level), stuhl = {}, med = new Map();
+      for (const e of l) { if (e.kind === 'stuhl') stuhl[e.typ] = (stuhl[e.typ] || 0) + 1; if (e.kind === 'med') med.set(e.name, (med.get(e.name) || new Set()).add(e.tag)); }
+      const d = st.length >= MIN && sv.length >= MIN ? schnitt(st) - schnitt(sv) : null;
+      return {
+        tage: tage.map(tag => ({ tag, da: da.has(tag), laune: l.findLast(e => e.kind === 'stimmung' && e.tag === tag)?.level || null, l: l.filter(e => e.tag === tag && ['symptom', 'stimmung', 'stuhl'].includes(e.kind)) })),
+        symptome: s.map(x => ({ name: x.name, zahl: x.tage.size, stark: x.stark.size, davor: fair ? alt.find(y => y.name === x.name)?.tage.size || 0 : null, tage: tage.map(t => da.has(t) ? max(x.name, t) : null) })),
+        stimmung: st.length >= MIN ? Math.round(schnitt(st)) : null, trend: d === null ? null : d > .4 ? 1 : d < -.4 ? -1 : 0,
+        med: [...med].map(([name, t]) => ({ name, zahl: t.size })), stuhl: Object.values(stuhl).reduce((a, b) => a + b, 0), typ: Object.entries(stuhl).sort((x, y) => y[1] - x[1])[0]?.[0], vor, tief: niedrig,
+      };
+    }
+    return { start, n, aktiv: aktiv(l), wenig: aktiv(l) < MIN, zeilen, hier, ausblick, hinweise, zyklen, bild: bild() };
   };
   function gemeinsam([a, b]) { return [...a.tage].filter(t => b.tage.has(t)).length; }
 })();
