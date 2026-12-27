@@ -28,6 +28,8 @@ globalThis.DATEN = {
   // Welche Seiten sind an? aus ist meta/seiten, etwa { essen: false }. Die vordere bleibt immer
   an: aus => DATEN.seiten.map((_, i) => i).filter(i => !i || aus?.[DATEN.seiten[i][2]] !== false),
   // Die nächste eingeschaltete Seite in Drehrichtung r
+  // Pfeiltasten am Computer: rechts dreht weiter wie Wischen nach links. Mit Alt, Strg oder Cmd gehören sie dem Browser
+  pfeil: e => e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : { ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0,
   weiter: (n, r, aus) => { const l = DATEN.an(aus), i = Math.max(0, l.indexOf(n)); return l[(i + r + l.length) % l.length]; },
   // Wo ein Eintrag auf einer gedrehten Seite steht: 'k' links, 'g' rechts, '' nur als Punkt auf der Linie
   ort: (e, n) => [null,

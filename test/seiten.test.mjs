@@ -32,3 +32,10 @@ test('Abgeschaltete Seiten werden beim Drehen übersprungen, die vordere bleibt'
   assert.equal(D.weiter(2, 1, { medizin: false }), 1);
   assert.equal(D.weiter(0, 1, { essen: false, medizin: false, stimmung: false }), 0);
 });
+test('Pfeiltasten drehen in beide Richtungen, Tastenkürzel des Browsers bleiben frei', () => {
+  assert.equal(D.pfeil({ key: 'ArrowRight' }), 1);
+  assert.equal(D.pfeil({ key: 'ArrowLeft' }), -1);
+  for (const key of ['ArrowUp', 'ArrowDown', 'Enter', 'a']) assert.equal(D.pfeil({ key }), 0, key);
+  // Alt und Pfeil links ist im Browser „Zurück“, gehaltene Tasten drehen nur einmal
+  for (const k of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'repeat']) assert.equal(D.pfeil({ key: 'ArrowLeft', [k]: true }), 0, k);
+});
