@@ -78,7 +78,7 @@ jobs:
           STRENG: ${{ github.event_name != 'pull_request' }}
         run: |
           status=0
-          for ordner in . werkzeug/release; do
+          for ordner in . deploy/release-tools; do
             echo "::group::$ordner"
             if ! (cd "$ordner" && npm audit --package-lock-only --audit-level=high); then
               status=1

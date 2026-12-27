@@ -1,24 +1,16 @@
-# Release von Hand, wie bei Trashures: semantic-release liest die Commits seit dem letzten Tag und wählt die Version
-# (fix = Patch, feat = Minor, `feat!:` oder `BREAKING CHANGE:` im Text = Major), setzt den Tag vX.Y.Z und legt das
-# GitHub-Release mit der Änderungsliste an. Auf main wird nichts zurückgeschrieben, der Tag ist die Version.
-# Danach schreibt werkzeug/live.sh den Stand des Tags mit eingetragener Version auf den Branch `live`, den Cloudflare
-# auf Prod stellt. Dev bekommt jede Änderung auf main sofort.
-# Mit dry_run zeigt der Lauf nur die nächste Version und die Liste.
-# `live_for_tag` (z. B. v1.0.0) macht kein Release, sondern stellt `live` auf einen vorhandenen Tag: zurück auf eine
-# frühere Version oder ein zweiter Versuch, falls nur der letzte Schritt gescheitert ist.
+# Release von Hand (Actions > release > Run workflow), wie bei Trashures: semantic-release liest die Commits seit der
+# letzten Version, bestimmt die nächste (feat = minor, fix = patch, feat! = major), setzt den Tag vX.Y.Z und schreibt die
+# Release-Notizen. Ins Repo wird nichts zurückgeschrieben, der Tag ist die Version.
+# Auf Produktion geht die Version erst, wenn die Repo-Variable PROD_ENABLED auf true steht.
 name: release
 
 on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Probelauf: nur nächste Version und Änderungsliste zeigen"
+        description: "Nur zeigen: nächste Version und Notizen, nichts anlegen"
         type: boolean
         default: false
-      live_for_tag:
-        description: "Nur einen vorhandenen Tag live stellen, z. B. v1.0.0 (kein neues Release)"
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -33,64 +25,47 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - name: Nur von main
         env:
           REF: ${{ github.ref }}
-          TAG: ${{ inputs.live_for_tag }}
-          DRY_RUN: ${{ inputs.dry_run }}
-        run: |
-          if [ "$REF" != refs/heads/main ]; then echo "::error::Releases gibt es nur von main"; exit 1; fi
-          if [ -n "$TAG" ] && [ "$DRY_RUN" = true ]; then echo "::error::live_for_tag stellt wirklich live, dry_run abwählen"; exit 1; fi
-
-      # Ganze Geschichte und Tags, damit semantic-release das letzte Release findet
+        run: '[ "$REF" = refs/heads/main ] || { echo "::error::Releases gibt es nur von main, dieser Lauf ist auf $REF"; exit 1; }'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-
+      # semantic-release 26 braucht Node 26.13 oder neuer
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version-file: .node-version
-
-      - name: Tests
-        if: inputs.live_for_tag == ''
-        run: npm test
-
-      # semantic-release 26 braucht Node 26
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        if: inputs.live_for_tag == ''
         with:
           node-version: "26"
-
-      # Der Job darf schreiben, darum genau die Fassungen der Lockdatei und keine Installationsskripte
       - name: semantic-release installieren
-        if: inputs.live_for_tag == ''
         run: |
-          cp werkzeug/release/package.json werkzeug/release/package-lock.json .
+          cp deploy/release-tools/package.json deploy/release-tools/package-lock.json .
           npm ci --ignore-scripts --no-audit --no-fund
 
-      # Neu ist der Tag, den es nach dem Lauf gibt und vorher nicht
       - name: Release
         id: release
-        if: inputs.live_for_tag == ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
         run: |
           before=$(git tag -l 'v*' | sort)
-          # DRY_RUN ist leer oder --dry-run, darum ohne Anführungszeichen
-          npx semantic-release $DRY_RUN
+          # DRY_RUN ist leer oder --dry-run und bleibt deshalb ohne Anführungszeichen
+          npx --no-install semantic-release $DRY_RUN
+          [ -z "$DRY_RUN" ] || exit 0
           git fetch --tags --force --quiet
           tag=$(comm -13 <(echo "$before") <(git tag -l 'v*' | sort) | head -n1)
-          if [ -n "$tag" ] && [ -z "$DRY_RUN" ]; then
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
-            echo "Release $tag" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Kein neues Release (Probelauf oder nichts Neues seit dem letzten Tag)" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "${tag:-Keine neue Version: seit der letzten gab es nichts mit feat oder fix.}" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Live stellen
-        if: inputs.live_for_tag != '' || steps.release.outputs.tag != ''
-        env:
-          TAG: ${{ inputs.live_for_tag || steps.release.outputs.tag }}
-        run: werkzeug/live.sh "$TAG"
+  # Ein Tag, den semantic-release mit dem GITHUB_TOKEN setzt, startet keinen anderen Workflow. Deshalb geht es hier weiter.
+  prod:
+    needs: release
+    if: needs.release.outputs.tag != '' && vars.PROD_ENABLED == 'true'
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: prod
+      ref: ${{ needs.release.outputs.tag }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

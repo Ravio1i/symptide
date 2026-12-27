@@ -1,5 +1,5 @@
 {
-  "name": "symptide-release",
+  "name": "symptide-release-tools",
   "private": true,
   "description": "semantic-release für .github/workflows/release.yml, mit eigener Lockdatei. Fassungen wie bei Trashures",
   "devDependencies": {

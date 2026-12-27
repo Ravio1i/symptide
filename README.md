@@ -22,17 +22,37 @@ Symptome, Gefühle, Medikamente, Stuhlgang, Mahlzeiten und Sex auf einem Zeitstr
 - Die Timeline lässt sich um die Zeitlinie drehen (seitlich wischen oder die Spaltenköpfe antippen). Vorn steht alles, die anderen Seiten zeigen je eine Dimension links und rechts: Essen und Trinken, Medizin und Verdauung, Stimmung und Gefühl. Alles andere bleibt als Punkt auf der Linie. Welche Art wohin gehört, steht in `DATEN.seiten` und `DATEN.ort`. Die gedrehten Seiten lassen sich in den Einstellungen einzeln abschalten (`meta/seiten`, etwa `{ essen: false }`)
 - Zuletzt Gegessenes und Genommenes kommt aus den Einträgen selbst, dafür gibt es keinen eigenen Speicher
 - `npm run dev` startet lokal, `npm test` prüft Zyklus, Schwangerschaft, Rückblick, Wissen, Sprache und Server
-- Zwei Umgebungen in `wrangler.jsonc`, veröffentlicht von Cloudflare Workers Builds, jeweils erst nach bestandenem `npm test`:
-  - **Dev** `dev.symptide.workers.dev`: jede Änderung auf `main`, sofort. Worker `dev`, Deploy command `npm run deploy:dev`, eigene Datenbank `symptide-dev`, nur erfundene Einträge. Die App heißt dort „Symptide Dev“
-  - **Prod** `app.symptide.workers.dev`: der Branch `live`, also nur nach einem Release. Worker `app`, Deploy command `npx wrangler deploy`, Datenbank `symptide` mit den echten Einträgen. Von Hand: `npm run deploy`
-  - Vorschau für andere Zweige ist aus. Tabellen legt der Server selbst an
-- Release: GitHub, Actions, Workflow `release`, Run workflow. semantic-release liest die Commits seit dem letzten Tag (Conventional Commits, siehe `CLAUDE.md`), setzt den Tag `vX.Y.Z` und legt das GitHub-Release mit Änderungsliste an. `dry_run` zeigt nur, was käme. Danach schreibt `werkzeug/live.sh` den Stand mit eingetragener Version auf den Branch `live`, Cloudflare stellt ihn auf Prod. Die App zeigt sie unten in den Einstellungen. Zurück auf eine frühere Version: `live_for_tag` mit deren Tag
+- Zwei Umgebungen in `wrangler.jsonc`, Tabellen legt der Server selbst an. Online stellen: siehe „Versionen und Deployments“
 - Bindungen nur in `wrangler.jsonc` ändern, neue Bindungen auch unter `env.dev`, das nächste Veröffentlichen überschreibt Änderungen im Dashboard
 - Anmeldung: Wer die App nutzt, steht nur in der Tabelle `personen`, nie im Repo: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 des Startcodes, base64url>')`. Das wirkt sofort, ohne Release. Der Startcode geht genau einmal und wird dabei durch einen eigenen Code ersetzt, danach reicht ein Passkey. Code verloren: Zeile der Person in `codes` löschen und in `personen` einen neuen `start` eintragen. Lokal geht das mit `npx wrangler d1 execute DB --local --command "…"`
 - Einträge aus der Rücken-App Unslip kommen über `POST /api/unslip` mit einem Schlüssel (Secret `UNSLIP_KEY`, gleicher Wert wie `SYMPTIDE_KEY` in Unslip). Er darf nur `log/unslip-…` der Person mit `unslip = 1` in `personen` schreiben und löschen, lesen darf er nichts. Schmerz wird zum Symptom „Rückenschmerzen“, Einheiten bekommen die Art `unslip`. In den Einstellungen abschaltbar (`meta/unslip` `an`): Dann nimmt der Server nichts an und die App blendet Vorhandenes aus. Ganz abschalten: Secret löschen
 - Gesundheitsdaten und Codes gehören nicht in dieses Repository
 
 Schrift: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), auf deutsche Zeichen und die Stärken 500 bis 600 verkleinert. Icons: `node werkzeug/icons.mjs`.
+
+## Versionen und Deployments
+
+**Übergang:** Bis „Einmal einrichten“ erledigt ist ([#24](https://github.com/Ravio1i/symptide/issues/24)), stellt noch Cloudflare Workers Builds jeden Commit auf `main` auf dev, und ein Release setzt nur Tag und Notizen.
+
+| Umgebung | Adresse | Was dort läuft |
+|---|---|---|
+| dev | https://dev.symptide.workers.dev | jeder Merge auf `main`, Datenbank `symptide-dev`, nur erfundene Einträge. Die App heißt dort „Symptide Dev“ |
+| prod | https://app.symptide.workers.dev | nur Versionen `vX.Y.Z`, Datenbank `symptide`, echte Einträge |
+
+- GitHub Actions deployt beides nach bestandenem `npm test` und prüft danach, ob die neue Version läuft.
+- Release: Actions > `release` > Run workflow. semantic-release liest die Commits seit dem letzten Tag (Conventional Commits, siehe `CLAUDE.md`), setzt den Tag und schreibt die Notizen. Mit `dry_run` zeigt es nur die nächste Version. Auf prod geht es erst, wenn die Repo-Variable `PROD_ENABLED` auf `true` steht.
+- Zurückrollen: Actions > `deploy` > `prod` mit einer älteren Version. Die Datenbank geht dabei nicht zurück, Tabellen deshalb nur ergänzen.
+- Welche Version läuft, steht unten in den Einstellungen und unter `/version.json`. Eingetragen wird sie erst beim Deploy (`deploy/stand.sh`). Notfalls von Hand: `npm run deploy`, dann ohne Version.
+
+### Einmal einrichten
+
+In dieser Reihenfolge, damit nie beide Wege zugleich deployen:
+
+1. Repo-Secret `CLOUDFLARE_API_TOKEN`, nur für dieses Cloudflare-Konto, mit den Rechten Workers Editor und D1 Write
+2. Im Cloudflare-Dashboard bei den Workern `dev` und `app` unter Settings > Builds die Verbindung zum Repo trennen
+3. Repo-Variable `DEV_ENABLED` auf `true` setzen, Actions > `deploy` > `dev` starten und den Stand prüfen
+4. Repo-Variable `PROD_ENABLED` auf `true` setzen, danach ein Release starten
+5. Aufräumen: Branch `live` samt seiner Regel, `werkzeug/dev.sh`, `deploy:dev` in `package.json` und `.node-version` löschen
 
 ## Mitmachen
 

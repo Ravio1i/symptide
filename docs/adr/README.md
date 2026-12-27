@@ -15,3 +15,4 @@ Kurz, eine Seite pro Entscheidung. Neue ADR: `vorlage.md` kopieren, nächste fre
 | [0009](0009-lizenz-agpl.md) | Symptide steht unter der AGPL-3.0 | Vorgeschlagen | [#1](https://github.com/Ravio1i/symptide/issues/1) |
 | [0010](0010-privatmodus-als-sichtschutz.md) | Der Privatmodus ist ein Sichtschutz auf dem Gerät, keine Verschlüsselung | Vorgeschlagen |  |
 | [0011](0011-zusammenhaenge-rechnet-das-geraet.md) | Zusammenhänge rechnet das Gerät aus, nicht die KI | Vorgeschlagen | [#6](https://github.com/Ravio1i/symptide/issues/6) |
+| [0012](0012-github-actions-deployt.md) | GitHub Actions deployt dev und prod, nicht mehr Cloudflare | Vorgeschlagen | [#24](https://github.com/Ravio1i/symptide/issues/24) |

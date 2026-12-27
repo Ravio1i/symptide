@@ -1,41 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const wurzel = join(import.meta.dirname, '..');
 
-test('live.sh trägt die Version ein, lässt nur die Workflows weg und kann zurück', t => {
-  const d = mkdtempSync(join(tmpdir(), 'release-')); t.after(() => rmSync(d, { recursive: true }));
-  const fern = join(d, 'fern.git'), hier = join(d, 'hier');
-  const umgebung = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
-  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: hier, env: umgebung, encoding: 'utf8' });
-  const live = tag => spawnSync('bash', [join(wurzel, 'werkzeug/live.sh'), tag], { cwd: hier, env: umgebung, encoding: 'utf8' });
-  mkdirSync(hier); execFileSync('git', ['init', '-q', '--bare', fern], { env: umgebung });
-  git('init', '-q', '-b', 'main'); git('remote', 'add', 'origin', fern);
-  for (const p of ['public/index.html', 'public/app.js']) cpSync(join(wurzel, p), join(hier, p));
-  const seite = join(hier, 'public/index.html');
-  writeFileSync(seite, readFileSync(seite, 'utf8').replace(/(name="version" content=")[^"]*/, '$1')); // auf live schon eingetragen
-  for (const o of ['scripts', 'workflows']) { mkdirSync(join(hier, '.github', o), { recursive: true }); writeFileSync(join(hier, '.github', o, 'x'), ''); }
-  git('add', '.'); git('commit', '-qm', 'feat: eins'); git('tag', 'v1.0.0');
-  git('commit', '-q', '--allow-empty', '-m', 'fix: zwei'); git('tag', 'v1.0.1');
+test('stand.sh trägt die Version ein und benennt nur Dev um', t => {
+  const d = mkdtempSync(join(tmpdir(), 'stand-')); t.after(() => rmSync(d, { recursive: true }));
+  const dateien = ['index.html', 'manifest.webmanifest'], lies = p => readFileSync(join(d, 'public', p), 'utf8');
+  const stand = (...a) => spawnSync('bash', [join(wurzel, 'deploy/stand.sh'), ...a], { cwd: d, encoding: 'utf8' });
+  const frisch = () => { mkdirSync(join(d, 'public'), { recursive: true }); for (const p of dateien) cpSync(join(wurzel, 'public', p), join(d, 'public', p)); };
 
-  const vorher = readFileSync(join(hier, 'public/index.html'), 'utf8');
-  for (const v of ['1.0.0', '1.0.1', '1.0.0']) {
-    const r = live('v' + v); assert.equal(r.status, 0, r.stderr);
-    git('fetch', '-q', 'origin', 'live');
-    assert.equal(git('show', 'FETCH_HEAD:public/index.html'), vorher.replace('name="version" content=""', `name="version" content="${v}"`));
-    assert.deepEqual(git('ls-tree', '-r', '--name-only', 'FETCH_HEAD').trim().split('\n'), ['.github/scripts/x', 'public/app.js', 'public/index.html']);
-  }
-  assert.equal(git('rev-list', '--count', 'FETCH_HEAD').trim(), '3');
-  assert.equal(git('status', '--porcelain'), '');
-  assert.notEqual(live('v9.9.9').status, 0);
-  assert.notEqual(live('main').status, 0);
+  frisch(); const [seite, manifest] = dateien.map(lies);
+  const mit = v => seite.replace('name="version" content=""', `name="version" content="${v}"`);
+  let r = stand('prod', '1.3.0'); assert.equal(r.status, 0, r.stderr);
+  assert.equal(lies('index.html'), mit('1.3.0')); assert.equal(lies('manifest.webmanifest'), manifest);
+  assert.deepEqual(JSON.parse(lies('version.json')), { version: '1.3.0' });
+  assert.notEqual(stand('prod', '1.3.0').status, 0, 'ein zweites Mal fehlt die leere Stelle');
+
+  frisch(); r = stand('dev', '1.3.0-dev+43dbb1b'); assert.equal(r.status, 0, r.stderr);
+  assert.equal(lies('index.html'), mit('1.3.0-dev+43dbb1b').replace('<title>Symptide<', '<title>Symptide Dev<').replace('-title" content="Symptide"', '-title" content="Symptide Dev"'));
+  assert.equal(JSON.parse(lies('manifest.webmanifest')).name, 'Symptide Dev');
+  assert.equal(JSON.parse(lies('version.json')).version, '1.3.0-dev+43dbb1b');
+
+  frisch();
+  for (const a of [[], ['prod'], ['live', '1.0.0'], ['prod', '"><b>']]) assert.notEqual(stand(...a).status, 0, a.join(' '));
+  assert.equal(lies('index.html'), seite);
 });
 
-// Prod baut vom Branch live und lässt dort dieselben Tests laufen. Den Workflow-Ordner gibt es da nicht
 const titel = join(wurzel, '.github/scripts/pr-title.sh');
 test('PR-Titel: nur Conventional Commits', () => {
   const ok = TITLE => spawnSync('bash', [titel], { env: { ...process.env, TITLE } }).status === 0;
