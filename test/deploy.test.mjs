@@ -16,6 +16,10 @@ test('Ein Push in einem Fork deployt nicht', () => {
   assert.match(lies('deploy.yml'), /^    if: github\.event_name == 'workflow_dispatch' \|\| !github\.event\.repository\.fork$/m);
 });
 
+test('Dev wird unter dev.sympti.de geprüft', () => {
+  assert.match(lies('_deploy.yml'), /url=https:\/\/dev\.sympti\.de; umgebung=dev/);
+});
+
 test('Nach einem Deploy auf Prod werden beide Adressen geprüft, solange die alte noch an ist', () => {
   const zeile = lies('_deploy.yml').split('\n').find(z => z.trim().startsWith('prod) '));
   assert.match(zeile, /url="https:\/\/app\.symptide\.workers\.dev https:\/\/app\.sympti\.de"/);

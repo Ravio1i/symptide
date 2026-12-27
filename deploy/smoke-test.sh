@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prüft nach einem Deploy, ob wirklich diese Version läuft: Startseite, /version.json und ob die API ohne
 # Anmeldung mit 401 antwortet (davor hat sie die Tabellen in der Datenbank geprüft).
-#   deploy/smoke-test.sh https://dev.symptide.workers.dev 0.3.0-dev+43dbb1b
+#   deploy/smoke-test.sh https://dev.sympti.de 0.3.0-dev+43dbb1b
 # Wiederholt eine Weile, weil eine neue Domain und der Cache am Rand etwas brauchen.
 set -euo pipefail
 base=${1:?Aufruf: smoke-test.sh <Adresse> <Version>}; base=${base%/}

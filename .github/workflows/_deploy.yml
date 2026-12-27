@@ -42,7 +42,7 @@ jobs:
           stop() { echo "::error::$1"; exit 1; }
           [ "$REF" = refs/heads/main ] || stop "Deployt wird nur von main, dieser Lauf ist auf $REF"
           case "$ZIEL" in
-            dev) [ -z "$TAG" ] || stop "dev bekommt immer den Stand von main, keinen Tag"; url=https://dev.symptide.workers.dev; umgebung=dev ;;
+            dev) [ -z "$TAG" ] || stop "dev bekommt immer den Stand von main, keinen Tag"; url=https://dev.sympti.de; umgebung=dev ;;
             prod) [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "prod gibt es nur mit einer Version vX.Y.Z"; url="https://app.symptide.workers.dev https://app.sympti.de"; umgebung= ;;
             *) stop "Unbekannte Umgebung $ZIEL" ;;
           esac
