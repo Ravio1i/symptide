@@ -38,7 +38,7 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 | prod | https://app.symptide.workers.dev | only versions `vX.Y.Z`, database `symptide`, real entries |
 
 - GitHub Actions deploys both once `npm test` passes, then checks that the new version is running.
-- Release: Actions > `release` > Run workflow. semantic-release reads the commits since the last tag (Conventional Commits, see `CLAUDE.md`), sets the tag and writes the notes. With `dry_run` it only shows the next version. It only goes to prod once the repository variable `PROD_ENABLED` is set to `true`.
+- Release: Actions > `release` > Run workflow. semantic-release reads the commits since the last tag (Conventional Commits, see `CLAUDE.md`), sets the tag and writes the notes. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
 - By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
 - The running version is shown at the bottom of the settings and at `/version.json`. It is only filled in during the deploy (`deploy/stand.sh`). In an emergency from your own machine: `npm run deploy`, then without a version.
 
@@ -48,7 +48,6 @@ Already done, listed here in case it has to be set up again:
 
 1. Databases and the Workers `dev` and `app`, without a repository connected under Settings > Builds. Only the workflows deploy
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
-3. Repository variables `DEV_ENABLED` and `PROD_ENABLED` set to `true`
 
 ## Contributing
 
