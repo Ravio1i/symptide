@@ -1,4 +1,5 @@
 import * as EN from './englisch.js';
+import * as Mitteilung from './mitteilung.js';
 
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -19,15 +20,21 @@ const schema = db => bereit ??= db.batch([
   'CREATE INDEX IF NOT EXISTS eintraege_t ON eintraege(nutzer, t)',
   'CREATE TABLE IF NOT EXISTS sitzungen(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, spki TEXT NOT NULL, alg INTEGER NOT NULL)',
+  // Geräte, die Mitteilungen wollen. Sie gelten nur, solange die Anmeldung dazu gilt. offen = 1: Das Mittel darf genannt werden, bis: zuletzt gemeldet
+  'CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL, sitzung TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, zone TEXT NOT NULL, offen INTEGER NOT NULL DEFAULT 0, bis INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS schluessel(name TEXT PRIMARY KEY, wert TEXT NOT NULL)',
 ].map(s => db.prepare(s))).catch(e => { bereit = null; throw e; });
 
 const keks = req => (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-s=([\w-]+)/)?.[1];
+// Ohne gültige Anmeldung keine Mitteilungen mehr auf diesem Gerät
+const pushAufraeumen = db => db.prepare('DELETE FROM push WHERE sitzung NOT IN (SELECT id FROM sitzungen)');
 const setzeKeks = (v, s) => ({ 'set-cookie': `__Host-s=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${s}` });
 async function neueSitzung(db, ich, mehr = {}) {
   const s = zufall(32);
   await db.batch([
     db.prepare('INSERT INTO sitzungen VALUES(?,?,?)').bind(await hash(s), ich, Date.now() + SITZUNG),
     db.prepare('DELETE FROM sitzungen WHERE bis<?').bind(Date.now()),
+    pushAufraeumen(db),
     db.prepare('DELETE FROM frage WHERE bis<?').bind(Date.now()),
   ]);
   return json({ in: true, ich, ...mehr }, 200, setzeKeks(s, SITZUNG / 1000));
@@ -405,6 +412,14 @@ async function api(req, env) {
     case 'DELETE /doc':
       await db.prepare('DELETE FROM eintraege WHERE nutzer=? AND path=?').bind(ich, String(body.path)).run();
       return json({ ok: true });
+    case 'GET /push': return json({ k: (await Mitteilung.schluessel(db)).offen });
+    case 'POST /push':
+      if (!Mitteilung.gueltig(body)) return json({ fehler: 'daten' }, 400);
+      await db.prepare('INSERT INTO push VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(endpoint) DO UPDATE SET nutzer=?2, sitzung=?3, p256dh=?4, auth=?5, zone=?6, offen=?7').bind(body.endpoint, ich, await hash(keks(req)), body.p256dh, body.auth, body.zone, body.offen === true ? 1 : 0, Date.now()).run();
+      return json({ ok: true });
+    case 'DELETE /push':
+      await db.prepare('DELETE FROM push WHERE nutzer=? AND endpoint=?').bind(ich, String(body.endpoint)).run();
+      return json({ ok: true });
     // ids: die schon eingerichteten Passkeys, damit ein Gerät keinen zweiten anlegt
     case 'POST /passkey/start': return json({ challenge: await neueFrage(db), ids: (await db.prepare('SELECT id FROM passkeys WHERE nutzer=?').bind(ich).all()).results.map(r => r.id) });
     case 'POST /passkey':
@@ -416,6 +431,7 @@ async function api(req, env) {
       await db.batch([
         db.prepare('DELETE FROM sitzungen WHERE nutzer=? AND id<>?').bind(ich, await hash(keks(req))),
         db.prepare('DELETE FROM passkeys WHERE nutzer=?').bind(ich),
+        pushAufraeumen(db),
       ]);
       return json({ ok: true });
     case 'POST /code/neu': {
@@ -426,10 +442,10 @@ async function api(req, env) {
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Der Zugangscode gilt weiter
     case 'POST /loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.batch(['eintraege', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
+      await db.batch(['eintraege', 'passkeys', 'push', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
       return json({ ok: true }, 200, setzeKeks('', 0));
     case 'POST /logout':
-      await db.prepare('DELETE FROM sitzungen WHERE id=?').bind(await hash(keks(req))).run();
+      await db.batch([db.prepare('DELETE FROM sitzungen WHERE id=?').bind(await hash(keks(req))), pushAufraeumen(db)]);
       return json({ ok: true }, 200, setzeKeks('', 0));
   }
   return json({ fehler: 'weg' }, 404);
@@ -439,4 +455,6 @@ export default {
   async fetch(req, env) {
     try { return await api(req, env); } catch (e) { console.log(String(e && e.stack || e)); return json({ fehler: 'server' }, 500); }
   },
+  // Jede Minute, siehe triggers in wrangler.jsonc
+  async scheduled(_, env) { await schema(env.DB); await Mitteilung.erinnere(env); },
 };
