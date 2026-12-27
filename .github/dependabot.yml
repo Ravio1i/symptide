@@ -2,7 +2,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories: ["/", "/werkzeug/release"]
+    directories: ["/", "/deploy/release-tools"]
     schedule: { interval: weekly, day: monday, timezone: Europe/Berlin }
     commit-message: { prefix: chore, include: scope }
     open-pull-requests-limit: 5
