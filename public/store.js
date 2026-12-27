@@ -31,7 +31,7 @@ window.Konto = (() => {
     for (let w; (w = wartet()[0]);) {
       const { k, ich: _, ...x } = w;
       try { await (w.data || w.teil ? ruf('PUT', '/doc', x) : ruf('DELETE', '/doc', x)); }
-      catch (e) { if (e.status !== 400) throw e; } // ungültiges würde sonst alles Weitere aufhalten
+      catch (e) { if (e.message === 'einwilligung') break; if (e.status !== 400) throw e; } // ungültiges würde sonst alles Weitere aufhalten
       if (k) weg(k); else nurHier = nurHier.filter(n => n !== w);
     }
     const neu = await ruf('GET', '/all');
@@ -135,6 +135,9 @@ window.Konto = (() => {
     pushKey: () => ruf('GET', '/push'), pushAn: x => ruf('POST', '/push', x), pushAus: endpoint => ruf('DELETE', '/push', { endpoint }),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
+    // Danach geht alles hinaus, was bis dahin gewartet hat
+    async einwilligen(fassung) { await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung }); ich = { ...ich, einwilligung: true }; merke(ICH, ich); melde(); sync(); },
+    async kontoLoeschen() { await ruf('POST', '/konto/loeschen', { sicher: 'ja' }); leere(); },
     async allesLoeschen() { await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },
     sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: (await ruf('GET', '/all?alles', null, 60000)).docs }),
   };

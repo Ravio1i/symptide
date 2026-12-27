@@ -26,6 +26,8 @@ const tabellen = db => db.batch([
   'CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL, sitzung TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, zone TEXT NOT NULL, offen INTEGER NOT NULL DEFAULT 0, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS schluessel(name TEXT PRIMARY KEY, wert TEXT NOT NULL)',
   ...TABELLEN,
+  // Ausdrückliche Einwilligung in die Verarbeitung der Gesundheitsdaten, mit Fassung des Textes und Zeitpunkt (ADR-0018)
+  'CREATE TABLE IF NOT EXISTS einwilligungen(nutzer TEXT PRIMARY KEY, fassung INTEGER NOT NULL, t INTEGER NOT NULL)',
 ].map(s => db.prepare(s)));
 
 const keks = req => (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-s=([\w-]+)/)?.[1];
@@ -114,8 +116,8 @@ async function vonUnslip(req, env, body) {
   else {
     const d = ausUnslip(body.data);
     if (!d) return json({ fehler: 'daten' }, 400);
-    // In den Einstellungen ausgeschaltet: nichts annehmen. Unslip hebt es auf und fragt stündlich wieder
-    if (await env.DB.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/unslip' AND json_extract(data,'$.an')=0").bind(wer).first('da')) return json({ fehler: 'aus' }, 423);
+    // Noch keine Einwilligung oder in den Einstellungen ausgeschaltet: nichts annehmen. Unslip hebt es auf und fragt stündlich wieder
+    if (!await eingewilligt(env.DB, wer) || await env.DB.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/unslip' AND json_extract(data,'$.an')=0").bind(wer).first('da')) return json({ fehler: 'aus' }, 423);
     // Eine hier ergänzte Notiz bleibt, wenn Unslip den Eintrag später ändert
     await env.DB.prepare("INSERT INTO eintraege VALUES(?1,?2,?3,?4) ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(?3, json_object('note', json_extract(data,'$.note'))), t=?4").bind(wer, pfad, JSON.stringify(d), d.t).run();
   }
@@ -332,6 +334,12 @@ async function empfiehl(ai, zeilen, en) {
     .filter(x => zeilen[x.zu] && !da.has(x.zu) && da.add(x.zu) && x.text.length <= 240 && !/\d/.test(x.text) && !TIPP_NIE.test(x.text) && !(en && EN.TIPP_NIE.test(x.text))).slice(0, 3);
 }
 
+// Fassung des Einwilligungstextes in public/app.js. Ändert sich, wozu jemand Ja sagt, hier erhöhen: Dann fragt die App alle neu
+export const FASSUNG = 1;
+const eingewilligt = async (db, ich) => !!await db.prepare('SELECT 1 da FROM einwilligungen WHERE nutzer=? AND fassung=?').bind(ich, FASSUNG).first('da');
+// Was Gesundheitsdaten speichert oder weitergibt, geht nur mit Einwilligung. Lesen, Herunterladen und Löschen gehen immer
+const NUR_MIT = ['PUT /doc', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push'];
+
 async function api(req, env) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
   // Kommt von einem Server, nicht aus einem Browser: Schlüssel statt Herkunft und Sitzung
@@ -378,6 +386,7 @@ async function api(req, env) {
   if (weg === 'GET /ich') return json({ ich, eben: await db.prepare('SELECT bis FROM sitzungen WHERE id=?').bind(await hash(keks(req))).first('bis') > Date.now() + SITZUNG - 6e4 });
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
   if (![null, ich].includes(req.headers.get('x-ich'))) return json({ fehler: 'person' }, 409);
+  if (NUR_MIT.includes(weg) && !await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403);
 
   // Die App sagt, in welcher Sprache die Person sie nutzt. Alles andere gilt als Deutsch
   const en = body.sprache === 'en';
@@ -387,7 +396,7 @@ async function api(req, env) {
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 5000}))`).bind(ich).all();
       const { name, unslip } = await db.prepare('SELECT name, unslip FROM personen WHERE id=?').bind(ich).first();
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
-      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip, einwilligung: await eingewilligt(db, ich) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     case 'PUT /doc':
       if (body.teil) {
@@ -467,6 +476,15 @@ async function api(req, env) {
     case 'POST /wege/email': await verbinde(db, ich, await mailPruefe(env, body)); return json(await liste(db, ich));
     case 'DELETE /wege': return json(await trenne(db, ich, String(body.anbieter)));
     case 'POST /code/aus': return json(await codeAus(db, ich));
+    case 'POST /einwilligung':
+      if (body.gesundheit !== true || body.alter !== true || body.fassung !== FASSUNG) return json({ fehler: 'daten' }, 400);
+      await db.prepare('INSERT OR REPLACE INTO einwilligungen VALUES(?,?,?)').bind(ich, FASSUNG, Date.now()).run();
+      return json({ ok: true });
+    // Widerruft die Einwilligung und löscht das Konto mit allem, was dazugehört. personen zuletzt, daran hängt jede Anmeldung
+    case 'POST /konto/loeschen':
+      if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
+      await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
+      return json({ ok: true }, 200, setzeKeks('', 0));
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
     case 'POST /loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
