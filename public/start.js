@@ -1,6 +1,6 @@
 // Der Bildschirm vor der Anmeldung: links der Linie „symp“, rechts „tide“, wie Körper und Gefühl im Zeitstrahl.
 // An der Linie hängt der Mond, so wie er heute steht. Wischen und Mausrad schieben ihn: Steigt er, kommt die Flut, sinkt er, drückt er bei Ebbe die Wellen weg.
-// Reines Bild ohne Angaben zur Person. Der Text dazu und das Formular stehen in app.js und anmelden.js
+// Reines Bild ohne Angaben zur Person. Der Text dazu und das Formular stehen in app.js und anmelden.js. Auch die Webseite zeigt es (website/seite.js)
 globalThis.Startbild = (() => {
   const TAU = Math.PI * 2, LILA = '#B3A6FF', LICHT = '#DCD5FF', NACHT = '#14113A', RUHE = .8;
   const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -35,7 +35,7 @@ globalThis.Startbild = (() => {
   const box = Object.assign(document.createElement('div'), { id: 'start', hidden: true }), c = document.createElement('canvas'), g = c.getContext('2d');
   box.setAttribute('aria-hidden', 'true'); box.append(c); document.querySelector('.sky').after(box);
   const FARBEN = DATEN.stimmen.map(x => x[1]), farbe = () => FARBEN[Math.floor(Math.random() * FARBEN.length)];
-  let W, H, wl, m = anfang(), t0 = 0, ab = 0, takte = 0, vorher = 0, ringe = [], perlen = [], naechste = 0, finger = null, scheibe = null, wasser = NACHT, ende = 0, plus = 0;
+  let W, H, wl, m = anfang(), t0 = 0, ab = 0, takte = 0, vorher = 0, ringe = [], perlen = [], naechste = 0, finger = null, scheibe = null, wasser = NACHT, ende = 0, plus = 0, pausiert = false;
   const zeit = () => performance.now() / 1000, dichte = () => Math.min(devicePixelRatio || 1, 2);
   const ring = o => { ringe.push(o); if (ringe.length > 6) ringe.shift(); };
 
@@ -119,7 +119,7 @@ globalThis.Startbild = (() => {
     // Unten ruhiger, damit das Formular gut lesbar ist
     const u = g.createLinearGradient(0, H - 330, 0, H - 90); u.addColorStop(0, rgba(NACHT, 0)); u.addColorStop(1, rgba(NACHT, .82)); g.globalAlpha = 1 - e; g.fillStyle = u; g.fillRect(0, H - 330, W, 330); g.globalAlpha = 1;
   }
-  function takt() { takte = 0; if (box.hidden) return; bild(); if (!still.matches) takte = requestAnimationFrame(takt); }
+  function takt() { takte = 0; if (box.hidden || pausiert) return; bild(); if (!still.matches) takte = requestAnimationFrame(takt); }
   const los = () => { if (!takte) takte = requestAnimationFrame(takt); };
   function mass() { const d = dichte(); W = innerWidth; H = box.clientHeight || innerHeight; c.width = Math.round(W * d); c.height = Math.round(H * d); scheibe = null; }
 
@@ -133,6 +133,9 @@ globalThis.Startbild = (() => {
   // Angemeldet: Das Bild liegt noch kurz über der App und geht in sie über
   function weg() { if (!offen()) return; if (still.matches) return aus(); ab = zeit(); finger = null; wurzel.classList.add('startweg'); ende = setTimeout(aus, 1650); }
 
+  // Für die Webseite: Dort folgt der Mond dem Scrollen, und das Bild steht still, solange es niemand sieht
+  const stelle = o => { m.ziel = Math.max(0, Math.min(1, o)); }, pause = ja => { pausiert = ja; if (!ja && offen()) los(); };
+
   const schiebe = d => { m.ziel = Math.max(0, Math.min(1, m.ziel - d / (mondUnten() - mondOben()))); if (still.matches) los(); };
   addEventListener('wheel', ev => { if (offen() && !ev.ctrlKey && !document.querySelector('dialog[open]')) schiebe(Math.max(-90, Math.min(90, ev.deltaY * (ev.deltaMode ? 24 : 1))) * .55); }, { passive: true });
   c.addEventListener('pointerdown', ev => { if (ev.isPrimary && !ev.button && offen()) { c.setPointerCapture(ev.pointerId); finger = { y: ev.clientY, von: ev.clientY, weit: false }; } });
@@ -140,8 +143,8 @@ globalThis.Startbild = (() => {
   // Angetippt: im Wasser ein Ring, darüber fällt eine Perle
   c.addEventListener('pointerup', ev => {
     if (finger && !finger.weit && !still.matches) {
-      if (ev.clientY < wl) perlen.push({ t: zeit(), y: ev.clientY, f: farbe() });
-      else { let k = 0; while (k < REIHEN - 1 && wl + reihe(k + 1).y < ev.clientY) k++; const r = reihe(k); ring({ x: (ev.clientX - W / 2) / r.s, z: r.z, t: zeit(), f: farbe(), w: 13 }); }
+      if (ev.offsetY < wl) perlen.push({ t: zeit(), y: ev.offsetY, f: farbe() });
+      else { let k = 0; while (k < REIHEN - 1 && wl + reihe(k + 1).y < ev.offsetY) k++; const r = reihe(k); ring({ x: (ev.clientX - W / 2) / r.s, z: r.z, t: zeit(), f: farbe(), w: 13 }); }
     }
     finger = null;
   });
@@ -149,5 +152,5 @@ globalThis.Startbild = (() => {
   // Die Bildschirmtastatur verkleinert manche Fenster, davon soll das Bild nicht springen
   addEventListener('resize', () => { if (offen() && (innerWidth !== W || !wurzel.classList.contains('tippt'))) { mass(); los(); } });
   document.fonts?.load('600 80px Inter', 'Symptide').then(() => { if (offen()) los(); }, () => {});
-  return { an, weg, aus, offen, mondalter, anfang, schritt, zug };
+  return { an, weg, aus, offen, stelle, pause, RUHE, mondalter, anfang, schritt, zug };
 })();

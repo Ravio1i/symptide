@@ -3,3 +3,4 @@ node_modules
 .dev.vars
 public/version.json
 website/version.json
+website/start.js

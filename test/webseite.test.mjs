@@ -31,6 +31,16 @@ test('Der Deploy setzt die Angaben ein, auch mit Sonderzeichen', () => {
   assert.doesNotMatch(lies(z, '_headers'), /noindex/);
 });
 
+test('Oben läuft dasselbe Startbild wie in der App, in denselben Farben', async () => {
+  const z = kopie(), seite = lies(ordner, 'seite.js');
+  fertig(z, 'prod', '1.2.3', TEST);
+  assert.equal(lies(z, 'start.js'), lies(wurzel, 'public/start.js'));
+  await import('../public/daten.js');
+  const farben = [...lies(ordner, 'farben.js').matchAll(/#[0-9A-F]{6}/g)].map(x => x[0]);
+  assert.deepEqual(farben, DATEN.stimmen.map(x => x[1]));
+  assert.doesNotMatch(seite + lies(ordner, 'farben.js'), /fetch\(|cookie|localStorage|sendBeacon|https?:/);
+});
+
 test('Dev steht in keiner Suchmaschine', () => {
   const z = kopie();
   fertig(z, 'dev', '1.2.3-dev+abc', TEST);
@@ -53,15 +63,17 @@ test('Die Webseite geht vor der App online, und ohne Impressum geht nichts onlin
   for (const n of ['deploy.yml', 'release.yml']) assert.match(lies(wurzel, '.github/workflows', n), /IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}/, n);
 });
 
-test('Kein Skript, nichts von fremden Servern, keine Gedankenstriche, und jede Datei gibt es', () => {
+test('Nur die eigenen Skripte, nichts von fremden Servern, keine Gedankenstriche, und jede Datei gibt es', () => {
   for (const n of seiten) {
     const t = lies(ordner, n);
-    assert.doesNotMatch(t, /<script|\sstyle="/, n);
+    assert.doesNotMatch(t, /\sstyle="|\son\w+="/, n);
+    const skripte = t.toLowerCase().split('<script').slice(1).map(x => x.split('\n')[0]);
+    assert.deepEqual(skripte, n === 'index.html' ? ['farben', 'start', 'seite'].map(x => ` src="${x}.js" defer></script>`) : [], n);
     assert.doesNotMatch(t, /[–—]/, n);
     assert.doesNotMatch(t, /<(img|iframe|source|audio|video|embed)[^>]*src="(https?:)?\/\/|<link[^>]*rel="(stylesheet|preload|icon|apple-touch-icon)"[^>]*href="(https?:)?\/\//, n);
     for (const [, ziel] of t.matchAll(/(?:src|href)="([^"#:?{]+)"/g)) {
       const datei = join(ordner, n, '..', ziel);
-      assert.ok(existsSync(ziel.endsWith('/') ? join(datei, 'index.html') : datei), `${n}: ${ziel}`);
+      assert.ok(ziel === 'start.js' || existsSync(ziel.endsWith('/') ? join(datei, 'index.html') : datei), `${n}: ${ziel}`);
     }
   }
   assert.doesNotMatch(lies(ordner, 'styles.css'), /@import|url\(["']?(https?:)?\/\//);
