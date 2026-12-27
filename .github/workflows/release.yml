@@ -1,6 +1,7 @@
 # Release von Hand (Actions > release > Run workflow), wie bei Trashures: semantic-release liest die Commits seit der
-# letzten Version, bestimmt die nächste (feat = minor, fix = patch, feat! = major), setzt den Tag vX.Y.Z und schreibt die
+# letzten Version, bestimmt die nächste (feat = minor, fix = patch), setzt den Tag vX.Y.Z und schreibt die
 # Release-Notizen. Ins Repo wird nichts zurückgeschrieben, der Tag ist die Version.
+# Bis 1.0 hebt auch ein Bruch (feat!:) nur minor an. Für 1.0.0 fliegt die Regel "breaking" aus .releaserc.json.
 # Auf Produktion geht die Version erst, wenn die Repo-Variable PROD_ENABLED auf true steht.
 name: release
 

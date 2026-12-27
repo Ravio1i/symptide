@@ -56,7 +56,7 @@ jobs:
           ref: ${{ inputs.ref && format('refs/tags/{0}', inputs.ref) || github.sha }}
           fetch-depth: 0
 
-      # Die Skripte in deploy/ kommen immer vom Stand des Laufs: Versionen bis v1.2.1 haben sie noch nicht, und auch
+      # Die Skripte in deploy/ kommen immer vom Stand des Laufs: Versionen bis v0.2.1 haben sie noch nicht, und auch
       # dorthin muss man zurückrollen können
       - name: Skripte für den Deploy holen
         run: |
