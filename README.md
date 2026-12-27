@@ -28,6 +28,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - Consent and deletion (ADR-0018): without consent (table `einwilligungen`) the server accepts no entries and passes nothing to an AI, reading, downloading and deleting always work. If the consent text changes in substance, raise `FASSUNG` in `src/worker.js` and `public/app.js`, then the app asks everyone again. "Delete account" in the settings withdraws the consent and removes the person from every table. A new table that names a person needs a column `nutzer` and an entry there, a test checks this. Legal notice and privacy policy are on get.sympti.de, the app only links to them
 - Sign-in with an access code: who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the start code, base64url>')`. This takes effect immediately, without a release. The start code works exactly once and is then replaced by a personal code, after that a passkey is enough. Code lost: delete the person's row in `codes` and enter a new `start` in `personen`. Locally this works with `npx wrangler d1 execute DB --local --command "…"`
 - Entries from the back care app Unslip arrive via `POST /api/unslip` with a key (secret `UNSLIP_KEY`, the same value as `SYMPTIDE_KEY` in Unslip). It may only write and delete `log/unslip-…` of the person with `unslip = 1` in `personen`, it cannot read anything. Pain becomes the symptom "Rückenschmerzen" (back pain), sessions get the kind `unslip`. Can be switched off in the settings (`meta/unslip` `an`): the server then accepts nothing and the app hides existing entries. To switch it off completely: delete the secret
+- `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS, no script, no cookies, nothing counted. Its own Worker (`wrangler.website.jsonc`), see "Website"
 - Health data and codes do not belong in this repository
 
 Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`.
@@ -43,6 +44,14 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 - Release: Actions > `release` > Run workflow. semantic-release reads the commits since the last tag (Conventional Commits, see `CLAUDE.md`), sets the tag and writes the notes. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
 - By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
 - The running version is shown at the bottom of the settings and at `/version.json`. It is only filled in during the deploy (`deploy/stand.sh`). In an emergency from your own machine: `npm run deploy`, then without a version.
+
+### Website
+
+- `website/` is deployed together with the app and before it: every merge to `main` to https://website-dev.symptide.workers.dev, a release to https://get.sympti.de. So the privacy policy never lags behind the app. If the app stores something new or uses another service, change `website/datenschutz/` in the same pull request
+- Name, address and contact are only placeholders here (`{{NAME}}`, `{{STRASSE}}`, `{{ORT}}`, `{{MAIL}}`). `deploy/webseite.mjs` fills them in during the deployment from the repository secret `IMPRESSUM` and stops if anything is missing. Never deploy the site by hand
+- No statements about diagnosis, treatment or medical effect while #6 is open, and no planned feature as if it existed
+- The waves are drawn with `public/wellen.js` and stand as SVG in `website/index.html`. The screenshots show the app at 390 x 844 with made-up entries
+- Preview: `python3 -m http.server 4323 --directory website`
 
 ### Sign-in secrets
 
@@ -61,6 +70,8 @@ Already done, listed here in case it has to be set up again:
 1. Databases and the Workers `dev` and `app`, without a repository connected under Settings > Builds. Only the workflows deploy
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
 3. Custom domains `app.sympti.de` on the Worker `app` and `dev.sympti.de` on the Worker `dev`: Settings > Domains & Routes > Add > Custom domain. They are not in `wrangler.jsonc`, so the token needs no access to the domain, and deployments leave them alone
+4. Repository secret `IMPRESSUM`, exactly four lines: name, street with number, postcode with town, email address. `gh secret set IMPRESSUM --repo trashures/symptide` reads them from the input
+5. After the first release with the website: custom domain `get.sympti.de` on the Worker `website`, in the same place as in step 3
 
 ## Contributing
 

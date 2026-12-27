@@ -1,4 +1,4 @@
-# Ein Deploy nach dev oder prod: Tests, Worker, Prüfung. Tabellen legt der Server selbst an. Aufgerufen von deploy.yml und release.yml.
+# Ein Deploy nach dev oder prod: Tests, Webseite (get.sympti.de), App, Prüfung. Tabellen legt der Server selbst an. Aufgerufen von deploy.yml und release.yml.
 # Das Cloudflare-Token ist ein Secret des Repos, keins einer GitHub-Environment: die gibt es für private Repos im
 # kostenlosen Plan nicht. Den Schutz der Produktion übernimmt deshalb die Prüfung im ersten Schritt nach dem Checkout.
 name: _deploy
@@ -16,6 +16,8 @@ on:
         default: ""
     secrets:
       CLOUDFLARE_API_TOKEN:
+        required: false
+      IMPRESSUM:
         required: false
 
 permissions:
@@ -38,6 +40,7 @@ jobs:
         env:
           REF: ${{ github.ref }}
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          IMPRESSUM: ${{ secrets.IMPRESSUM }}
         run: |
           stop() { echo "::error::$1"; exit 1; }
           [ "$REF" = refs/heads/main ] || stop "Deployt wird nur von main, dieser Lauf ist auf $REF"
@@ -47,6 +50,7 @@ jobs:
             *) stop "Unbekannte Umgebung $ZIEL" ;;
           esac
           [ -n "$TOKEN" ] || stop "Das Secret CLOUDFLARE_API_TOKEN fehlt (README, Abschnitt One-time setup)"
+          [ -n "$IMPRESSUM" ] || stop "Das Secret IMPRESSUM fehlt (README, Abschnitt One-time setup)"
           echo "URL=$url" >> "$GITHUB_ENV"
           echo "UMGEBUNG=$umgebung" >> "$GITHUB_ENV"
 
@@ -85,6 +89,17 @@ jobs:
       # Erst nach den Tests, die prüfen den Stand ohne eingetragene Version
       - name: Version eintragen
         run: '"$SKRIPTE/stand.sh" "$ZIEL" "$VERSION"'
+
+      # Vor der App, damit die Datenschutzerklärung nie hinter ihr zurückliegt. Versionen bis v0.5.0 haben noch keine Webseite
+      - name: Webseite deployen
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          IMPRESSUM: ${{ secrets.IMPRESSUM }}
+        run: |
+          [ -d website ] || { echo "Diese Version hat noch keine Webseite, die laufende bleibt"; exit 0; }
+          node "$SKRIPTE/webseite.mjs" "$ZIEL" "$VERSION"
+          npx --no-install wrangler deploy --config wrangler.website.jsonc --env="$UMGEBUNG" --message "$VERSION"
+          "$SKRIPTE/webseite-test.sh" "https://website${UMGEBUNG:+-$UMGEBUNG}.symptide.workers.dev" "$VERSION"
 
       - name: Worker deployen
         env:

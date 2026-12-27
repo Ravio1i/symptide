@@ -7,6 +7,7 @@ Symptide, Aufbau und Betrieb: siehe `README.md`. Sprache: READMEs, `CONTRIBUTING
 - Die Version steht nur im Git-Tag. `<meta name="version" content="">` in `public/index.html` bleibt auf `main` leer, nichts von Hand eintragen. `deploy/stand.sh` trägt sie erst beim Deploy ein.
 - `main` geht sofort auf Dev (`dev.sympti.de`, eigene Datenbank), Prod (`app.sympti.de`, vorerst auch `app.symptide.workers.dev`, echte Einträge) erst mit einem Release. Beides stellt GitHub Actions. Ein Release startet nur, wenn der Inhaber es will.
 - Tabellen und Felder nur ergänzen, nie umbenennen oder löschen, sonst geht das Zurückrollen nicht.
+- Speichert die App etwas Neues oder bekommt ein weiterer Dienst Daten, ändert derselbe Pull Request auch `website/datenschutz/index.html`. Name und Anschrift stehen in `website/` nur als Platzhalter.
 - Neue Bindungen in `wrangler.jsonc` immer auch unter `env.dev` eintragen, eine Umgebung erbt sie nicht.
 
 ## Datenschutz, geht vor allem anderen

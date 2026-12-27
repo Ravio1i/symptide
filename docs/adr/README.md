@@ -22,3 +22,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0016](0016-garmin-verbinden.md) | Everyone can connect their Garmin account, the data only comes in | Proposed | [#42](https://github.com/trashures/symptide/issues/42) |
 | [0017](0017-anmeldewege.md) | Google, Apple and a code by email lead into the account next to the passkey | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |
 | [0018](0018-einwilligung-und-kontoloeschung.md) | Nothing is stored without explicit consent, withdrawing it deletes the account | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
+| [0019](0019-webseite-im-repo.md) | The website lives in this repository, name and address only come in during the deployment | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
