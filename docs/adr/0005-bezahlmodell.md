@@ -1,6 +1,6 @@
 # ADR-0005: Bezahlt wird für Zusätze, Werbung gibt es nicht
 
-Status: **Vorgeschlagen** · 2026-12-25 · Issue [#3](https://github.com/Ravio1i/symptide/issues/3)
+Status: **Vorgeschlagen** · 2026-12-25 · Issue [#3](https://github.com/trashures/symptide/issues/3)
 
 ## Kontext
 

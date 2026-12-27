@@ -30,7 +30,7 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 
 ## Versions and deployments
 
-**Transition:** until "One-time setup" is done ([#24](https://github.com/Ravio1i/symptide/issues/24)), Cloudflare Workers Builds still puts every commit on `main` on dev, and a release only creates the tag and the notes.
+**Transition:** until "One-time setup" is done ([#24](https://github.com/trashures/symptide/issues/24)), Cloudflare Workers Builds still puts every commit on `main` on dev, and a release only creates the tag and the notes.
 
 | Environment | Address | What runs there |
 |---|---|---|
@@ -54,7 +54,7 @@ In this order, so that the two ways never deploy at the same time:
 
 ## Contributing
 
-Questions and ideas belong in the [Discussions](https://github.com/Ravio1i/symptide/discussions), bugs in the [Issues](https://github.com/Ravio1i/symptide/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help with development, the [Code of Conduct](CODE_OF_CONDUCT.md) how we treat each other. Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). If the app helps you, I appreciate your [support](https://github.com/sponsors/Ravio1i).
+Questions and ideas belong in the [Discussions](https://github.com/trashures/symptide/discussions), bugs in the [Issues](https://github.com/trashures/symptide/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help with development, the [Code of Conduct](CODE_OF_CONDUCT.md) how we treat each other. Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). If the app helps you, I appreciate your [support](https://github.com/sponsors/Ravio1i).
 
 Symptide does not replace medical advice, and its health texts have not been medically reviewed yet. Please see a doctor about severe or new symptoms.
 

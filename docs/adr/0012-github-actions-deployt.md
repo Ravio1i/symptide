@@ -1,6 +1,6 @@
 # ADR-0012: GitHub Actions deployt dev und prod, nicht mehr Cloudflare
 
-Status: **Vorgeschlagen** · 2026-12-27 · Issue [#24](https://github.com/Ravio1i/symptide/issues/24)
+Status: **Vorgeschlagen** · 2026-12-27 · Issue [#24](https://github.com/trashures/symptide/issues/24)
 
 ## Kontext
 
