@@ -39,3 +39,16 @@ test('Breite Fenster: die Mitte bleibt wie am Handy, nach außen laufen die Well
   assert.match(W.tag(.5, 1, 1, 3, '', 3.6), /viewBox="0 0 1440 150"/);
   assert.match(W.meer(4), /viewBox="0 0 3200 200"/);
 });
+test('Woche im Kalender: heftige Tage stehen höher, Tage ohne Einträge bleiben leer statt flach', () => {
+  const farben = Array(7).fill('#8FB8F0'), kaemme = s => s.match(/<path d="([^"]*)" fill="none"/)[1];
+  assert.ok(W.hub(1) < W.hub(.5) && W.hub(.5) < W.hub(0) && W.hub(1) >= 1);
+  const luecke = W.folge([.2, .5, null, 0, 1, null, null], farben);
+  assert.equal(kaemme(luecke).split('M').length - 1, 2); // zwei Stücke, dazwischen nichts
+  assert.equal(W.folge(Array(7).fill(null), farben), '');
+  assert.doesNotMatch(luecke, /NaN|undefined|style=/);
+});
+test('Woche im Kalender: am Wochenwechsel läuft die Welle auf gleicher Höhe weiter', () => {
+  const farben = Array(7).fill('#8FB8F0'), kamm = s => s.match(/<path d="([^"]*)" fill="none"/)[1];
+  const ende = kamm(W.folge([0, 0, 0, 0, 0, 0, .8], farben, { nach: .3 })).split(' ').at(-1), anfang = kamm(W.folge([.3, 0, 0, 0, 0, 0, 0], farben, { vor: .8 })).match(/^M0 ([\d.]+)C/)[1];
+  assert.equal(ende, anfang);
+});

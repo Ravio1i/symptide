@@ -389,35 +389,77 @@ function naechste(knopf) {
   }[v.lage], innen = `<span class="lab">${T`Nächste Periode`}</span><b>${a}</b><span class="cap">${b}</span>`;
   return knopf ? `<button type="button" class="card infos vor" data-zyklus>${innen}</button>` : `<div class="card infos vor">${innen}</div>`;
 }
-const farben = () => `<div class="cap lg">${Object.entries(D.phasen).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
-function kalender() {
-  const jetzt = new Date(), a = S.monat ||= [jetzt.getFullYear(), jetzt.getMonth()], [j, m] = a, h = heute(), l = log(), je = {}, dieser = h.startsWith(schluessel(j, m, 1).slice(0, 7)), v = vorschau(), spaeter = schluessel(j, m, 1) > h;
-  const lf = lauf();
-  himmel(h, l);
-  for (const e of l) (je[Z.tag(e.t)] ||= []).push(e);
-  const { vor, n } = raster(j, m); let g = '';
-  for (let d = 1; d <= n; d++) {
-    const t = schluessel(j, m, d), p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length;
-    g += `<button type="button" data-tagwahl="${t}" class="${p?.art || ''}${w ? 'v' : ''}${t === h ? ' heute' : ''}"${t === h ? ' aria-current="date"' : ''}${t > h ? ' disabled' : ''} aria-label="${lang(Z.datum(t))}${p ? ', ' + (T(D.phasen[p.art]?.[2]) || T`Schwangerschaft`) : ''}${neu ? ', ' + T`${neu}. Woche beginnt` : ''}${t === lf ? ', ' + T`errechneter Termin` : ''}${w ? ', ' + T`Periode erwartet` : ''}${z ? `, ${z} ${z > 1 ? T`Einträge` : T`Eintrag`}` : ''}">${d}${neu ? `<em>${T`${neu}. W`}</em>` : ''}<i${z ? '' : ' class="n"'}></i></button>`;
+// nur: Phasen, die zu sehen sind
+const farben = nur => `<div class="cap lg">${Object.entries(D.phasen).filter(([k]) => !nur || nur.has(k)).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
+const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
+const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
+const launeFarbe = n => n ? D.stimmen[n - 1][1] : '#D9D4F5'; // ohne Stimmung bleibt die Welle hell
+const laune = l => l.findLast(e => e.kind === 'stimmung')?.level || null;
+// Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig, in der Farbe der Stimmung. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
+function wochen(j, m, je, v, lf) {
+  const h = heute(), { vor, n } = raster(j, m), a = t => t <= h && je[t] ? D.aufruhr(je[t]) : null; let g = '';
+  for (let mo = 1 - vor; mo <= n; mo += 7) {
+    const tage = Array.from({ length: 7 }, (_, i) => mo + i).map(d => d >= 1 && d <= n ? schluessel(j, m, d) : null), im = t => t ? a(t) : null;
+    const erster = tage.find(Boolean), letzter = tage.findLast(Boolean), rand = (t, r) => t && (tage[0] && r < 0 || tage[6] && r > 0) ? a(Z.plus(t, r)) : null;
+    g += `<div class="woche">${Wellen.folge(tage.map(im), tage.map(t => launeFarbe(t && je[t] && laune(je[t]))), { vor: rand(erster, -1), nach: rand(letzter, 1), id: 'kw' + (mo + vor) })}`;
+    for (const t of tage) {
+      if (!t) { g += '<span></span>'; continue; }
+      const p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length, auf = a(t), art = w ? 'v' : p?.art || '';
+      g += `<button type="button" data-ktag="${t}" class="${art}${t === h ? ' heute' : ''}${t === S.kt ? ' an' : ''}" aria-pressed="${t === S.kt}"${t === h ? ' aria-current="date"' : ''}${t > h && !w && !neu && t !== lf ? ' disabled' : ''} aria-label="${lang(Z.datum(t))}${p ? ', ' + (T(D.phasen[p.art]?.[2]) || T`Schwangerschaft`) : ''}${neu ? ', ' + T`${neu}. Woche beginnt` : ''}${t === lf ? ', ' + T`errechneter Termin` : ''}${w ? ', ' + T`Periode erwartet` : ''}${z ? `, ${z} ${z > 1 ? T`Einträge` : T`Eintrag`}, ${auf < .25 ? T`ruhiger Tag` : auf < .55 ? T`bewegter Tag` : T`heftiger Tag`}` : ''}"><b>${+t.slice(8)}</b>${neu ? `<em>${T`${neu}. W`}</em>` : ''}</button>`;
+    }
+    g += '</div>';
   }
-  const liste = dieser ? je[h] || [] : l.filter(e => Z.tag(e.t).startsWith(schluessel(j, m, 1).slice(0, 7))), zahl = {};
-  for (const e of liste) zahl[wort(e)] = (zahl[wort(e)] || 0) + 1;
-  const worte = Object.entries(zahl).sort((x, y) => dieser ? 0 : y[1] - x[1]).slice(0, 6).map(([w, z]) => E(w) + (z > 1 ? ` ${z}×` : '')).join(', ');
-  const pos = $('.kal')?.scrollTop || 0;
-  app.innerHTML = `<header><div><h1 class="h1">${monat(new Date(j, m))}</h1>${j !== jetzt.getFullYear() ? `<div class="lab">${j}</div>` : ''}</div><div class="rechts"><button type="button" class="rund" data-monat="-1" aria-label="${T`Monat zurück`}">${icon('li')}</button><button type="button" class="rund" data-monat="1" aria-label="${T`Monat vor`}"${schluessel(j, m + 1, 1) > letzterMonat() ? ' disabled' : ''}>${icon('re')}</button>${ichBubble()}</div></header>
-  <main class="kal"><div class="tage">${wochentage()}${'<span></span>'.repeat(vor)}${g}</div>${mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) ? farben() : ''}${lf ? terminKarten(lf) : naechste(true)}
-  ${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>
-  <p class="body">${T`Ein Punkt heißt: an dem Tag gibt es Einträge. Tippe einen Tag und die Timeline springt dorthin.`}</p>
-  <div class="card infos"><div class="lab">${dieser ? T`Heute` + ', ' + kurz(jetzt).replace(/^\S+ /, '') : monat(new Date(j, m))} · ${liste.length || T`keine`} ${liste.length === 1 ? T`Eintrag` : T`Einträge`}</div>${worte ? `<b>${worte}</b>` : ''}</div>`}
-  ${dieser ? '' : `<button type="button" class="btn2 ac" data-monat="0">${T`Zurück zu diesem Monat`}</button>`}</main>${nav()}`;
+  return g;
+}
+// Gleiche Einträge des Tages zusammen, mit der größten Stärke
+function buendel(l) {
+  const m = new Map();
+  for (const e of l) if (e.kind !== 'stimmung') { const k = e.kind + wort(e), x = m.get(k); x ? (x.n++, x.level = Math.max(x.level, +e.level || 0)) : m.set(k, { e, n: 1, level: +e.level || 0 }); }
+  return [...m.values()];
+}
+const ktChips = (l, max) => { const b = l.slice(0, max); return b.length ? `<span class="ktchips">${b.map(({ e, n, level }) => `<span>${['symptom', 'stuhl', 'unslip'].includes(e.kind) ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind)}<i>${E(wort(e))}</i>${n > 1 ? `<small class="num">${n}×</small>` : ''}${e.kind === 'symptom' && level ? st(level) : ''}</span>`).join('')}${l.length > max ? `<span class="rest">+${l.length - max}</span>` : ''}</span>` : ''; };
+// Unter dem Monat: der angetippte Tag, in einem früheren Monat ohne Auswahl der ganze Monat
+function tagKarte() {
+  const l = log(), t = S.kt, h = heute();
+  if (!t) {
+    const [j, m] = S.monat, im = l.filter(e => Z.tag(e.t).startsWith(schluessel(j, m, 1).slice(0, 7))), g = [1, 2, 3, 4, 5].map(n => im.filter(e => e.kind === 'stimmung' && e.level === n).length);
+    if (schluessel(j, m, 1) > h) return '';
+    return `<div class="card kt"><span class="ktkopf"><span><b>${monat(new Date(j, m))}</b><span class="cap">${im.length || T`keine`} ${im.length === 1 ? T`Eintrag` : T`Einträge`}</span></span></span>${g.some(Boolean) ? `<span class="ktges">${g.map((n, i) => `<span class="g${i + 1}${n ? '' : ' null'}">${gesicht(i + 1)}<span class="num">${n}</span></span>`).join('')}</span>` : ''}${ktChips(buendel(im.filter(e => e.kind === 'symptom')).sort((a, b) => b.n - a.n).map(x => ({ ...x, level: 0 })), 5)}</div>`;
+  }
+  const tl = l.filter(e => Z.tag(e.t) === t), g = laune(tl), v = vorschau(), w = t > h && v?.von <= t && t <= v?.bis, p = phase(t), b = buendel(tl), wann = ganz(Z.datum(t));
+  const neben = t === lauf() ? T`errechneter Termin` : w ? T`Periode erwartet` : t > h ? (G.stand(lauf(), t) ? T`${G.stand(lauf(), t).woche}. Woche beginnt` : '') : p?.art === 'w' ? T`Schwangerschaft` : p || imLauf(t) ? phasenText(t, p, '') : '';
+  const kopf = `${g ? `<span class="g${g}">${gesicht(g)}</span>` : ''}<span><b>${nah(t) ? titelTag(t) + ', ' + wann.replace(/^\S+ /, '') : wann}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span>`;
+  if (t > h) return `<div class="card kt"><span class="ktkopf">${kopf}</span></div>`;
+  if (!tl.length) return `<div class="card kt"><span class="ktkopf">${kopf}</span><button type="button" class="tag" ${t === h ? 'data-neu' : `data-am="${t}"`}>${icon('plus')}${t === h ? T`Eintrag hinzufügen` : T`Nichts eingetragen. Nachtragen?`}</button></div>`;
+  return `<button type="button" class="card kt" data-kauf="${t}"><span class="ktkopf">${kopf}${icon('re')}</span>${ktChips(b, 7)}</button>`;
+}
+// rein: der Monat ist neu im Bild, dann steigen die Wellen einmal auf
+function kalender(rein) {
+  const jetzt = new Date(), a = S.monat ||= [jetzt.getFullYear(), jetzt.getMonth()], [j, m] = a, h = heute(), l = log(), dieser = h.startsWith(schluessel(j, m, 1).slice(0, 7)), v = vorschau(), spaeter = schluessel(j, m, 1) > h, lf = lauf();
+  if (S.kt === undefined) S.kt = dieser ? h : null;
+  himmel(h, l);
+  const pos = $('.kal')?.scrollTop || 0, kurzVor = v && ['kommt', 'jetzt'].includes(v.lage), n = v && Z.abstand(h, v.mitte);
+  const arten = new Set(Array.from({ length: raster(j, m).n }, (_, i) => schluessel(j, m, i + 1)).filter(t => t <= h).map(t => phase(t)?.art).filter(x => D.phasen[x]));
+  app.innerHTML = `<header><div><h1 class="h1" aria-live="polite">${monat(new Date(j, m))}${j !== jetzt.getFullYear() ? `<span class="jahr">${j}</span>` : ''}</h1></div><div class="rechts">${dieser ? '' : `<button type="button" class="tag ac" data-monat="0">${T`Heute`}</button>`}<button type="button" class="rund" data-monat="-1" aria-label="${T`Monat zurück`}">${icon('li')}</button><button type="button" class="rund" data-monat="1" aria-label="${T`Monat vor`}"${schluessel(j, m + 1, 1) > letzterMonat() ? ' disabled' : ''}>${icon('re')}</button>${ichBubble()}</div></header>
+  <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) && arten.size ? farben(arten) : ''}
+  <section id="ktag" aria-live="polite">${tagKarte()}</section>
+  <div class="liste">${!dieser && !spaeter ? '' : lf ? terminKarten(lf) : kurzVor ? `<button type="button" class="card rc" data-zyklus><span><b>${T`Nächste Periode`}</b>${T`etwa ${spanne(v.von, v.bis)}`}</span>${icon('re')}</button>` : naechste(true)}${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>`}</div></main>${nav()}`;
   $('.kal').scrollTop = pos;
 }
+// Ein Tipp wählt den Tag, der zweite öffnet ihn in der Timeline
+function waehleTag(t) {
+  if (S.kt === t && t <= heute()) return oeffneTag(t);
+  S.kt = t; app.querySelectorAll('[data-ktag]').forEach(b => { const an = b.dataset.ktag === t; b.classList.toggle('an', an); b.setAttribute('aria-pressed', an); });
+  $('#ktag').innerHTML = tagKarte();
+}
+// Zurück im Kalender steht man wieder am selben Tag
+function oeffneTag(t) { S.zurueck = { monat: S.monat, kt: t }; springe(t); }
 // Nach vorn geht es bis zum Ende der Vorhersage oder zum Termin
 const letzterMonat = () => { const b = lauf() || vorschau()?.bis || ''; return b > heute() ? b : heute(); };
 function blaettere(n) {
   const d = n ? new Date(S.monat[0], S.monat[1] + n, 1) : new Date();
   if (Z.tag(d) > letzterMonat()) return;
-  S.monat = [d.getFullYear(), d.getMonth()]; kalender();
+  S.monat = [d.getFullYear(), d.getMonth()]; S.kt = undefined; kalender(true);
 }
 
 /* ---------- Wissen ---------- */
@@ -524,7 +566,7 @@ function male() {
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
   if (S.code) return $('.codebox') || codeSeite();
   if (!('an' in meta('zyklus'))) return frage();
-  if (S.tab === 'kal') return kalender();
+  if (S.tab === 'kal') return kalender(!$('.kal'));
   if (S.tab === 'wissen') return wissen();
   if (!$('#strahl')) app.innerHTML = '';
   zeitstrahl();
@@ -536,7 +578,7 @@ let B = null, nachher = null, entwurf = null; // B: der Eintrag, der gerade ents
 const stile = el => el.querySelectorAll('[data-stil]').forEach(x => { x.style.cssText = x.dataset.stil; });
 function oeffne(titel, rechts, innen, fuss, vorn = '') {
   if (rede) redeFertig(); // wer etwas anderes öffnet, ist fertig mit Reden
-  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu');
+  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz');
   blatt.innerHTML = `<div class="griff" aria-hidden="true"></div><form method="dialog" class="vh"></form><div class="bkopf">${vorn}<h2 class="h2" id="titel" tabindex="-1">${titel}</h2>${rechts || ''}<button type="button" class="rund" data-zu aria-label="${T`Schließen`}">${icon('zu')}</button></div><div class="binnen">${innen}</div>${fuss ? `<div class="bfuss">${fuss}</div>` : '<div class="bfuss"></div>'}`;
   stile(blatt); blatt.append(t); // sonst ginge die Meldung mit dem alten Inhalt verloren
   if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); $('#titel').focus(); }
@@ -1081,9 +1123,10 @@ const wocheText = (l, t = heute()) => { const s = G.stand(l, t); return s ? T`${
 const sReihe = (attr, titel, text) => `<button type="button" class="card rc" ${attr}><span><b>${titel}</b>${text}</span>${icon('re')}</button>`;
 function terminKarten(l) {
   const h = heute(), n = Z.abstand(h, l), v = G.vorsorge(l, h);
-  return `<button type="button" class="card infos vor" data-schwanger><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${n > 0 ? T`noch ${tage_(n)}.` + ' ' : n ? '' : `${T`Das ist heute.`} `}${T`Die meisten Kinder kommen an einem anderen Tag.`}</span></button>
-  ${v ? `<div class="card infos vor"><span class="lab">${T`Nächste Vorsorge`}</span><b>${T(v.name)}</b><span class="cap">${v.jetzt ? T`jetzt, bis ${lang(Z.datum(v.bis))}` : T`zwischen ${lang(Z.datum(v.von))} und ${lang(Z.datum(v.bis))}`}</span></div>` : ''}
-  <button type="button" class="card rc" data-wissen="${G.ZEICHEN}"><span><b>${T`Warnzeichen`}</b>${T`Wann du sofort anrufen solltest`}</span>${icon('re')}</button>`;
+  // Warnzeichen zuerst, damit sie ohne Scrollen zu sehen sind
+  return `<button type="button" class="card rc" data-wissen="${G.ZEICHEN}"><span><b>${T`Warnzeichen`}</b>${T`Wann du sofort anrufen solltest`}</span>${icon('re')}</button>
+  <button type="button" class="card infos vor" data-schwanger><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${n > 0 ? T`noch ${tage_(n)}.` + ' ' : n ? '' : `${T`Das ist heute.`} `}${T`Die meisten Kinder kommen an einem anderen Tag.`}</span></button>
+  ${v ? `<div class="card infos vor"><span class="lab">${T`Nächste Vorsorge`}</span><b>${T(v.name)}</b><span class="cap">${v.jetzt ? T`jetzt, bis ${lang(Z.datum(v.bis))}` : T`zwischen ${lang(Z.datum(v.von))} und ${lang(Z.datum(v.bis))}`}</span></div>` : ''}`;
 }
 // Einschalten oder Termin ändern. N.art ist, woraus gerechnet wird: der Termin selbst oder die letzte Periode
 let N = null;
@@ -1202,24 +1245,25 @@ function sucheMuster() {
     p.innerHTML = musterTeil('wenig' in p.dataset); stile(p);
   }, 50);
 }
-// Kopf: die Tage als eine Welle in den Farben der Stimmung, je heftiger der Tag, desto höher. In der Woche schwimmen die Gesichter darauf
+// Kopf: die Tage als eine Welle wie im Kalender, darunter die Linie des Zyklus. In der Woche schwimmen die Gesichter darauf
+const RH = 76; // Höhe der großen Welle, wie .rwelle .folge in app.css
+const zyklusLinie = tage => mitZyklus() || lauf() ? `<div class="zlinie">${tage.map(x => `<i class="${phase(x.tag)?.art || ''}"></i>`).join('')}</div>` : '';
 function rueckWelle(b, woche) {
-  const hoch = b.tage.map(x => D.aufruhr(x.l)), farbe = b.tage.map(x => x.laune ? D.stimmen[x.laune - 1][1] : '#B3A6FF');
-  // Über dem höchsten Kamm bleibt kein leerer Raum
-  const rauf = `data-stil="margin-top:${Math.min(0, 16 - Math.min(...hoch.map(Wellen.hoehe)))}px"`;
-  if (!woche) return `<div class="rwelle lang" ${rauf} aria-hidden="true">${Wellen.folge(hoch, farbe)}<div class="band">${b.tage.map(x => `<i class="${phase(x.tag)?.art || ''}"></i>`).join('')}</div></div>${farben()}`;
+  const hoch = b.tage.map(x => x.da ? D.aufruhr(x.l) : null), welle = Wellen.folge(hoch, b.tage.map(x => launeFarbe(x.laune)), { vor: hoch[0], nach: hoch.at(-1), id: 'rw', h: RH });
+  if (!woche) { const arten = new Set(b.tage.map(x => phase(x.tag)?.art)); return `<div class="rwelle" aria-hidden="true">${welle}${zyklusLinie(b.tage)}</div>${farben(arten)}`; }
   const wt = fmt({ weekday: 'short' }), h = heute();
-  return `<div class="rwelle" ${rauf}>${Wellen.folge(hoch, farbe)}<div class="rtage">${b.tage.map((x, i) => `<button type="button" data-tagwahl="${x.tag}"${x.tag === h ? ' class="heute"' : ''} aria-label="${lang(Z.datum(x.tag))}, ${x.laune ? T`Stimmung ${stimmen()[x.laune - 1]}` : x.da ? T`ohne Stimmung` : T`keine Einträge`}"><span data-stil="top:${Wellen.hoehe(hoch[i]) - 13}px">${x.laune ? gesicht(x.laune) : x.da ? '<i></i>' : ''}</span>${wt(Z.datum(x.tag)).replace('.', '')}</button>`).join('')}</div></div>`;
+  return `<div class="rwelle">${welle}${zyklusLinie(b.tage)}<div class="rtage">${b.tage.map((x, i) => `<button type="button" data-tagwahl="${x.tag}"${x.tag === h ? ' class="heute"' : ''} aria-label="${lang(Z.datum(x.tag))}, ${x.laune ? T`Stimmung ${stimmen()[x.laune - 1]}` : x.da ? T`ohne Stimmung` : T`keine Einträge`}">${x.laune ? `<span data-stil="top:${Wellen.hub(hoch[i], RH)}px">${gesicht(x.laune)}</span>` : ''}${wt(Z.datum(x.tag)).replace('.', '')}<b>${+x.tag.slice(8)}</b></button>`).join('')}</div></div>`;
 }
-function rueckSymptome(b, woche, aktiv) {
+// Jedes Symptom ist eine eigene kleine Welle unter denselben Tagen: hoch heißt stark, flach heißt an dem Tag nicht da
+function rueckSymptome(b) {
   const tageWort = n => n === 1 ? T`1 Tag` : T`${n} Tage`;
-  const eins = x => { const anders = x.davor !== null && Math.abs(x.zahl - x.davor) >= 2, neben = [x.stark ? T`${x.stark} stark` : '', anders ? T`Woche davor ${x.davor}` : ''].filter(Boolean).join(' · ');
-    return `<li><span class="wer"><b>${E(nenne(x.name))}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span>${woche ? `<span class="perlen" aria-hidden="true">${x.tage.map(n => `<i class="${n === null ? 'ohne' : 'p' + n}"></i>`).join('')}</span>` : `<i class="anteil" data-stil="--a:${(100 * x.zahl / aktiv).toFixed(1)}%" aria-hidden="true"></i>`}<span class="num">${tageWort(x.zahl)}</span></li>`; }, liste = l => `<ul class="rliste">${l.map(eins).join('')}</ul>`;
-  const chips = [...b.med.map(x => `${icon('med')}${E(x.name)} · ${tageWort(x.zahl)}`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${Sprachen.zahl(b.typ)}`] : [])];
-  return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4))}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4)))}${woche ? `<p class="cap">${T`Größerer Punkt heißt stärker.`}</p>` : ''}</div>` : ''}${chips.length ? `<div class="reihe rchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
+  const eins = (x, i) => { const w = x.tage.map(n => n === null ? null : n / 3), anders = x.davor !== null && Math.abs(x.zahl - x.davor) >= 2, neben = [x.stark ? T`${x.stark} stark` : '', anders ? T`Woche davor ${x.davor}` : ''].filter(Boolean).join(' · ');
+    return `<li><span class="wer"><b>${E(nenne(x.name))}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span><span class="num">${tageWort(x.zahl)}</span>${Wellen.folge(w, w.map(() => launeFarbe(0)), { vor: w[0], nach: w.at(-1), id: 'rs' + i, h: 24 })}</li>`; }, liste = (l, ab) => `<ul class="rwellen">${l.map((x, i) => eins(x, ab + i)).join('')}</ul>`;
+  const chips = [...b.med.map(x => `${icon('med')}<i>${E(x.name)}</i><small>${tageWort(x.zahl)}</small>`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${Sprachen.zahl(b.typ)}`] : [])];
+  return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4), 0)}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4), 4))}</div>` : ''}${chips.length ? `<div class="ktchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
 }
 function rueckBlatt(art = R?.art || 'woche') {
-  B = null; const v = vorschau(); if (!v) art = 'woche';
+  B = null; const v = vorschau()?.lage !== 'alt' && vorschau(); if (!v) art = 'woche'; // den Zyklus gibt es nur zur Wahl, wenn er an ist und die letzte Periode nicht zu lange her
   if (R?.art !== art) R = { art, stand: '', tipps: null };
   const r = rueckDaten(), b = r.bild, z = R.z = [...r.zeilen, ...r.ausblick], woche = art === 'woche', fehlt = 3 - r.aktiv;
   const wahl = v ? `<div class="seg" role="group" aria-label="${T`Zeitraum`}">${[['woche', T`7 Tage`], ['zyklus', T`Dieser Zyklus`]].map(([k, t]) => `<button type="button" data-rueck="${k}" aria-pressed="${art === k}"${art === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : '';
@@ -1230,7 +1274,9 @@ function rueckBlatt(art = R?.art || 'woche') {
   const rat = r.hinweise.map((x, i) => `<div class="card infos rat">${E(x)}</div>${b.tief && i === r.hinweise.length - 1 ? HILFE.filter(h => h[0].startsWith('0800')).map(hilfeReihe).join('') : ''}`).join('');
   const vor = woche ? '' : `<div class="gr"><h3 class="h3">${T`Oft in der Woche vor der Periode`}</h3>${b.vor.length ? `<ul class="rliste">${b.vor.map(x => `<li><span class="wer"><b>${E(nenne(x.name))}</b></span><span class="tropfen" aria-hidden="true">${x.da.map(d => `<i${d ? ' class="on"' : ''}>${icon('tropfen')}</i>`).join('')}</span><span class="num">${T`${x.zahl} von ${r.zyklen}`}<span class="vh"> ${T`Zyklen`}</span></span></li>`).join('')}</ul><p class="cap">${T`Ein Tropfen je Zyklus.`}</p>` : `<p class="cap">${r.zyklen < 2 ? T`Dafür fehlen noch Einträge. Es braucht die Woche vor der Periode aus mindestens zwei Zyklen.` : T`In der Woche vor der Periode wiederholt sich bisher nichts.`}</p>`}</div>`;
   const pos = $('.binnen')?.scrollTop || 0;
-  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b, woche, r.aktiv)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`);
+  // Eine ganze Seite unter demselben Himmel wie der Kalender, kein Blatt darüber
+  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`, '', `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`);
+  blatt.classList.add('ganz');
   $('.binnen').scrollTop = pos;
   zeigeTipps(); sucheMuster();
   if (z.length && !lauf() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
@@ -1329,7 +1375,7 @@ addEventListener('click', async ev => {
   const k = ev.target.closest('button'); if (!k) { if (S.wahl && !blatt.open && ev.target.closest('#strahl')) klappe(S.wahl); return; }
   const d = k.dataset;
   if (d.sprache) { const im = blatt.open; waehleSprache(d.sprache); if (im) kontoBlatt(); $(`[data-sprache=${d.sprache}]`).focus(); }
-  else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); if (rede) redeFertig(); S.tab = d.tab; S.monat = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${d.tab}]`)?.focus({ preventScroll: true }); }
+  else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); if (rede) redeFertig(); S.tab = d.tab; const z = d.tab === 'kal' && S.zurueck; S.monat = z ? z.monat : null; S.kt = z ? z.kt : undefined; S.zurueck = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${d.tab}]`)?.focus({ preventScroll: true }); }
   else if ('dreh' in d) drehe(1);
   else if (k.id === 'runter') $('#strahl').scrollTo({ top: 1e9, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.wissen) wissenBlatt(d.wissen);
@@ -1362,8 +1408,10 @@ addEventListener('click', async ev => {
   else if (d.am) neuerEintrag(d.am);
   else if (d.edit) bearbeite(d.edit);
   else if (d.e) klappe(d.e);
+  else if (d.ktag) waehleTag(d.ktag);
+  else if (d.kauf) oeffneTag(d.kauf);
   else if (d.tagwahl) { zu(); springe(d.tagwahl); }
-  else if (d.monat) { blaettere(+d.monat); app.querySelector(`[data-monat="${d.monat}"]:not(:disabled)`)?.focus(); }
+  else if (d.monat) { blaettere(+d.monat); if (!ev.detail) (app.querySelector(`[data-monat="${d.monat}"]:not(:disabled)`) || app.querySelector('[data-monat="-1"]')).focus(); } // nach einem Tipp bliebe sonst der Rahmen stehen
   else if ('raum' in d || d.pm || d.pt) pickerKlick(d);
   else if ('zu' in d) { if (performance.now() > warnBis) zu(); }
   else if ('behalten' in d) nachfrage.close();

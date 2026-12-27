@@ -248,28 +248,64 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .tage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px}
 .tage>.lab{text-align:center;padding-bottom:6px}
 .tage button{height:40px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.2;font-variant-numeric:tabular-nums}
-.tage button i{width:4px;height:4px;border-radius:50%;background:#fff}
-.tage button i.n{background:none}
 .tage button:disabled{color:var(--mute);opacity:.75;cursor:default}
-.tage .m{background:rgba(255,157,176,.24);box-shadow:inset 0 -2px 0 #FF9DB0}
-.tage .f{background:rgba(127,233,204,.2);box-shadow:inset 0 -2px 0 #7FE9CC}
-.tage .o{background:rgba(255,215,122,.22);box-shadow:inset 0 -2px 0 #FFD77A}
-.tage .l{background:rgba(179,166,255,.26);box-shadow:inset 0 -2px 0 #B3A6FF}
-.tage button.v{opacity:1;color:#FF9DB0;background:rgba(255,157,176,.1);box-shadow:inset 0 -1px 0 rgba(255,157,176,.5)}
 .vor{width:100%;text-align:left;flex:none}
 .tage .heute{box-shadow:inset 0 0 0 1px #fff;border-radius:20px;font-weight:600}
 .tage .in{background:color-mix(in srgb,var(--ac) 30%,transparent)}
 .tage .a,.tage .e{background:#fff;color:var(--bg);font-weight:600}
 .tage .a{border-radius:20px 0 0 20px}.tage .e{border-radius:0 20px 20px 0}.tage .a.e{border-radius:20px}
+/* Je Woche eine Welle, darunter die Linie des Zyklus: voll ist eingetragen, dünn, gepunktet und gestrichelt ist geschätzt.
+   s läuft, w ist eine frühere Schwangerschaft, em der Beginn einer Woche */
+.monat{display:flex;flex-direction:column;gap:9px;margin:0 -4px}
+.woche{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:59px}
+.ohnez .woche{height:54px}
+.folge{display:block;width:100%;pointer-events:none;overflow:visible}
+.woche .folge{position:absolute;left:0;top:24px;height:30px}
+.rein7 .woche .folge{transform-origin:50% 100%;animation:steigt .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rein7 .woche:nth-child(3) .folge{animation-delay:.04s}.rein7 .woche:nth-child(4) .folge{animation-delay:.08s}.rein7 .woche:nth-child(5) .folge{animation-delay:.12s}.rein7 .woche:nth-child(n+6) .folge{animation-delay:.16s}
+@keyframes steigt{from{transform:scaleY(0);opacity:0}}
+.woche button{position:relative;padding:0;border:0;background:none;display:flex;justify-content:center;align-items:flex-start;font-variant-numeric:tabular-nums}
+.woche b{width:26px;height:26px;margin-top:-2px;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;font-weight:500;transition:background .15s,color .15s}
+.woche button:disabled{color:var(--mute);opacity:.6;cursor:default}
+.woche .heute b{box-shadow:inset 0 0 0 1.5px #fff;font-weight:600}
+.woche .an b{background:#fff;color:var(--bg);font-weight:600}
+.woche button:focus-visible{outline-offset:-1px;border-radius:12px}
+.woche button:after{content:"";position:absolute;inset:auto 0 0;height:0}
+.woche .m:after{border-top:3px solid #FF9DB0}
+.woche .v:after{height:3px;background:linear-gradient(90deg,#FF9DB0 60%,transparent 0) 0/8px 3px round}
+.woche .f:after{border-top:1.5px solid rgba(127,233,204,.7);bottom:.75px}
+.woche .o:after{height:3px;background:radial-gradient(circle,#FFD77A 1.4px,transparent 1.7px) 0/7px 3px round}
+.woche .l:after{border-top:1.5px solid rgba(179,166,255,.75);bottom:.75px}
+.woche .s:after{border-top:1.5px solid rgba(154,208,255,.7);bottom:.75px}
+.woche .w:after{border-top:1.5px solid rgba(154,208,255,.4);bottom:.75px}
+.mitw .woche{height:68px}.mitw .woche button:after{bottom:11px}
+.woche em{position:absolute;bottom:-3px;font-style:normal;font-size:10px;line-height:1.1;font-weight:600;color:#9AD0FF;white-space:nowrap}
+.jahr{display:block;font-size:12px;line-height:1.3;letter-spacing:0;color:var(--mute)}
+#ktag:empty{display:none}
+.kt{width:100%;padding:14px;text-align:left;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.kt>.tag{align-self:flex-start}
+.ktkopf{display:flex;align-items:center;gap:10px}
+.ktkopf>span:not([class]){flex:1;min-width:0}
+.ktkopf b{display:block;font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em}
+.ktkopf .ge{width:34px;height:34px;display:block}
+.g1{color:#FF8A94}.g2{color:#FFB27A}.g3{color:#8FB8F0}.g4{color:#B8E986}.g5{color:#7FE9CC}
+.ktchips{display:flex;flex-wrap:wrap;gap:6px}
+.ktchips>span{min-height:28px;padding:3px 10px;border-radius:14px;background:rgba(255,255,255,.08);display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:1.3;min-width:0;max-width:100%}
+.ktchips i{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ktchips svg{width:14px;height:14px;color:var(--mute)}
+.ktchips small{font-size:12px;color:var(--mute)}
+.ktchips .rest{color:var(--mute)}
+.ktges{display:flex;justify-content:space-between}
+.ktges>span{display:flex;align-items:center;gap:6px}
+.ktges .ge{width:26px;height:26px}
+.ktges .num{color:#fff;font-size:13px}
+.ktges .null{opacity:.4}
+.kal>.liste{gap:8px}
+.kal:has(.monat){padding-bottom:22px;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
 .infos{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .infos b{font-size:15px;line-height:1.4;font-weight:600;letter-spacing:-.01em}
 
-/* Schwangerschaft: s läuft, w ist vorbei. em ist der Beginn einer Woche */
-.tage .s,.tage .w{background:rgba(154,208,255,.2);box-shadow:inset 0 -2px 0 #9AD0FF}
-.tage .w{background:rgba(154,208,255,.1);box-shadow:inset 0 -1px 0 rgba(154,208,255,.5)}
-.tage .heute.s{box-shadow:inset 0 0 0 1px #fff}
-.tage button:has(em){gap:1px}
-.tage em{font-style:normal;font-size:10px;line-height:1.1;font-weight:600;color:#9AD0FF;white-space:nowrap}
+/* Schwangerschaft */
 .mitte.wo{border-color:var(--ac)}
 
 /* Wissen */
@@ -360,36 +396,46 @@ dialog[open]::backdrop{opacity:1}
 #muster:empty,#tipps:empty{display:none}
 .h3{margin:0;font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em;color:#fff}
 .rsatz{font-size:19px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin-bottom:3px}
-.rwelle{position:relative;height:132px;animation:einlauf .7s cubic-bezier(.3,.7,.3,1)}
-.rwelle.lang{height:112px}
-.folge{position:absolute;left:0;top:0;width:100%;height:104px}
-@keyframes einlauf{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.rtage{position:absolute;inset:0;display:flex}
-.rtage button{position:relative;flex:1 1 0;min-width:0;padding:0;border:0;background:none;display:flex;align-items:flex-end;justify-content:center;font-size:12px;line-height:20px;color:var(--mute)}
-.rtage .heute{color:#fff;font-weight:600}
-.rtage span{position:absolute;left:50%;width:26px;height:26px;margin-left:-13px;display:grid;place-items:center}
+.rwelle{position:relative;padding-top:14px}
+.rwelle .folge{height:76px;transform-origin:50% 100%;animation:steigt .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rtage{display:flex;margin-top:-79px}
+.rtage button{position:relative;flex:1 1 0;min-width:0;padding:87px 0 0;border:0;background:none;display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rtage b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;font-weight:500;color:#fff}
+.rtage .heute b{box-shadow:inset 0 0 0 1.5px #fff;font-weight:600}
+.rtage span{position:absolute;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;display:grid;place-items:center}
 .rtage .ge{width:26px;height:26px}
-.rtage i{width:10px;height:10px;border-radius:50%;border:2px solid var(--mute);background:var(--sheet)}
-.band{position:absolute;inset:auto 0 0;height:4px;border-radius:2px;overflow:hidden;display:flex}
-.band i{flex:1}.band .m{background:#FF9DB0}.band .f{background:#7FE9CC}.band .o{background:#FFD77A}.band .l{background:#B3A6FF}
+/* Dieselbe Linie wie unter den Wochen im Kalender: voll ist eingetragen, der Rest geschätzt */
+.zlinie{height:3px;margin-top:4px;display:flex;align-items:center}
+.zlinie i{flex:1;height:1.5px}
+.zlinie .m{height:3px;background:#FF9DB0}.zlinie .f{background:rgba(127,233,204,.7)}.zlinie .l{background:rgba(179,166,255,.75)}.zlinie .s{background:rgba(154,208,255,.7)}.zlinie .w{background:rgba(154,208,255,.4)}
+.zlinie .o{height:3px;background:radial-gradient(circle,#FFD77A 1.4px,transparent 1.7px) 0/7px 3px round}
+.rwellen{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.rwellen li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 10px}
+.rwellen .wer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.rwellen b{font-size:14px;line-height:1.35;font-weight:600;overflow-wrap:anywhere;hyphens:auto}
+.rwellen .num{font-size:12px;color:var(--mute);white-space:nowrap}
+.rwellen .folge{grid-column:1/-1;height:24px}
+/* Ganze Seite: das Blatt ist durchsichtig, die App darunter blendet aus, zu sehen ist der echte Himmel */
+#app{transition:opacity .2s}
+body:has(#blatt.ganz[open]) #app{opacity:0}
+#blatt.ganz{height:100%;max-height:100%;border:0;border-radius:0;background:none;padding-top:env(safe-area-inset-top)}
+#blatt.ganz::backdrop{background:none}
+.ganz .griff,.ganz .bfuss,.ganz .bkopf>[data-zu]:last-child{display:none}
+.ganz .bkopf{min-height:68px;padding:14px 24px 6px 10px;justify-content:flex-start;gap:2px}
+.ganz .bkopf .h2{font-size:26px;line-height:1.15;letter-spacing:-.03em}
+.ganz .binnen{flex:1;min-height:0;padding:4px 24px calc(24px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.ganz .card{background:rgba(255,255,255,.06)}
 .rliste,.muster{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .rliste li{min-height:34px;display:grid;grid-template-columns:minmax(0,1fr) 112px 60px;align-items:center;gap:8px}
 @media (max-width:345px){.rliste li{grid-template-columns:minmax(0,1fr) 86px 58px}.tropfen{gap:0}.tropfen svg{width:15px}}
 .rliste b,.muster b{display:block;font-size:14px;line-height:1.35;font-weight:600;color:#fff;overflow-wrap:anywhere;hyphens:auto}
 .rliste .cap{display:block}
 .rliste .num{text-align:right;font-size:14px;white-space:nowrap}
-.perlen{display:grid;grid-template-columns:repeat(7,1fr);place-items:center}
-.perlen i{width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
-.perlen .ohne{width:4px;height:1px;border-radius:0;box-shadow:none;background:rgba(255,255,255,.4)}
-.perlen .p1,.perlen .p2,.perlen .p3{background:var(--ac);box-shadow:none}
-.perlen .p1{width:8px;height:8px}.perlen .p2{width:11px;height:11px}.perlen .p3{width:15px;height:15px;box-shadow:0 0 0 1.5px #fff}
 .tropfen{display:flex;justify-content:flex-end;gap:3px}
 .tropfen svg{display:block;width:17px;height:17px;color:rgba(255,157,176,.65)}
 .tropfen .on svg{color:#FF9DB0;fill:currentColor}
-.anteil{display:block;height:6px;border-radius:3px;background:linear-gradient(var(--ac),var(--ac)) 0/var(--a) 100% no-repeat rgba(255,255,255,.12)}
-.anteil.ohne{background-image:linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,.6))}
-.rchips span{min-height:30px;padding:4px 11px;border-radius:15px;background:rgba(255,255,255,.07);display:inline-flex;align-items:center;gap:6px;font-size:12px;overflow-wrap:anywhere}
-.rchips svg{width:14px;height:14px}
+.anteil{display:block;height:4px;border-radius:2px;background:linear-gradient(#D9D4F5,#D9D4F5) 0/var(--a) 100% no-repeat rgba(255,255,255,.12)}
+.anteil.ohne{background-image:linear-gradient(rgba(217,212,245,.5),rgba(217,212,245,.5))}
 .muster li{padding:12px 14px;display:flex;flex-direction:column}
 .wann{font-size:13px;line-height:1.4;color:var(--mute)}
 .paar{margin-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 10px;font-size:12px;color:var(--mute)}
