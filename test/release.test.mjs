@@ -30,6 +30,12 @@ test('stand.sh trägt die Version ein und benennt nur Dev um', t => {
   assert.equal(lies('index.html'), seite);
 });
 
+test('Vor 1.0 hebt ein Bruch nur Minor an', () => {
+  const plugins = JSON.parse(readFileSync(join(wurzel, '.releaserc.json'), 'utf8')).plugins;
+  const [, { releaseRules }] = plugins.find(p => p[0] === '@semantic-release/commit-analyzer');
+  assert.deepEqual(releaseRules.find(r => r.breaking), { breaking: true, release: 'minor' });
+});
+
 const titel = join(wurzel, '.github/scripts/pr-title.sh');
 test('PR-Titel: nur Conventional Commits', () => {
   const ok = TITLE => spawnSync('bash', [titel], { env: { ...process.env, TITLE } }).status === 0;
