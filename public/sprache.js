@@ -9,6 +9,7 @@ globalThis.Sprachen = (() => {
   const gebiet = () => jetzt === 'en' ? 'en-GB' : 'de-DE', hat = (o, k) => Object.hasOwn(o, k) ? o[k] : undefined;
   return {
     ist: () => jetzt, gebiet,
+    zahl: n => String(+n).replace('.', jetzt === 'en' ? '.' : ','),
     setze(s) { jetzt = kennt(s); try { localStorage.setItem(MERK, jetzt); } catch (_) {} zeige(); },
     // Name eines mitgelieferten Symptoms oder Themas. Eigene Namen bleiben, wie sie sind
     nenne: n => jetzt === 'en' && hat(EN().namen, n) || n,

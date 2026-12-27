@@ -1,10 +1,98 @@
-// Gebaut mit werkzeug/bristol.mjs, nicht von Hand ändern
-globalThis.BRISTOL = [
- "<path class=\"p\" d=\"M20.6,24.3Q20.8,26 20.8,27.8Q20.8,29.6 19.2,30.7Q17.6,31.7 15.8,32.1Q14,32.5 12.1,32.3Q10.2,32.1 8.9,30.8Q7.6,29.4 7.2,27.7Q6.9,26 7.1,24.2Q7.4,22.4 8.8,21.1Q10.2,19.8 12.1,19.5Q14,19.1 15.9,19.5Q17.8,19.9 19.1,21.2Q20.5,22.5 20.6,24.3z\"/><path class=\"h\" d=\"M10.5 23.7q2.8 -2.6 5.6 -1\"/><path class=\"p\" d=\"M39.1,18Q39.8,20 38.9,21.9Q38,23.8 36.5,25.2Q35.1,26.7 33.1,27.4Q31,28.1 28.8,27.6Q26.7,27 25.5,25.3Q24.2,23.7 23.3,21.8Q22.4,20 23.1,18Q23.8,16.1 25.1,14.4Q26.5,12.7 28.8,12.2Q31,11.7 33,12.7Q34.9,13.6 36.6,14.8Q38.3,16.1 39.1,18z\"/><path class=\"h\" d=\"M27 17.4q3.2 -3 6.4 -1.1\"/><path class=\"p\" d=\"M56,26.3Q56.8,28 56.2,29.8Q55.6,31.5 54.2,32.8Q52.8,34 50.9,34.5Q49,34.9 47,34.6Q45.1,34.3 43.7,33Q42.2,31.6 42,29.8Q41.8,28 42.3,26.3Q42.8,24.7 44,23.2Q45.1,21.8 47.1,21.6Q49,21.4 50.7,21.9Q52.5,22.4 53.8,23.6Q55.2,24.7 56,26.3z\"/><path class=\"h\" d=\"M45.5 25.7q2.8 -2.6 5.6 -1\"/><path class=\"p\" d=\"M73.6,18.3Q74.3,20 73.7,21.8Q73,23.6 71.8,25.2Q70.5,26.8 68.2,27.1Q66,27.4 63.8,27Q61.6,26.6 60,25.2Q58.3,23.9 58.2,21.9Q58.2,20 58.6,18.2Q59,16.5 60.4,15Q61.8,13.6 63.9,13.1Q66,12.6 68.1,13.2Q70.1,13.7 71.5,15.1Q72.9,16.5 73.6,18.3z\"/><path class=\"h\" d=\"M62 17.6q3.2 -2.8 6.4 -1.1\"/><path class=\"p\" d=\"M89.6,25.4Q90.3,27 89.4,28.5Q88.5,29.9 87.4,31.1Q86.3,32.3 84.7,32.7Q83,33.1 81.2,32.9Q79.5,32.6 78.1,31.5Q76.7,30.4 76.4,28.7Q76.2,27 76.8,25.5Q77.4,24 78.5,22.8Q79.6,21.6 81.3,21.3Q83,20.9 84.7,21.3Q86.3,21.7 87.6,22.8Q88.8,23.9 89.6,25.4z\"/><path class=\"h\" d=\"M79.8 24.9q2.6 -2.4 5.2 -0.9\"/>",
- "<path class=\"p\" d=\"M8,23Q8,18 10.9,18.2Q13.7,18.5 16.6,17.1Q19.4,15.8 22.3,14.5Q25.1,13.2 28,15.4Q30.9,17.6 33.7,16.3Q36.6,14.9 39.4,14.2Q42.3,13.5 45.1,15.6Q48,17.6 50.9,15.3Q53.7,13.1 56.6,13.4Q59.4,13.8 62.3,15.1Q65.1,16.4 68,13.9Q70.9,11.3 73.7,12.7Q76.6,14 79.4,15.6Q82.3,17.2 85.1,17Q88,16.8 88,22Q88,27.3 85.1,27Q82.3,26.8 79.4,28.5Q76.6,30.2 73.7,31.7Q70.9,33.2 68,31Q65.1,28.7 62.3,30.4Q59.4,32 56.6,32.7Q53.7,33.5 50.9,31.5Q48,29.6 45.1,31.9Q42.3,34.2 39.4,33.6Q36.6,33 33.7,31.7Q30.9,30.4 28,32.5Q25.1,34.6 22.3,33.1Q19.4,31.6 16.6,29.9Q13.7,28.2 10.9,28.1Q8,28 8,23z\"/><path class=\"h\" d=\"M19 16q4-3 8 0M37 17q4-3 8 0M56 17q4-3 7 0\"/><path class=\"r\" d=\"M24 29q2-3 1-6M41 29q2-3 1-7M58 28q2-3 1-6M74 27q1-3 0-5\"/>",
- "<path class=\"p\" d=\"M8,23Q8,18.6 10.9,17.5Q13.7,16.4 16.6,15.3Q19.4,14.2 22.3,14.3Q25.1,14.5 28,14.5Q30.9,14.6 33.7,14.4Q36.6,14.2 39.4,14.1Q42.3,13.9 45.1,14.1Q48,14.2 50.9,13.7Q53.7,13.1 56.6,13.2Q59.4,13.2 62.3,12.8Q65.1,12.4 68,12.3Q70.9,12.2 73.7,12.1Q76.6,12.1 79.4,13.1Q82.3,14 85.1,15.6Q88,17.2 88,21.6Q88,26 85.1,27.5Q82.3,29 79.4,30.1Q76.6,31.2 73.7,31.4Q70.9,31.6 68,32Q65.1,32.3 62.3,32.4Q59.4,32.5 56.6,33.1Q53.7,33.7 50.9,33.6Q48,33.6 45.1,34.1Q42.3,34.6 39.4,34.6Q36.6,34.7 33.7,34.5Q30.9,34.4 28,34.3Q25.1,34.2 22.3,34Q19.4,33.7 16.6,32.2Q13.7,30.7 10.9,29Q8,27.4 8,23z\"/><path class=\"h\" d=\"M17 18q8-3 14-2M48 17q6-2 10-1\"/><path class=\"r\" d=\"M27 14l3 5-2 4M45 34l-1-6 3-3M61 13l1 6-3 3M75 30l-3-4 1-4M36 30l-2-3\"/>",
- "<path class=\"p\" d=\"M8,23Q8,18.8 10.9,18.4Q13.7,18 16.6,17.2Q19.4,16.4 22.3,16.7Q25.1,17.1 28,17.3Q30.9,17.6 33.7,17.4Q36.6,17.3 39.4,17Q42.3,16.8 45.1,16.4Q48,15.9 50.9,15.4Q53.7,14.8 56.6,14.2Q59.4,13.6 62.3,13Q65.1,12.4 68,12Q70.9,11.5 73.7,11.3Q76.6,11 79.4,12.1Q82.3,13.2 85.1,14.4Q88,15.7 88,19.7Q88,23.7 85.1,24.7Q82.3,25.8 79.4,27.2Q76.6,28.5 73.7,29Q70.9,29.4 68,30Q65.1,30.6 62.3,31.2Q59.4,31.8 56.6,32.4Q53.7,33 50.9,33.6Q48,34.2 45.1,34.6Q42.3,35 39.4,35.3Q36.6,35.5 33.7,35.4Q30.9,35.4 28,35.2Q25.1,35.1 22.3,34.6Q19.4,34.2 16.6,32.3Q13.7,30.5 10.9,28.8Q8,27.2 8,23z\"/><path class=\"h\" d=\"M17 21q14-5 32-1\"/>",
- "<path class=\"p\" d=\"M30.7,23.9Q31.3,26 31.3,28.3Q31.2,30.6 28.6,31.9Q26,33.3 23,34.3Q20,35.4 16.9,34.5Q13.7,33.7 11.2,32.2Q8.7,30.6 8.4,28.3Q8.1,26 8.2,23.6Q8.3,21.2 11.1,19.9Q14,18.7 17,18Q20,17.3 23.4,17.5Q26.8,17.7 28.4,19.8Q30.1,21.9 30.7,23.9z\"/><path class=\"h\" d=\"M14 23q4.8 -3.4 9.6 -1.3\"/><path class=\"p\" d=\"M59.4,17.6Q60.6,20 59.1,22.2Q57.6,24.5 56,26.9Q54.4,29.4 50.7,29.8Q47,30.2 43.3,29.8Q39.6,29.4 38,26.9Q36.3,24.5 34.3,22.3Q32.3,20 34.1,17.7Q35.9,15.3 37.7,12.9Q39.5,10.6 43.3,10.2Q47,9.9 50.5,10.5Q54.1,11.1 56.2,13.1Q58.3,15.2 59.4,17.6z\"/><path class=\"h\" d=\"M40.5 16.7q5.2 -3.8 10.4 -1.4\"/><path class=\"p\" d=\"M87,24.1Q87.9,26 87.1,28Q86.3,30 84.3,31.7Q82.4,33.4 79.2,33.5Q76,33.6 72.7,33.7Q69.4,33.7 67,32Q64.7,30.4 63.8,28.2Q62.9,26 64,23.9Q65.1,21.8 67.7,20.6Q70.3,19.4 73.1,18.8Q76,18.3 79.4,18.2Q82.8,18.1 84.5,20.1Q86.1,22.1 87,24.1z\"/><path class=\"h\" d=\"M70 23.2q4.8 -3.2 9.6 -1.2\"/>",
- "<path class=\"p w\" d=\"M40.6,23.2Q41.2,26 40.6,28.8Q40.1,31.5 34.9,32Q29.7,32.5 26.3,34.8Q23,37 18.1,36.3Q13.3,35.5 9.3,33.6Q5.3,31.7 4.1,28.9Q2.8,26 4.8,23.4Q6.8,20.7 10.8,19.4Q14.9,18.1 18.9,17.9Q23,17.6 27.6,17.3Q32.2,17 36.1,18.7Q40,20.5 40.6,23.2z\"/><path class=\"h\" d=\"M15 22.9q6.4 -3.6 12.8 -1.3\"/><path class=\"p w\" d=\"M70.1,17.7Q72.1,20 70.3,22.3Q68.5,24.6 65.8,26.7Q63.1,28.7 58.5,30.5Q54,32.3 49.2,30.8Q44.3,29.3 41.5,27.1Q38.7,24.9 36.4,22.5Q34.1,20 35,17.1Q35.9,14.2 40.6,12.9Q45.2,11.6 49.6,10Q54,8.5 58.6,9.8Q63.1,11.2 65.7,13.3Q68.2,15.4 70.1,17.7z\"/><path class=\"h\" d=\"M45 16.5q7.2 -4 14.4 -1.5\"/><path class=\"p w\" d=\"M88.9,27.2Q88.6,29 89.3,30.9Q90.1,32.9 88,34.3Q85.8,35.8 82.9,35.7Q80,35.7 77.2,35.6Q74.4,35.4 72.3,34.1Q70.2,32.8 71,30.9Q71.9,29 71.6,27.3Q71.2,25.6 73.7,25.1Q76.1,24.5 78.1,23.6Q80,22.7 82.4,23.1Q84.9,23.4 87.1,24.4Q89.3,25.4 88.9,27.2z\"/><path class=\"h\" d=\"M75.5 26.9q3.6 -2.4 7.2 -0.9\"/>",
- "<path class=\"p n\" d=\"M89.3,22.8Q94.9,25 90.7,27.4Q86.6,29.8 81,31.5Q75.3,33.2 69.6,34.8Q63.8,36.5 55.9,36.5Q48,36.5 39.6,36.8Q31.2,37.1 24.7,35.5Q18.1,34 13.4,31.9Q8.6,29.9 7.3,27.4Q5.9,25 6.3,22.4Q6.6,19.9 13,18.1Q19.4,16.4 25.1,14.5Q30.9,12.6 39.4,13.3Q48,14 55.6,14Q63.2,14 70.6,15Q78,16 80.9,18.3Q83.8,20.6 89.3,22.8z\"/><path class=\"h\" d=\"M22 24q12-6 24-3M55 20q9-2 16 2M34 31q12 3 22 0\"/><path class=\"p n\" d=\"M91.1,11.3Q91.3,12 90.9,12.6Q90.6,13.2 90.1,13.7Q89.5,14.1 88.8,14.3Q88,14.6 87.2,14.4Q86.4,14.2 86,13.7Q85.5,13.2 85.1,12.6Q84.7,12 84.9,11.3Q85.1,10.7 85.7,10.2Q86.3,9.7 87.2,9.5Q88,9.3 88.8,9.5Q89.6,9.8 90.3,10.2Q90.9,10.6 91.1,11.3z\"/><path class=\"p n\" d=\"M11.2,37.4Q11.3,38 11.3,38.7Q11.2,39.3 10.5,39.8Q9.8,40.2 8.9,40.4Q8,40.6 7.1,40.5Q6.1,40.3 5.6,39.7Q5.1,39.2 4.9,38.6Q4.6,38 4.9,37.4Q5.1,36.8 5.7,36.4Q6.3,36 7.2,35.8Q8,35.6 8.8,35.8Q9.6,36 10.4,36.4Q11.1,36.7 11.2,37.4z\"/>"
-];
+// Form der Bristol-Skala, stufenlos von 1 (harte Klümpchen) bis 7 (flüssig), ohne DOM.
+// Neun weiche Ellipsen und drei Tropfen wandern zwischen sieben Stellungen. Ihre gemeinsame Hülle ist der Umriss,
+// so wachsen Klümpchen zusammen, reißen und zerlaufen. Heraus kommen feste Pfade statt SVG-Filter, Safari zeigt die unscharf
+globalThis.Bristol = (() => {
+  const B = 160, H = 84, S = 2, NX = B / S + 1, NY = H / S + 1;
+  const reihe = f => Array.from({ length: 9 }, (_, i) => f(i - 4, i));
+  // Je Typ zwölfmal [x, y, halbe Breite, halbe Höhe], die letzten drei sind die Tropfen
+  const FORM = [
+    [[25, 52, 9, 8], [41, 35, 9.5, 9], [51, 57, 8.5, 8], [66, 41, 9, 8.5], [80, 59, 9.5, 8.5], [92, 37, 10, 9], [106, 56, 9, 8.5], [120, 39, 8.5, 8.5], [136, 53, 9.5, 9], [51, 57, 1, 1], [92, 37, 1, 1], [120, 39, 1, 1]],
+    [...reihe((d, i) => [80 + d * 12.6, 43 + [2, -3, 2, -1, 3, -2, 2, -3, 1][i], 9.5, [11, 14, 12.5, 15, 13, 15, 12.5, 14, 10.5][i]]), [54, 44, 1, 1], [92, 42, 1, 1], [118, 43, 1, 1]],
+    [...reihe((d, i) => [80 + d * 13, 43 + 1.5 * Math.sin(d * .8), 13, [11.5, 14, 14.5, 14.5, 15, 14.5, 14.5, 14, 11][i]]), [54, 44, 1, 1], [92, 42, 1, 1], [118, 43, 1, 1]],
+    [...reihe((d, i) => [80 + d * 13.8, 43 + 6.5 * Math.sin(d * 1.05 + .3), 13, [7.5, 9.5, 10.5, 11, 11, 11, 10.5, 9, 6][i]]), [54, 44, 1, 1], [92, 42, 1, 1], [118, 43, 1, 1]],
+    [[26, 47, 9, 8.5], [34, 50, 12, 10.5], [42, 46, 9, 8.5], [71, 39, 10, 9.5], [80, 36, 12, 11], [89, 40, 10, 9.5], [116, 50, 9, 8.5], [125, 53, 12, 10], [134, 49, 9, 8], [42, 50, 1, 1], [89, 42, 1, 1], [125, 50, 1, 1]],
+    [[22, 50, 11, 6.5], [35, 56, 15, 8], [47, 43, 13, 8], [66, 50, 15, 8.5], [81, 39, 17, 9], [96, 54, 15, 8.5], [109, 42, 13, 7.5], [124, 53, 15, 8], [139, 45, 9, 6], [58, 68, 4, 2.6], [104, 26, 4, 2.6], [146, 62, 3.4, 2.4]],
+    [[24, 50, 14, 6.5], [37, 54, 18, 9], [52, 45, 18, 9.5], [66, 55, 20, 10.5], [82, 44, 22, 11], [98, 55, 21, 10.5], [113, 45, 19, 9.5], [125, 53, 17, 8.5], [138, 49, 12, 6], [40, 22, 6, 3.4], [121, 20, 7.5, 4], [140, 73, 6, 3]],
+  ];
+  // Verschmelzen, Unruhe am Rand, ihre Feinheit, Risse, Glanz, wie leicht es schwappt, dann die Farbe in Rot, Grün, Blau
+  const ART = [
+    [1.1, .7, .16, 0, .25, .12, 146, 101, 66], [2, .9, .17, .35, .3, .16, 158, 111, 73], [5, .5, .15, 1, .3, .22, 172, 124, 82], [7, .15, .1, 0, .65, .4, 185, 138, 94],
+    [2, .5, .13, 0, .55, .55, 190, 145, 100], [2.6, 3, .33, 0, .5, .8, 194, 151, 103], [4.5, 1.6, .085, 0, 1, 1, 205, 166, 112],
+  ];
+  // Risse hängen an ihrer Ellipse und laufen von ihrer Mitte aus
+  const RISSE = [[1, 'M-3-12l4 6-3 5 2 3'], [2, 'M3 13l-3-6 4-4'], [4, 'M-4-13l3 7-4 4 2 4'], [5, 'M5 12l-2-7 3-3'], [6, 'M-1-13l3 6-4 5'], [7, 'M2 12l-4-5 2-4']], GLANZ = [0, 1, 3, 4, 6, 7];
+  const klemme = v => Math.max(1, Math.min(7, v));
+  // Weich durch alle sieben Stellungen, an jeder ganzen Stufe genau die Vorlage
+  const zwischen = (l, v) => {
+    const x = klemme(v) - 1, i = Math.min(5, Math.floor(x)), t = x - i, p = l[Math.max(0, i - 1)], a = l[i], b = l[i + 1], c = l[Math.min(6, i + 2)];
+    return a.map((_, n) => a[n] + .5 * t * (b[n] - p[n] + t * (2 * p[n] - 5 * a[n] + 4 * b[n] - c[n] + t * (3 * (a[n] - b[n]) + c[n] - p[n]))));
+  };
+  const f = n => Math.round(n * 100) / 100, feld = new Float32Array(NX * NY);
+  // Abstand zur Hülle an jedem Gitterpunkt, innen negativ. Am Rand der Zeichnung ist immer außen, so schließt sich jede Linie
+  // Jede Ellipse rechnet nur in ihrer Nähe, und die Unruhe ist nach Spalten und Zeilen getrennt, damit es am Handy flüssig bleibt
+  function fuelle(e, [k, amp, fein], t) {
+    feld.fill(0); const nah = 7 * k;
+    for (const [ex, ey, a, b] of e) {
+      const kl = Math.min(a, b), wx = a * (1 + nah / kl), wy = b * (1 + nah / kl), i1 = Math.min(NX - 2, Math.floor((ex + wx) / S)), j1 = Math.min(NY - 2, Math.floor((ey + wy) / S));
+      for (let j = Math.max(1, Math.ceil((ey - wy) / S)); j <= j1; j++) {
+        const w = (j * S - ey) / b, ww = w * w, wb = ww / (b * b);
+        for (let i = Math.max(1, Math.ceil((ex - wx) / S)), n = j * NX + i; i <= i1; i++, n++) {
+          const u = (i * S - ex) / a, uu = u * u, q = Math.sqrt(uu + ww), ab = q < .05 ? -kl : q * (q - 1) / Math.sqrt(uu / (a * a) + wb);
+          if (ab < nah) feld[n] += Math.exp(-ab / k);
+        }
+      }
+    }
+    const spalte = Array.from({ length: NX }, (_, i) => { const x = i * S * fein; return [Math.sin(x + 1.3 + t), Math.sin(x * 1.9 + 2 + t * 1.3), Math.cos(x * 1.9 + 2 + t * 1.3)]; });
+    for (let j = 0, n = 0; j < NY; j++) {
+      const y = j * S * fein, c = Math.cos(y * 1.25 - t * .7), co = Math.cos(y * 1.6), si = Math.sin(y * 1.6);
+      for (let i = 0; i < NX; i++, n++) { const s = spalte[i]; feld[n] = !i || !j || i === NX - 1 || j === NY - 1 ? 9 : feld[n] ? -k * Math.log(feld[n]) + amp * (s[0] * c + .6 * (s[1] * co - s[2] * si)) : nah + amp * 2; }
+    }
+  }
+  // Höhenlinie bei h als weiche geschlossene Kurven (Marching Squares), um dx und dy verschoben
+  function linie(h, dx = 0, dy = 0) {
+    const nach = new Map(), punkt = new Map();
+    const kante = (a, b) => { const k = a < b ? a * 2 + (b - a > 1 ? 1 : 0) : b * 2 + (a - b > 1 ? 1 : 0); if (!punkt.has(k)) { const t = (h - feld[a]) / (feld[b] - feld[a]), ax = a % NX, ay = (a - ax) / NX, bx = b % NX, by = (b - bx) / NX; punkt.set(k, [(ax + (bx - ax) * t) * S + dx, (ay + (by - ay) * t) * S + dy]); } return k; };
+    for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+      const o = j * NX + i, e = [o, o + 1, o + NX + 1, o + NX], in_ = e.map(n => feld[n] < h), rein = [], raus = [];
+      for (let n = 0; n < 4; n++) { const m = (n + 1) % 4; if (in_[n] !== in_[m]) (in_[n] ? raus : rein).push([n, kante(e[n], e[m])]); }
+      // Innen liegt immer auf derselben Seite, darum hat jeder Punkt genau einen Nachfolger
+      for (const [n, k] of raus) nach.set(k, rein.map(([m, q]) => [(m - n + 4) % 4, q]).sort((a, b) => b[0] - a[0])[0][1]);
+    }
+    let d = '';
+    while (nach.size) {
+      const l = []; let k = nach.keys().next().value;
+      while (nach.has(k)) { const q = nach.get(k); nach.delete(k); l.push(punkt.get(k)); k = q; }
+      if (l.length < 5) continue;
+      const m = (a, b) => `${f((a[0] + b[0]) / 2)} ${f((a[1] + b[1]) / 2)}`;
+      d += 'M' + m(l.at(-1), l[0]) + l.map((p, i) => `Q${f(p[0])} ${f(p[1])} ${m(p, l[(i + 1) % l.length])}`).join('') + 'z';
+    }
+    return d;
+  }
+  const farbe = (c, x) => `rgb(${c.map(n => Math.round(x > 0 ? n + (255 - n) * x : n * (1 + x))).join()})`;
+  // Alles, was sich mit der Stufe ändert. schwapp: wie weit die Masse gerade nachhängt, t: Lauf der Unruhe am Rand
+  function form(v, schwapp = 0, t = 0) {
+    const [k, amp, fein, riss, glanz, weich, ...c] = zwischen(ART, v), s = schwapp * weich;
+    // Oben hängt mehr nach als unten, und was sich streckt, wird flacher
+    const e = FORM[0].map((_, i) => zwischen(FORM.map(x => x[i]), v)).map(([x, y, a, b], i) => [x + s * (1 + (44 - y) / 40 + .25 * Math.sin(i * 2.1)), y + Math.abs(schwapp) * (1 - weich) * .35 * Math.sin(i * 1.7 + t * 6), Math.max(.6, a * (1 + Math.abs(s) * .012)), Math.max(.6, b * (1 - Math.abs(s) * .014))]);
+    fuelle(e, [Math.max(.8, k), Math.max(0, amp), fein], t);
+    return {
+      rand: linie(0), mitte: linie(-2.6, -.7, -1), hell: linie(-6.4, -1.6, -2.4), farben: [farbe(c, 0), farbe(c, .1), farbe(c, .2), farbe(c, -.42)],
+      risse: RISSE.map(([i, d]) => [d, `translate(${f(e[i][0])} ${f(e[i][1])})`]), riss: f(Math.max(0, Math.min(1, riss))),
+      glanz: GLANZ.map(i => { const [x, y, a, b] = e[i]; return `M${f(x - a * .5)} ${f(y - b * .42)}q${f(a * .35)} ${f(-b * .26)} ${f(a * .75)} ${f(-b * .1)}`; }).join(''), glanzStark: f(.35 + .6 * Math.max(0, Math.min(1, glanz))), schatten: f(.26 - .18 * weich),
+      // Ab breiig steht ein nasser Rand um die Masse
+      film: v > 5.5 ? linie(3.6) : '', nass: f(Math.max(0, Math.min(.38, (v - 5.5) * .26))),
+    };
+  }
+  const svg = v => {
+    const x = form(v);
+    return `<svg class="bform" viewBox="0 0 ${B} ${H}" aria-hidden="true"><path class="schatten" d="${x.rand}" opacity="${x.schatten}" transform="translate(1.5 3.5)"/><path class="film" d="${x.film}" fill="${x.farben[0]}" opacity="${x.nass}"/><path class="rand" d="${x.rand}" fill="${x.farben[0]}" stroke="${x.farben[3]}"/><path class="innen" d="${x.mitte}" fill="${x.farben[1]}"/><path class="hell" d="${x.hell}" fill="${x.farben[2]}"/>${x.risse.map(([d, wo]) => `<path class="riss" pathLength="1" d="${d}" transform="${wo}" stroke="${x.farben[3]}" stroke-dashoffset="${1 - x.riss}" opacity="${x.riss}"/>`).join('')}<path class="glanz" d="${x.glanz}" opacity="${x.glanzStark}"/></svg>`;
+  };
+  // Dieselbe Zeichnung in einem schon vorhandenen svg() weiterbewegen
+  function male(el, v, schwapp, t) {
+    const x = form(v, schwapp, t), setze = (n, o) => { for (const k in o) n.setAttribute(k, o[k]); }, [schatten, film, rand, mitte, hell] = el.children;
+    setze(schatten, { d: x.rand, opacity: x.schatten }); setze(film, { d: x.film, fill: x.farben[0], opacity: x.nass }); setze(rand, { d: x.rand, fill: x.farben[0], stroke: x.farben[3] }); setze(mitte, { d: x.mitte, fill: x.farben[1] }); setze(hell, { d: x.hell, fill: x.farben[2] });
+    x.risse.forEach(([, transform], i) => setze(el.children[5 + i], { transform, stroke: x.farben[3], 'stroke-dashoffset': 1 - x.riss, opacity: x.riss }));
+    setze(el.lastElementChild, { d: x.glanz, opacity: x.glanzStark });
+  }
+  return { form, svg, male };
+})();

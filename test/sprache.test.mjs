@@ -21,7 +21,7 @@ test('Jeder Text der Oberfläche hat eine englische Fassung mit denselben Platzh
   const da = ['app.js', 'rueckblick.js', 'muster.js', 'wissen.js', 'fahrt.js', 'schloss.js'].flatMap(f => schluessel(lies(f)));
   assert.ok(da.length > 300);
   const q = lies('app.js'), fest = ['TITEL', 'ARTEN', 'HILFE'].flatMap(n => [...q.match(new RegExp(`\\b${n} = (.*)`))[1].matchAll(/'([^']{3,})'/g)].map(m => m[1])).filter(x => !/^\d+$/.test(x));
-  const regeln = G.REGELN.flatMap(r => [r.text, ...(r.dazu || [])]), daten = [...D.stark, ...D.bristol, ...D.stimmen.map(x => x[0]), ...Object.values(D.sex).flatMap(([titel, l]) => [titel, ...l.flatMap(x => x.slice(1))]), ...Object.values(D.phasen).flatMap(x => x.slice(2)), ...G.VORSORGE.map(x => x[0])];
+  const regeln = G.REGELN.flatMap(r => [r.text, ...(r.dazu || [])]), daten = [...D.stark, ...D.bristol, ...D.bristolKurz, ...D.stimmen.map(x => x[0]), ...Object.values(D.sex).flatMap(([titel, l]) => [titel, ...l.flatMap(x => x.slice(1))]), ...Object.values(D.phasen).flatMap(x => x.slice(2)), ...G.VORSORGE.map(x => x[0])];
   for (const k of [...da, ...fest, ...regeln, ...daten]) assert.ok(Object.hasOwn(EN.texte, k), 'Fehlt in englisch.js: ' + k);
   const platz = s => (s.match(/\{\d\}/g) || []).sort().join();
   for (const [k, v] of Object.entries(EN.texte)) { assert.equal(platz(v), platz(k), k); assert.doesNotMatch(v, /[äöüßÄÖÜ„]/, k); }

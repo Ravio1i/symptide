@@ -32,16 +32,14 @@ globalThis.Rueckblick = (() => {
         const d = frueher.length >= MIN ? schnitt(jetzt) - schnitt(frueher) : null;
         zeilen.push(T`Stimmung: im Schnitt ${stimmen[Math.round(schnitt(jetzt)) - 1]}` + (d === null ? '' : d > .4 ? T`, besser als in der Woche davor` : d < -.4 ? T`, niedriger als in der Woche davor` : T`, ähnlich wie in der Woche davor`));
       }
-      const stuhl = l.filter(e => e.kind === 'stuhl'), typ = {};
-      for (const e of stuhl) typ[e.typ] = (typ[e.typ] || 0) + 1;
-      const [oft] = Object.entries(typ).sort((x, y) => y[1] - x[1]);
-      if (stuhl.length >= MIN) zeilen.push(T`Verdauung: ${stuhl.length}-mal, am häufigsten Typ ${oft[0]}`);
+      const stuhl = l.filter(e => e.kind === 'stuhl');
+      if (stuhl.length >= MIN) zeilen.push(T`Verdauung: ${stuhl.length}-mal, am häufigsten Typ ${Sprachen.zahl(meist(stuhl))}`);
       const med = {}; for (const e of l) if (e.kind === 'med') (med[e.name] ||= new Set()).add(e.tag);
       for (const [name, t] of Object.entries(med)) hier.push(T`${name}: an ${tage(t.size)} genommen`);
       // Feste Hinweise auf ärztlichen Rat, unabhängig von der KI
       const stark = s.filter(x => x.stark.size >= MIN && (x.side === 'k' || SCHWER.includes(x.name))).map(x => nenne(x.name));
       if (stark.length) hinweise.push(T`An mehreren Tagen stark: ${stark.join(', ')}. Wenn das neu ist, bleibt oder dich im Alltag einschränkt, sprich mit einer Ärztin oder einem Arzt.`);
-      for (const [k, text] of [[1, T`An mehreren Tagen sehr harter Stuhlgang: Hält das an, lass es ärztlich abklären.`], [7, T`An mehreren Tagen flüssiger Stuhlgang: Hält das an, lass es ärztlich abklären.`]]) if (new Set(stuhl.filter(e => e.typ === k).map(e => e.tag)).size >= MIN) hinweise.push(text);
+      for (const [passt, text] of [[t => t < 2, T`An mehreren Tagen sehr harter Stuhlgang: Hält das an, lass es ärztlich abklären.`], [t => t > 6, T`An mehreren Tagen flüssiger Stuhlgang: Hält das an, lass es ärztlich abklären.`]]) if (new Set(stuhl.filter(e => passt(e.typ)).map(e => e.tag)).size >= MIN) hinweise.push(text);
     }
     const tief = {}; for (const e of zwischen(Z.plus(heute, -13), heute)) if (e.kind === 'stimmung') (tief[e.tag] ||= []).push(e.level);
     const niedrig = Object.values(tief).filter(x => schnitt(x) <= 2).length >= 5; // dieser Hinweis steht immer zuletzt
@@ -57,17 +55,22 @@ globalThis.Rueckblick = (() => {
     function bild() {
       const tage = Array.from({ length: n }, (_, i) => Z.plus(start, i)), da = new Set(l.map(e => e.tag)), max = (name, t) => Math.max(0, ...l.filter(e => e.kind === 'symptom' && e.name === name && e.tag === t).map(e => e.level || 1));
       const vorher = art === 'woche' ? zwischen(Z.plus(start, -7), Z.plus(start, -1)) : [], alt = symptome(vorher), fair = aktiv(vorher) >= MIN && aktiv(vorher) >= aktiv(l) - 1; // sonst sähe weniger Eintragen aus wie weniger Beschwerden
-      const st = l.filter(e => e.kind === 'stimmung').map(e => e.level), sv = vorher.filter(e => e.kind === 'stimmung').map(e => e.level), stuhl = {}, med = new Map();
-      for (const e of l) { if (e.kind === 'stuhl') stuhl[e.typ] = (stuhl[e.typ] || 0) + 1; if (e.kind === 'med') med.set(e.name, (med.get(e.name) || new Set()).add(e.tag)); }
+      const st = l.filter(e => e.kind === 'stimmung').map(e => e.level), sv = vorher.filter(e => e.kind === 'stimmung').map(e => e.level), stuhl = l.filter(e => e.kind === 'stuhl'), med = new Map();
+      for (const e of l) if (e.kind === 'med') med.set(e.name, (med.get(e.name) || new Set()).add(e.tag));
       const d = st.length >= MIN && sv.length >= MIN ? schnitt(st) - schnitt(sv) : null;
       return {
         tage: tage.map(tag => ({ tag, da: da.has(tag), laune: l.findLast(e => e.kind === 'stimmung' && e.tag === tag)?.level || null, l: l.filter(e => e.tag === tag && ['symptom', 'stimmung', 'stuhl'].includes(e.kind)) })),
         symptome: s.map(x => ({ name: x.name, zahl: x.tage.size, stark: x.stark.size, davor: fair ? alt.find(y => y.name === x.name)?.tage.size || 0 : null, tage: tage.map(t => da.has(t) ? max(x.name, t) : null) })),
         stimmung: st.length >= MIN ? Math.round(schnitt(st)) : null, trend: d === null ? null : d > .4 ? 1 : d < -.4 ? -1 : 0,
-        med: [...med].map(([name, t]) => ({ name, zahl: t.size })), stuhl: Object.values(stuhl).reduce((a, b) => a + b, 0), typ: Object.entries(stuhl).sort((x, y) => y[1] - x[1])[0]?.[0], vor, tief: niedrig,
+        med: [...med].map(([name, t]) => ({ name, zahl: t.size })), stuhl: stuhl.length, typ: meist(stuhl), vor, tief: niedrig,
       };
     }
     return { start, n, aktiv: aktiv(l), wenig: aktiv(l) < MIN, zeilen, hier, ausblick, hinweise, zyklen, bild: bild() };
   };
+  // Häufigster Typ. Eine halbe Stufe daneben zählt halb mit, sonst zerfiele 3, 3,5 und 4 in drei einzelne. Bei Gleichstand der kleinere
+  function meist(l) {
+    const typen = l.map(e => +e.typ), wert = v => typen.reduce((s, t) => s + Math.max(0, 1 - Math.abs(v - t)), 0);
+    return [...new Set(typen)].sort((a, b) => wert(b) - wert(a) || a - b)[0];
+  }
   function gemeinsam([a, b]) { return [...a.tage].filter(t => b.tage.has(t)).length; }
 })();
