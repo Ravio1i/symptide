@@ -1080,6 +1080,25 @@ function rueckTipps(z) {
     : R.tipps?.length ? R.tipps.map(x => `<div class="card infos"><span>${E(x.text)}</span><span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></div>`).join('') : `<p class="cap" role="status">${T`Dazu ist gerade keine passende Empfehlung entstanden.`}</p>`;
   return `<div class="gr"><div class="lab">${T`Empfehlungen`}</div>${innen}${R.stand === 'laeuft' ? '' : `<div class="reihe"><button type="button" class="c" data-tippneu>${T`Neue Empfehlungen`}</button><button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button></div>`}</div>${was}`;
 }
+// Zusammenhänge zwischen allen Einträgen. Sie bleiben auf dem Gerät und stehen darum nie in z, das an die KI gehen kann
+// Das Rechnen dauert am Handy spürbar, darum steht das Blatt zuerst da, und gerechnet wird nur bei neuem Stand
+let musterStand = [], musterListe = [];
+const musterKey = () => [db.stand(), db.ich().id, heute(), Sprachen.ist()], gleich = (a, b, ab = 0) => a.length === b.length && a.every((x, i) => i < ab || x === b[i]);
+function musterTeil() {
+  // Nach einem Abgleich bleibt die alte Liste stehen, bis die neue da ist. Bei anderer Person, Tag oder Sprache nicht
+  if (!gleich(musterStand, musterKey(), 1)) return `<p class="cap" role="status">${T`Suche Zusammenhänge …`}</p>`;
+  const l = musterListe, eins = x => `<li><span><b>${E(x.was)}</b> ${E(x.wann)}</span><i class="anteil" style="--a:${Math.round(x.anteil * 100)}%;--s:${Math.round(x.sonst * 100)}%" aria-hidden="true"></i><span class="cap">${E(x.zahl)}</span></li>`, liste = l => `<ul class="muster">${l.map(eins).join('')}</ul>`;
+  if (!l.length) return `<p class="body">${T`Noch kommt nichts oft genug zusammen vor. Je mehr du einträgst, desto eher zeigt sich etwas.`}</p>`;
+  return `${liste(l.slice(0, 5))}${l.length > 5 ? `<details><summary>${T`${l.length - 5} weitere`}</summary>${liste(l.slice(5))}</details>` : ''}<p class="cap">${T`Fällt zusammen, muss aber nicht die Ursache sein. Bleibt auf diesem Gerät und geht nicht an die KI.`}${l.some(x => x.med) ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p>`;
+}
+function sucheMuster() {
+  if (gleich(musterStand, musterKey())) return;
+  setTimeout(() => {
+    const k = musterKey(), p = $('#muster'); if (!p) return;
+    if (!gleich(musterStand, k)) { musterListe = Muster(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); musterStand = k; }
+    p.innerHTML = musterTeil();
+  }, 50);
+}
 function rueckBlatt(art = R?.art || 'woche') {
   B = null; const v = vorschau(); if (!v) art = 'woche';
   if (R?.art !== art) R = { art, stand: '', tipps: null };
@@ -1088,8 +1107,9 @@ function rueckBlatt(art = R?.art || 'woche') {
   const war = r.wenig ? `<p class="body">${T`Seit dem ${ab} gibt es Einträge an ${r.aktiv === 1 ? T`einem Tag` : r.aktiv ? T`${r.aktiv} Tagen` : T`keinem Tag`}.`} ${T`Ab drei Tagen steht hier ein Rückblick.`}</p>`
     : `<p class="cap">${T`Seit dem ${ab}, mit Einträgen an ${r.aktiv} von ${r.n} Tagen.`}</p>${r.zeilen.length + r.hier.length ? punkte([...r.zeilen, ...r.hier]) : `<p class="body">${T`In dieser Zeit wiederholt sich nichts.`}</p>`}`;
   const kommt = art === 'zyklus' ? `${naechste()}<div class="gr"><div class="lab">${T`Aus früheren Zyklen`}</div>${r.ausblick.length ? punkte(r.ausblick) : `<p class="body">${r.zyklen < 2 ? T`Dafür fehlen noch Einträge. Es braucht die Woche vor der Periode aus mindestens zwei Zyklen.` : T`In der Woche vor der Periode wiederholt sich bisher nichts.`}</p>`}</div>` : '';
-  oeffne(T`Rückblick`, '', `${wahl}${kommt}<div class="gr"><div class="lab">${art === 'zyklus' ? T`Dieser Zyklus bisher` : T`Das war`}</div>${war}</div>${r.hinweise.map(x => `<div class="card infos rat">${E(x)}</div>`).join('')}${z.length ? rueckTipps(z) : ''}<p class="cap">${T`Gezählt aus deinen Einträgen. Das ersetzt keinen ärztlichen Rat.`}</p>`);
+  oeffne(T`Rückblick`, '', `${wahl}${kommt}<div class="gr"><div class="lab">${art === 'zyklus' ? T`Dieser Zyklus bisher` : T`Das war`}</div>${war}</div>${r.hinweise.map(x => `<div class="card infos rat">${E(x)}</div>`).join('')}<div class="gr"><div class="lab">${T`Zusammenhänge`}</div><div id="muster" class="gr">${musterTeil()}</div></div>${z.length ? rueckTipps(z) : ''}<p class="cap">${T`Gezählt aus deinen Einträgen. Das ersetzt keinen ärztlichen Rat.`}</p>`);
   $('.binnen').scrollTop = pos;
+  sucheMuster();
   if (z.length && !lauf() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
 }
 async function holeTipps(z, neu) {
