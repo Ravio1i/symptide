@@ -389,35 +389,76 @@ function naechste(knopf) {
   }[v.lage], innen = `<span class="lab">${T`Nächste Periode`}</span><b>${a}</b><span class="cap">${b}</span>`;
   return knopf ? `<button type="button" class="card infos vor" data-zyklus>${innen}</button>` : `<div class="card infos vor">${innen}</div>`;
 }
-const farben = () => `<div class="cap lg">${Object.entries(D.phasen).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
-function kalender() {
-  const jetzt = new Date(), a = S.monat ||= [jetzt.getFullYear(), jetzt.getMonth()], [j, m] = a, h = heute(), l = log(), je = {}, dieser = h.startsWith(schluessel(j, m, 1).slice(0, 7)), v = vorschau(), spaeter = schluessel(j, m, 1) > h;
-  const lf = lauf();
-  himmel(h, l);
-  for (const e of l) (je[Z.tag(e.t)] ||= []).push(e);
-  const { vor, n } = raster(j, m); let g = '';
-  for (let d = 1; d <= n; d++) {
-    const t = schluessel(j, m, d), p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length;
-    g += `<button type="button" data-tagwahl="${t}" class="${p?.art || ''}${w ? 'v' : ''}${t === h ? ' heute' : ''}"${t === h ? ' aria-current="date"' : ''}${t > h ? ' disabled' : ''} aria-label="${lang(Z.datum(t))}${p ? ', ' + (T(D.phasen[p.art]?.[2]) || T`Schwangerschaft`) : ''}${neu ? ', ' + T`${neu}. Woche beginnt` : ''}${t === lf ? ', ' + T`errechneter Termin` : ''}${w ? ', ' + T`Periode erwartet` : ''}${z ? `, ${z} ${z > 1 ? T`Einträge` : T`Eintrag`}` : ''}">${d}${neu ? `<em>${T`${neu}. W`}</em>` : ''}<i${z ? '' : ' class="n"'}></i></button>`;
+// nur: Phasen, die zu sehen sind
+const farben = nur => `<div class="cap lg">${Object.entries(D.phasen).filter(([k]) => !nur || nur.has(k)).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
+const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
+const laune = l => l.findLast(e => e.kind === 'stimmung')?.level || null;
+const KFARBIG = true;
+// Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
+function wochen(j, m, je, v, lf) {
+  const h = heute(), { vor, n } = raster(j, m), a = t => t <= h && je[t] ? D.aufruhr(je[t]) : null; let g = '';
+  for (let mo = 1 - vor; mo <= n; mo += 7) {
+    const tage = Array.from({ length: 7 }, (_, i) => mo + i).map(d => d >= 1 && d <= n ? schluessel(j, m, d) : null), im = t => t ? a(t) : null;
+    const erster = tage.find(Boolean), letzter = tage.findLast(Boolean), rand = (t, r) => t && (tage[0] && r < 0 || tage[6] && r > 0) ? a(Z.plus(t, r)) : null;
+    g += `<div class="woche">${Wellen.woche(tage.map(im), tage.map(t => { const x = KFARBIG && t && je[t] && laune(je[t]); return x ? D.stimmen[x - 1][1] : '#D9D4F5'; }), rand(erster, -1), rand(letzter, 1), 'kw' + (mo + vor))}`;
+    for (const t of tage) {
+      if (!t) { g += '<span></span>'; continue; }
+      const p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length, auf = a(t), art = w ? 'v' : p?.art || '';
+      g += `<button type="button" data-ktag="${t}" class="${art}${t === h ? ' heute' : ''}${t === S.kt ? ' an' : ''}" aria-pressed="${t === S.kt}"${t === h ? ' aria-current="date"' : ''}${t > h && !w && !neu && t !== lf ? ' disabled' : ''} aria-label="${lang(Z.datum(t))}${p ? ', ' + (T(D.phasen[p.art]?.[2]) || T`Schwangerschaft`) : ''}${neu ? ', ' + T`${neu}. Woche beginnt` : ''}${t === lf ? ', ' + T`errechneter Termin` : ''}${w ? ', ' + T`Periode erwartet` : ''}${z ? `, ${z} ${z > 1 ? T`Einträge` : T`Eintrag`}, ${auf < .25 ? T`ruhiger Tag` : auf < .55 ? T`bewegter Tag` : T`heftiger Tag`}` : ''}"><b>${+t.slice(8)}</b>${neu ? `<em>${T`${neu}. W`}</em>` : ''}</button>`;
+    }
+    g += '</div>';
   }
-  const liste = dieser ? je[h] || [] : l.filter(e => Z.tag(e.t).startsWith(schluessel(j, m, 1).slice(0, 7))), zahl = {};
-  for (const e of liste) zahl[wort(e)] = (zahl[wort(e)] || 0) + 1;
-  const worte = Object.entries(zahl).sort((x, y) => dieser ? 0 : y[1] - x[1]).slice(0, 6).map(([w, z]) => E(w) + (z > 1 ? ` ${z}×` : '')).join(', ');
-  const pos = $('.kal')?.scrollTop || 0;
-  app.innerHTML = `<header><div><h1 class="h1">${monat(new Date(j, m))}</h1>${j !== jetzt.getFullYear() ? `<div class="lab">${j}</div>` : ''}</div><div class="rechts"><button type="button" class="rund" data-monat="-1" aria-label="${T`Monat zurück`}">${icon('li')}</button><button type="button" class="rund" data-monat="1" aria-label="${T`Monat vor`}"${schluessel(j, m + 1, 1) > letzterMonat() ? ' disabled' : ''}>${icon('re')}</button>${ichBubble()}</div></header>
-  <main class="kal"><div class="tage">${wochentage()}${'<span></span>'.repeat(vor)}${g}</div>${mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) ? farben() : ''}${lf ? terminKarten(lf) : naechste(true)}
-  ${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>
-  <p class="body">${T`Ein Punkt heißt: an dem Tag gibt es Einträge. Tippe einen Tag und die Timeline springt dorthin.`}</p>
-  <div class="card infos"><div class="lab">${dieser ? T`Heute` + ', ' + kurz(jetzt).replace(/^\S+ /, '') : monat(new Date(j, m))} · ${liste.length || T`keine`} ${liste.length === 1 ? T`Eintrag` : T`Einträge`}</div>${worte ? `<b>${worte}</b>` : ''}</div>`}
-  ${dieser ? '' : `<button type="button" class="btn2 ac" data-monat="0">${T`Zurück zu diesem Monat`}</button>`}</main>${nav()}`;
+  return g;
+}
+// Gleiche Einträge des Tages zusammen, mit der größten Stärke
+function buendel(l) {
+  const m = new Map();
+  for (const e of l) if (e.kind !== 'stimmung') { const k = e.kind + wort(e), x = m.get(k); x ? (x.n++, x.level = Math.max(x.level, +e.level || 0)) : m.set(k, { e, n: 1, level: +e.level || 0 }); }
+  return [...m.values()];
+}
+const ktChips = (l, max) => { const b = l.slice(0, max); return b.length ? `<span class="ktchips">${b.map(({ e, n, level }) => `<span>${['symptom', 'stuhl', 'unslip'].includes(e.kind) ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind)}<i>${E(wort(e))}</i>${n > 1 ? `<small class="num">${n}×</small>` : ''}${e.kind === 'symptom' && level ? st(level) : ''}</span>`).join('')}${l.length > max ? `<span class="rest">+${l.length - max}</span>` : ''}</span>` : ''; };
+// Unter dem Monat: der angetippte Tag, in einem früheren Monat ohne Auswahl der ganze Monat
+function tagKarte() {
+  const l = log(), t = S.kt, h = heute();
+  if (!t) {
+    const [j, m] = S.monat, im = l.filter(e => Z.tag(e.t).startsWith(schluessel(j, m, 1).slice(0, 7))), g = [1, 2, 3, 4, 5].map(n => im.filter(e => e.kind === 'stimmung' && e.level === n).length);
+    if (schluessel(j, m, 1) > h) return '';
+    return `<div class="card kt"><span class="ktkopf"><span><b>${monat(new Date(j, m))}</b><span class="cap">${im.length || T`keine`} ${im.length === 1 ? T`Eintrag` : T`Einträge`}</span></span></span>${g.some(Boolean) ? `<span class="ktges">${g.map((n, i) => `<span class="g${i + 1}${n ? '' : ' null'}">${gesicht(i + 1)}<span class="num">${n}</span></span>`).join('')}</span>` : ''}${ktChips(buendel(im.filter(e => e.kind === 'symptom')).sort((a, b) => b.n - a.n).map(x => ({ ...x, level: 0 })), 5)}</div>`;
+  }
+  const tl = l.filter(e => Z.tag(e.t) === t), g = laune(tl), v = vorschau(), w = t > h && v?.von <= t && t <= v?.bis, p = phase(t), b = buendel(tl), wann = new Intl.DateTimeFormat(Sprachen.gebiet(), { weekday: 'long', day: 'numeric', month: 'long' }).format(Z.datum(t));
+  const neben = t === lauf() ? T`errechneter Termin` : w ? T`Periode erwartet` : t > h ? (G.stand(lauf(), t) ? T`${G.stand(lauf(), t).woche}. Woche beginnt` : '') : p || imLauf(t) ? phasenText(t, p, '') : '';
+  const kopf = `${g ? `<span class="g${g}">${gesicht(g)}</span>` : ''}<span><b>${nah(t) ? titelTag(t) + ', ' + wann.replace(/^\S+ /, '') : wann}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span>`;
+  if (t > h) return `<div class="card kt"><span class="ktkopf">${kopf}</span></div>`;
+  if (!tl.length) return `<div class="card kt"><span class="ktkopf">${kopf}</span><button type="button" class="tag" ${t === h ? 'data-neu' : `data-am="${t}"`}>${icon('plus')}${t === h ? T`Eintrag hinzufügen` : T`Nichts eingetragen. Nachtragen?`}</button></div>`;
+  return `<button type="button" class="card kt" data-kauf="${t}"><span class="ktkopf">${kopf}${icon('re')}</span>${ktChips(b, 7)}</button>`;
+}
+// rein: der Monat ist neu im Bild, dann steigen die Wellen einmal auf
+function kalender(rein) {
+  const jetzt = new Date(), a = S.monat ||= [jetzt.getFullYear(), jetzt.getMonth()], [j, m] = a, h = heute(), l = log(), dieser = h.startsWith(schluessel(j, m, 1).slice(0, 7)), v = vorschau(), spaeter = schluessel(j, m, 1) > h, lf = lauf();
+  if (S.kt === undefined) S.kt = dieser ? h : null;
+  himmel(h, l);
+  const pos = $('.kal')?.scrollTop || 0, kurzVor = v && ['kommt', 'jetzt'].includes(v.lage), n = v && Z.abstand(h, v.mitte);
+  const arten = new Set(Array.from({ length: raster(j, m).n }, (_, i) => schluessel(j, m, i + 1)).filter(t => t <= h).map(t => phase(t)?.art).filter(x => D.phasen[x]));
+  app.innerHTML = `<header><div><h1 class="h1" aria-live="polite">${monat(new Date(j, m))}${j !== jetzt.getFullYear() ? `<span class="jahr">${j}</span>` : ''}</h1></div><div class="rechts">${dieser ? '' : `<button type="button" class="tag ac" data-monat="0">${T`Heute`}</button>`}<button type="button" class="rund" data-monat="-1" aria-label="${T`Monat zurück`}">${icon('li')}</button><button type="button" class="rund" data-monat="1" aria-label="${T`Monat vor`}"${schluessel(j, m + 1, 1) > letzterMonat() ? ' disabled' : ''}>${icon('re')}</button>${ichBubble()}</div></header>
+  <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) && arten.size ? farben(arten) : ''}
+  <section id="ktag" aria-live="polite">${tagKarte()}</section>
+  <div class="liste">${!dieser && !spaeter ? '' : lf ? terminKarten(lf) : kurzVor ? `<button type="button" class="card rc" data-zyklus><span><b>${T`Nächste Periode`}</b>${T`etwa ${spanne(v.von, v.bis)}`}</span>${icon('re')}</button>` : naechste(true)}${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>`}</div></main>${nav()}`;
   $('.kal').scrollTop = pos;
 }
+// Ein Tipp wählt den Tag, der zweite öffnet ihn in der Timeline
+function waehleTag(t) {
+  if (S.kt === t && t <= heute()) return oeffneTag(t);
+  S.kt = t; app.querySelectorAll('[data-ktag]').forEach(b => { const an = b.dataset.ktag === t; b.classList.toggle('an', an); b.setAttribute('aria-pressed', an); });
+  $('#ktag').innerHTML = tagKarte();
+}
+// Zurück im Kalender steht man wieder am selben Tag
+function oeffneTag(t) { S.zurueck = { monat: S.monat, kt: t }; springe(t); }
 // Nach vorn geht es bis zum Ende der Vorhersage oder zum Termin
 const letzterMonat = () => { const b = lauf() || vorschau()?.bis || ''; return b > heute() ? b : heute(); };
 function blaettere(n) {
   const d = n ? new Date(S.monat[0], S.monat[1] + n, 1) : new Date();
   if (Z.tag(d) > letzterMonat()) return;
-  S.monat = [d.getFullYear(), d.getMonth()]; kalender();
+  S.monat = [d.getFullYear(), d.getMonth()]; S.kt = undefined; kalender(true);
 }
 
 /* ---------- Wissen ---------- */
@@ -524,7 +565,7 @@ function male() {
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
   if (S.code) return $('.codebox') || codeSeite();
   if (!('an' in meta('zyklus'))) return frage();
-  if (S.tab === 'kal') return kalender();
+  if (S.tab === 'kal') return kalender(!$('.kal'));
   if (S.tab === 'wissen') return wissen();
   if (!$('#strahl')) app.innerHTML = '';
   zeitstrahl();
@@ -1081,9 +1122,10 @@ const wocheText = (l, t = heute()) => { const s = G.stand(l, t); return s ? T`${
 const sReihe = (attr, titel, text) => `<button type="button" class="card rc" ${attr}><span><b>${titel}</b>${text}</span>${icon('re')}</button>`;
 function terminKarten(l) {
   const h = heute(), n = Z.abstand(h, l), v = G.vorsorge(l, h);
-  return `<button type="button" class="card infos vor" data-schwanger><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${n > 0 ? T`noch ${tage_(n)}.` + ' ' : n ? '' : `${T`Das ist heute.`} `}${T`Die meisten Kinder kommen an einem anderen Tag.`}</span></button>
-  ${v ? `<div class="card infos vor"><span class="lab">${T`Nächste Vorsorge`}</span><b>${T(v.name)}</b><span class="cap">${v.jetzt ? T`jetzt, bis ${lang(Z.datum(v.bis))}` : T`zwischen ${lang(Z.datum(v.von))} und ${lang(Z.datum(v.bis))}`}</span></div>` : ''}
-  <button type="button" class="card rc" data-wissen="${G.ZEICHEN}"><span><b>${T`Warnzeichen`}</b>${T`Wann du sofort anrufen solltest`}</span>${icon('re')}</button>`;
+  // Warnzeichen zuerst, damit sie ohne Scrollen zu sehen sind
+  return `<button type="button" class="card rc" data-wissen="${G.ZEICHEN}"><span><b>${T`Warnzeichen`}</b>${T`Wann du sofort anrufen solltest`}</span>${icon('re')}</button>
+  <button type="button" class="card infos vor" data-schwanger><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${n > 0 ? T`noch ${tage_(n)}.` + ' ' : n ? '' : `${T`Das ist heute.`} `}${T`Die meisten Kinder kommen an einem anderen Tag.`}</span></button>
+  ${v ? `<div class="card infos vor"><span class="lab">${T`Nächste Vorsorge`}</span><b>${T(v.name)}</b><span class="cap">${v.jetzt ? T`jetzt, bis ${lang(Z.datum(v.bis))}` : T`zwischen ${lang(Z.datum(v.von))} und ${lang(Z.datum(v.bis))}`}</span></div>` : ''}`;
 }
 // Einschalten oder Termin ändern. N.art ist, woraus gerechnet wird: der Termin selbst oder die letzte Periode
 let N = null;
@@ -1329,7 +1371,7 @@ addEventListener('click', async ev => {
   const k = ev.target.closest('button'); if (!k) { if (S.wahl && !blatt.open && ev.target.closest('#strahl')) klappe(S.wahl); return; }
   const d = k.dataset;
   if (d.sprache) { const im = blatt.open; waehleSprache(d.sprache); if (im) kontoBlatt(); $(`[data-sprache=${d.sprache}]`).focus(); }
-  else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); if (rede) redeFertig(); S.tab = d.tab; S.monat = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${d.tab}]`)?.focus({ preventScroll: true }); }
+  else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); if (rede) redeFertig(); S.tab = d.tab; const z = d.tab === 'kal' && S.zurueck; S.monat = z ? z.monat : null; S.kt = z ? z.kt : undefined; S.zurueck = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${d.tab}]`)?.focus({ preventScroll: true }); }
   else if ('dreh' in d) drehe(1);
   else if (k.id === 'runter') $('#strahl').scrollTo({ top: 1e9, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.wissen) wissenBlatt(d.wissen);
@@ -1362,8 +1404,10 @@ addEventListener('click', async ev => {
   else if (d.am) neuerEintrag(d.am);
   else if (d.edit) bearbeite(d.edit);
   else if (d.e) klappe(d.e);
+  else if (d.ktag) waehleTag(d.ktag);
+  else if (d.kauf) oeffneTag(d.kauf);
   else if (d.tagwahl) { zu(); springe(d.tagwahl); }
-  else if (d.monat) { blaettere(+d.monat); app.querySelector(`[data-monat="${d.monat}"]:not(:disabled)`)?.focus(); }
+  else if (d.monat) { blaettere(+d.monat); if (!ev.detail) (app.querySelector(`[data-monat="${d.monat}"]:not(:disabled)`) || app.querySelector('[data-monat="-1"]')).focus(); } // nach einem Tipp bliebe sonst der Rahmen stehen
   else if ('raum' in d || d.pm || d.pt) pickerKlick(d);
   else if ('zu' in d) { if (performance.now() > warnBis) zu(); }
   else if ('behalten' in d) nachfrage.close();

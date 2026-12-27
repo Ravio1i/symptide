@@ -33,6 +33,25 @@ globalThis.Wellen = (() => {
       const stufen = farben.map((f, i) => `<stop offset="${r(100 * (i + .5) / n)}%" stop-color="${f}"/>`).join('');
       return `<svg class="folge" viewBox="0 0 350 104" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fgrad" gradientUnits="userSpaceOnUse" x1="0" x2="350" y1="0" y2="0">${stufen}</linearGradient></defs><path d="${d}V104H0z" fill="url(#fgrad)" fill-opacity=".18"/><path d="${d}" fill="none" stroke="url(#fgrad)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
     },
+    // Eine Woche im Kalender als eine Welle: aufruhr je Tag von 0 bis 1 oder null. Ein Tag ohne Einträge bleibt leer, denn flach hieße ruhig.
+    // vor und nach sind die Tage nebenan, damit die Welle am Rand der Woche weiterläuft. Bild 350 breit, 30 hoch
+    hub: a => r(28 - 26 * a ** .8), // etwas gestreckt, damit auch ein mittlerer Tag im kleinen Bild zu sehen ist
+    woche(aufruhr, farben, vor = null, nach = null, id = 'w') {
+      const alle = [vor, ...aufruhr, nach], x = i => 50 * i - 25, y = a => this.hub(a); let kamm = '', flaeche = '';
+      for (let i = 1; i <= 7; i++) {
+        if (alle[i] === null) continue;
+        // Nebenan nichts: auslaufen bis zum Rand des Tages. Sonst läuft die Linie bis zur Mitte zwischen beiden
+        const a = i, links = alle[i - 1] !== null; while (i < 7 && alle[i + 1] !== null) i++;
+        const rechts = alle[i + 1] !== null, y0 = links ? r((y(alle[a - 1]) + y(alle[a])) / 2) : 29, y1 = rechts ? r((y(alle[i]) + y(alle[i + 1])) / 2) : 29, x0 = x(a) - (links ? 25 : 21), x1 = x(i) + (rechts ? 25 : 21);
+        let d = `M${x0} ${y0}C${x0 + 10} ${y0} ${x(a) - 11} ${y(alle[a])} ${x(a)} ${y(alle[a])}`;
+        for (let n = a + 1; n <= i; n++) d += `C${x(n) - 25} ${y(alle[n - 1])} ${x(n) - 25} ${y(alle[n])} ${x(n)} ${y(alle[n])}`;
+        d += `C${x(i) + 11} ${y(alle[i])} ${x1 - 10} ${y1} ${x1} ${y1}`;
+        kamm += d; flaeche += `${d}V30H${x0}z`;
+      }
+      if (!kamm) return '';
+      const stufen = farben.map((f, i) => `<stop offset="${r(100 * (i + .5) / 7)}%" stop-color="${f}"/>`).join('');
+      return `<svg class="wo7" viewBox="0 0 350 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="350" y1="0" y2="0">${stufen}</linearGradient></defs><path d="${flaeche}" fill="url(#${id})" fill-opacity=".3"/><path d="${kamm}" fill="none" stroke="url(#${id})" stroke-width="1.75" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+    },
     // Drei Lagen. Jede wiederholt sich nach der halben Breite, damit das Rollen nahtlos ist. mal: so oft passt das Muster in ein breites Fenster
     meer: (mal = 1) => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => 14 + h * Math.sin(x * 4 * Math.PI * n * mal + v), 800 * mal, 48 * mal), 800 * mal, 200, ` class="see see${i + 1}"`)).join(''),
   };
