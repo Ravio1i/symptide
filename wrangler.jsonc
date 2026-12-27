@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Prod: ergibt die Adresse app.symptide.workers.dev. Dev steht unten unter "env". Die eigene Adresse app.sympti.de hängt im
-  // Dashboard als Custom Domain am Worker "app" und steht absichtlich nicht hier: Sonst bräuchte das Token im Repo Rechte an der Domain
+  // Prod: ergibt die Adresse app.symptide.workers.dev. Dev steht unten unter "env". Die eigenen Adressen app.sympti.de und
+  // dev.sympti.de hängen im Dashboard als Custom Domain am Worker und stehen absichtlich nicht hier: Sonst bräuchte das Token im Repo Rechte an der Domain
   "name": "app",
   "account_id": "20836abaa31a5b3b19dfa35aff33e7d4",
   "main": "src/worker.js",
@@ -20,7 +20,7 @@
   // Jede Minute nachsehen, ob eine Erinnerung fällig ist (src/mitteilung.js)
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
-  // Dev: dev.symptide.workers.dev, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
+  // Dev: dev.sympti.de, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
   // Umgebung nicht, darum stehen sie hier noch einmal. Ohne UNSLIP_KEY nimmt Dev nichts aus Unslip an
   "env": {
     "dev": {

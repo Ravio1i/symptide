@@ -5,7 +5,7 @@ Symptide, Aufbau und Betrieb: siehe `README.md`. Sprache: READMEs, `CONTRIBUTING
 - Änderungen über einen Branch und Pull Request, übernommen per Squash-Merge. GitHub lässt nur mergen, wenn `checks` und `security` grün sind. Der PR-Titel wird die Commit-Nachricht und muss ein Conventional Commit sein, daraus entstehen Version und Änderungsliste.
 - `feat:` neue Funktion (Minor), `fix:` Fehler behoben (Patch), `perf:` schneller (Patch), `feat!:` oder `BREAKING CHANGE:` im Text Bruch (bis 1.0 auch nur Minor, 1.0 entscheidet nur Luka). `docs`, `chore`, `ci`, `test`, `refactor`, `style`, `build` lösen kein Release aus. Der Titel steht so in der Änderungsliste, also für Nutzer verständlich schreiben, z. B. `feat(calendar): show the next period as a range`.
 - Die Version steht nur im Git-Tag. `<meta name="version" content="">` in `public/index.html` bleibt auf `main` leer, nichts von Hand eintragen. `deploy/stand.sh` trägt sie erst beim Deploy ein.
-- `main` geht sofort auf Dev (`dev.symptide.workers.dev`, eigene Datenbank), Prod (`app.sympti.de`, vorerst auch `app.symptide.workers.dev`, echte Einträge) erst mit einem Release. Beides stellt GitHub Actions. Ein Release startet nur, wenn der Inhaber es will.
+- `main` geht sofort auf Dev (`dev.sympti.de`, eigene Datenbank), Prod (`app.sympti.de`, vorerst auch `app.symptide.workers.dev`, echte Einträge) erst mit einem Release. Beides stellt GitHub Actions. Ein Release startet nur, wenn der Inhaber es will.
 - Tabellen und Felder nur ergänzen, nie umbenennen oder löschen, sonst geht das Zurückrollen nicht.
 - Neue Bindungen in `wrangler.jsonc` immer auch unter `env.dev` eintragen, eine Umgebung erbt sie nicht.
 

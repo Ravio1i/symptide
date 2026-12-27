@@ -8,13 +8,13 @@ Prod lief unter `app.symptide.workers.dev`, einer Adresse von Cloudflare. Passke
 
 ## Entscheidung
 
-Die App läuft unter `app.sympti.de`, `sympti.de` bleibt frei für eine Startseite. Gewechselt wird direkt, ohne Hinweis in der App: Jede Person meldet sich dort einmal mit ihrem Zugangscode an. Die alte Adresse zeigt vorerst auf denselben Worker und dieselbe Datenbank.
+Die App läuft unter `app.sympti.de`, Dev unter `dev.sympti.de`. `sympti.de` bleibt frei für eine Startseite. Gewechselt wird direkt, ohne Hinweis in der App: Jede Person meldet sich dort einmal mit ihrem Zugangscode an. Die alte Adresse zeigt vorerst auf denselben Worker und dieselbe Datenbank.
 
 ## Konsequenzen
 
 - Einträge ziehen nicht um, sie liegen schon auf dem Server. Nur was ein Gerät noch nicht gesendet hat, liegt allein auf der alten Adresse.
 - Wer seinen Code nicht mehr hat, erstellt auf der alten Adresse einen neuen, solange er dort angemeldet ist.
-- Passkeys gelten nur für `app.sympti.de`, nicht für andere Seiten unter `sympti.de`.
+- Passkeys gelten nur für `app.sympti.de`, nicht für andere Seiten unter `sympti.de`. Dev und Prod teilen auch keine Cookies (`__Host-`), und der Server lehnt schreibende Anfragen von einer anderen Adresse ab.
 - Unslip schreibt weiter an die alte Adresse und muss umgestellt sein, bevor sie abgeschaltet wird.
 - Die Domain hängt im Dashboard am Worker, nicht in `wrangler.jsonc`. Das Token im Repo braucht so keine Rechte an der Domain.
 

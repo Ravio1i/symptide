@@ -1,4 +1,4 @@
-# Jeder Merge auf main geht sofort nach https://dev.symptide.workers.dev.
+# Jeder Merge auf main geht sofort nach https://dev.sympti.de.
 # In einem Fork startet ein Push keinen Deploy.
 # Von Hand: dev noch einmal, oder prod auf eine vorhandene Version setzen (auch eine ältere, zum Zurückrollen).
 name: deploy
