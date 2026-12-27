@@ -270,8 +270,10 @@ function drehWechsel(r) {
   let anker = null;
   if (!unten) for (const z of (blockBei(mitte) || s).querySelectorAll('.z[data-id]')) { anker = z; if (z.getBoundingClientRect().bottom > mitte) break; }
   const id = anker?.dataset.id, war = anker?.getBoundingClientRect().top;
+  const fokus = $('#fluss').contains(document.activeElement);
   S.seite = D.weiter(S.seite, r, meta('seiten')); S.wahl = null;
   zeitstrahl();
+  if (fokus) s.focus({ preventScroll: true }); // der Eintrag ist neu gezeichnet, hoch und runter soll weiter blättern
   const neu = id && s.querySelector(`.z[data-id="${CSS.escape(id)}"]`);
   if (neu) { halte(neu, war); schau(); }
 }
@@ -310,6 +312,12 @@ function drehZug(s) {
   };
   s.addEventListener('pointerup', ende); s.addEventListener('pointercancel', ende);
 }
+// Am Computer drehen die Pfeiltasten, aber nur wenn die Timeline vorn ist: kein Blatt, keine Sperre, keine Fahrt, kein Textfeld
+addEventListener('keydown', ev => {
+  const r = D.pfeil(ev);
+  if (!r || ev.defaultPrevented || app.inert || !$('#strahl') || document.querySelector('dialog[open]') || ev.target.closest?.('input,textarea,select')) return;
+  ev.preventDefault(); drehe(r);
+});
 
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
 let rahmen = 0, sicht = null;
