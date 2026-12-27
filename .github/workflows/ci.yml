@@ -37,3 +37,4 @@ jobs:
       - run: npm test
       - run: npx --no-install wrangler deploy --dry-run --env dev
       - run: npx --no-install wrangler deploy --dry-run --env=""
+      - run: npx --no-install wrangler deploy --dry-run --config wrangler.website.jsonc --env=""

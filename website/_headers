@@ -1,0 +1,15 @@
+# Headers of Workers Static Assets. Everything is same-origin and there is no script.
+/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
+
+/assets/*
+  Cache-Control: public, max-age=604800
+
+# HTML and CSS keep their names across deploys, so the browser revalidates them (ETag) every time.
+/*.css
+  Cache-Control: no-cache
