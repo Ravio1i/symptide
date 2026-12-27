@@ -52,3 +52,11 @@ test('Woche im Kalender: am Wochenwechsel läuft die Welle auf gleicher Höhe we
   const ende = kamm(W.folge([0, 0, 0, 0, 0, 0, .8], farben, { nach: .3 })).split(' ').at(-1), anfang = kamm(W.folge([.3, 0, 0, 0, 0, 0, 0], farben, { vor: .8 })).match(/^M0 ([\d.]+)C/)[1];
   assert.equal(ende, anfang);
 });
+test('Die Glaslinse ist in der Mitte klar und bricht am Rand nach innen', () => {
+  const n = 44, p = W.linse(n), rg = (x, y) => [...p.slice((y * n + x) * 4, (y * n + x) * 4 + 2)];
+  assert.equal(p.length, n * n * 4);
+  assert.deepEqual(rg(22, 22), [128, 128]);
+  assert.deepEqual(rg(0, 0), [128, 128]); // außerhalb des Kreises nichts
+  assert.ok(rg(1, 22)[0] > 200 && rg(42, 22)[0] < 56); // links rückt das Bild nach rechts und umgekehrt
+  assert.ok(rg(22, 1)[1] > 200 && rg(22, 42)[1] < 56);
+});
