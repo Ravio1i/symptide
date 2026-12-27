@@ -393,6 +393,7 @@ function naechste(knopf) {
 const farben = nur => `<div class="cap lg">${Object.entries(D.phasen).filter(([k]) => !nur || nur.has(k)).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
 const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
+const launeFarbe = n => n ? D.stimmen[n - 1][1] : '#D9D4F5'; // ohne Stimmung bleibt die Welle hell
 const laune = l => l.findLast(e => e.kind === 'stimmung')?.level || null;
 // Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig, in der Farbe der Stimmung. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
 function wochen(j, m, je, v, lf) {
@@ -400,7 +401,7 @@ function wochen(j, m, je, v, lf) {
   for (let mo = 1 - vor; mo <= n; mo += 7) {
     const tage = Array.from({ length: 7 }, (_, i) => mo + i).map(d => d >= 1 && d <= n ? schluessel(j, m, d) : null), im = t => t ? a(t) : null;
     const erster = tage.find(Boolean), letzter = tage.findLast(Boolean), rand = (t, r) => t && (tage[0] && r < 0 || tage[6] && r > 0) ? a(Z.plus(t, r)) : null;
-    g += `<div class="woche">${Wellen.woche(tage.map(im), tage.map(t => { const x = t && je[t] && laune(je[t]); return x ? D.stimmen[x - 1][1] : '#D9D4F5'; }), rand(erster, -1), rand(letzter, 1), 'kw' + (mo + vor))}`;
+    g += `<div class="woche">${Wellen.folge(tage.map(im), tage.map(t => launeFarbe(t && je[t] && laune(je[t]))), { vor: rand(erster, -1), nach: rand(letzter, 1), id: 'kw' + (mo + vor) })}`;
     for (const t of tage) {
       if (!t) { g += '<span></span>'; continue; }
       const p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length, auf = a(t), art = w ? 'v' : p?.art || '';
@@ -577,7 +578,7 @@ let B = null, nachher = null, entwurf = null; // B: der Eintrag, der gerade ents
 const stile = el => el.querySelectorAll('[data-stil]').forEach(x => { x.style.cssText = x.dataset.stil; });
 function oeffne(titel, rechts, innen, fuss, vorn = '') {
   if (rede) redeFertig(); // wer etwas anderes öffnet, ist fertig mit Reden
-  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu');
+  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz');
   blatt.innerHTML = `<div class="griff" aria-hidden="true"></div><form method="dialog" class="vh"></form><div class="bkopf">${vorn}<h2 class="h2" id="titel" tabindex="-1">${titel}</h2>${rechts || ''}<button type="button" class="rund" data-zu aria-label="${T`Schließen`}">${icon('zu')}</button></div><div class="binnen">${innen}</div>${fuss ? `<div class="bfuss">${fuss}</div>` : '<div class="bfuss"></div>'}`;
   stile(blatt); blatt.append(t); // sonst ginge die Meldung mit dem alten Inhalt verloren
   if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); $('#titel').focus(); }
@@ -1244,21 +1245,22 @@ function sucheMuster() {
     p.innerHTML = musterTeil('wenig' in p.dataset); stile(p);
   }, 50);
 }
-// Kopf: die Tage als eine Welle in den Farben der Stimmung, je heftiger der Tag, desto höher. In der Woche schwimmen die Gesichter darauf
+// Kopf: die Tage als eine Welle wie im Kalender, darunter die Linie des Zyklus. In der Woche schwimmen die Gesichter darauf
+const RH = 76; // Höhe der großen Welle, wie .rwelle .folge in app.css
+const zyklusLinie = tage => mitZyklus() || lauf() ? `<div class="zlinie">${tage.map(x => `<i class="${phase(x.tag)?.art || ''}"></i>`).join('')}</div>` : '';
 function rueckWelle(b, woche) {
-  const hoch = b.tage.map(x => D.aufruhr(x.l)), farbe = b.tage.map(x => x.laune ? D.stimmen[x.laune - 1][1] : '#B3A6FF');
-  // Über dem höchsten Kamm bleibt kein leerer Raum
-  const rauf = `data-stil="margin-top:${Math.min(0, 16 - Math.min(...hoch.map(Wellen.hoehe)))}px"`;
-  if (!woche) return `<div class="rwelle lang" ${rauf} aria-hidden="true">${Wellen.folge(hoch, farbe)}<div class="band">${b.tage.map(x => `<i class="${phase(x.tag)?.art || ''}"></i>`).join('')}</div></div>${farben()}`;
+  const hoch = b.tage.map(x => x.da ? D.aufruhr(x.l) : null), welle = Wellen.folge(hoch, b.tage.map(x => launeFarbe(x.laune)), { vor: hoch[0], nach: hoch.at(-1), id: 'rw', h: RH });
+  if (!woche) { const arten = new Set(b.tage.map(x => phase(x.tag)?.art)); return `<div class="rwelle" aria-hidden="true">${welle}${zyklusLinie(b.tage)}</div>${farben(arten)}`; }
   const wt = fmt({ weekday: 'short' }), h = heute();
-  return `<div class="rwelle" ${rauf}>${Wellen.folge(hoch, farbe)}<div class="rtage">${b.tage.map((x, i) => `<button type="button" data-tagwahl="${x.tag}"${x.tag === h ? ' class="heute"' : ''} aria-label="${lang(Z.datum(x.tag))}, ${x.laune ? T`Stimmung ${stimmen()[x.laune - 1]}` : x.da ? T`ohne Stimmung` : T`keine Einträge`}"><span data-stil="top:${Wellen.hoehe(hoch[i]) - 13}px">${x.laune ? gesicht(x.laune) : x.da ? '<i></i>' : ''}</span>${wt(Z.datum(x.tag)).replace('.', '')}</button>`).join('')}</div></div>`;
+  return `<div class="rwelle">${welle}${zyklusLinie(b.tage)}<div class="rtage">${b.tage.map((x, i) => `<button type="button" data-tagwahl="${x.tag}"${x.tag === h ? ' class="heute"' : ''} aria-label="${lang(Z.datum(x.tag))}, ${x.laune ? T`Stimmung ${stimmen()[x.laune - 1]}` : x.da ? T`ohne Stimmung` : T`keine Einträge`}">${x.laune ? `<span data-stil="top:${Wellen.hub(hoch[i], RH)}px">${gesicht(x.laune)}</span>` : ''}${wt(Z.datum(x.tag)).replace('.', '')}<b>${+x.tag.slice(8)}</b></button>`).join('')}</div></div>`;
 }
-function rueckSymptome(b, woche, aktiv) {
+// Jedes Symptom ist eine eigene kleine Welle unter denselben Tagen: hoch heißt stark, flach heißt an dem Tag nicht da
+function rueckSymptome(b) {
   const tageWort = n => n === 1 ? T`1 Tag` : T`${n} Tage`;
-  const eins = x => { const anders = x.davor !== null && Math.abs(x.zahl - x.davor) >= 2, neben = [x.stark ? T`${x.stark} stark` : '', anders ? T`Woche davor ${x.davor}` : ''].filter(Boolean).join(' · ');
-    return `<li><span class="wer"><b>${E(nenne(x.name))}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span>${woche ? `<span class="perlen" aria-hidden="true">${x.tage.map(n => `<i class="${n === null ? 'ohne' : 'p' + n}"></i>`).join('')}</span>` : `<i class="anteil" data-stil="--a:${(100 * x.zahl / aktiv).toFixed(1)}%" aria-hidden="true"></i>`}<span class="num">${tageWort(x.zahl)}</span></li>`; }, liste = l => `<ul class="rliste">${l.map(eins).join('')}</ul>`;
-  const chips = [...b.med.map(x => `${icon('med')}${E(x.name)} · ${tageWort(x.zahl)}`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${Sprachen.zahl(b.typ)}`] : [])];
-  return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4))}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4)))}${woche ? `<p class="cap">${T`Größerer Punkt heißt stärker.`}</p>` : ''}</div>` : ''}${chips.length ? `<div class="reihe rchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
+  const eins = (x, i) => { const w = x.tage.map(n => n === null ? null : n / 3), anders = x.davor !== null && Math.abs(x.zahl - x.davor) >= 2, neben = [x.stark ? T`${x.stark} stark` : '', anders ? T`Woche davor ${x.davor}` : ''].filter(Boolean).join(' · ');
+    return `<li><span class="wer"><b>${E(nenne(x.name))}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span><span class="num">${tageWort(x.zahl)}</span>${Wellen.folge(w, w.map(() => launeFarbe(0)), { vor: w[0], nach: w.at(-1), id: 'rs' + i, h: 24 })}</li>`; }, liste = (l, ab) => `<ul class="rwellen">${l.map((x, i) => eins(x, ab + i)).join('')}</ul>`;
+  const chips = [...b.med.map(x => `${icon('med')}<i>${E(x.name)}</i><small>${tageWort(x.zahl)}</small>`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${Sprachen.zahl(b.typ)}`] : [])];
+  return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4), 0)}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4), 4))}</div>` : ''}${chips.length ? `<div class="ktchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
 }
 function rueckBlatt(art = R?.art || 'woche') {
   B = null; const v = vorschau(); if (!v) art = 'woche';
@@ -1272,7 +1274,9 @@ function rueckBlatt(art = R?.art || 'woche') {
   const rat = r.hinweise.map((x, i) => `<div class="card infos rat">${E(x)}</div>${b.tief && i === r.hinweise.length - 1 ? HILFE.filter(h => h[0].startsWith('0800')).map(hilfeReihe).join('') : ''}`).join('');
   const vor = woche ? '' : `<div class="gr"><h3 class="h3">${T`Oft in der Woche vor der Periode`}</h3>${b.vor.length ? `<ul class="rliste">${b.vor.map(x => `<li><span class="wer"><b>${E(nenne(x.name))}</b></span><span class="tropfen" aria-hidden="true">${x.da.map(d => `<i${d ? ' class="on"' : ''}>${icon('tropfen')}</i>`).join('')}</span><span class="num">${T`${x.zahl} von ${r.zyklen}`}<span class="vh"> ${T`Zyklen`}</span></span></li>`).join('')}</ul><p class="cap">${T`Ein Tropfen je Zyklus.`}</p>` : `<p class="cap">${r.zyklen < 2 ? T`Dafür fehlen noch Einträge. Es braucht die Woche vor der Periode aus mindestens zwei Zyklen.` : T`In der Woche vor der Periode wiederholt sich bisher nichts.`}</p>`}</div>`;
   const pos = $('.binnen')?.scrollTop || 0;
-  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b, woche, r.aktiv)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`);
+  // Eine ganze Seite unter demselben Himmel wie der Kalender, kein Blatt darüber
+  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`, '', `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`);
+  blatt.classList.add('ganz');
   $('.binnen').scrollTop = pos;
   zeigeTipps(); sucheMuster();
   if (z.length && !lauf() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);

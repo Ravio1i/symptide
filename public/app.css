@@ -259,9 +259,10 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .monat{display:flex;flex-direction:column;gap:9px;margin:0 -4px}
 .woche{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:59px}
 .ohnez .woche{height:54px}
-.wo7{position:absolute;left:0;top:24px;width:100%;height:30px;pointer-events:none;overflow:visible}
-.rein7 .wo7{transform-origin:50% 100%;animation:steigt .5s cubic-bezier(.2,.8,.2,1) backwards}
-.rein7 .woche:nth-child(3) .wo7{animation-delay:.04s}.rein7 .woche:nth-child(4) .wo7{animation-delay:.08s}.rein7 .woche:nth-child(5) .wo7{animation-delay:.12s}.rein7 .woche:nth-child(n+6) .wo7{animation-delay:.16s}
+.folge{display:block;width:100%;pointer-events:none;overflow:visible}
+.woche .folge{position:absolute;left:0;top:24px;height:30px}
+.rein7 .woche .folge{transform-origin:50% 100%;animation:steigt .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rein7 .woche:nth-child(3) .folge{animation-delay:.04s}.rein7 .woche:nth-child(4) .folge{animation-delay:.08s}.rein7 .woche:nth-child(5) .folge{animation-delay:.12s}.rein7 .woche:nth-child(n+6) .folge{animation-delay:.16s}
 @keyframes steigt{from{transform:scaleY(0);opacity:0}}
 .woche button{position:relative;padding:0;border:0;background:none;display:flex;justify-content:center;align-items:flex-start;font-variant-numeric:tabular-nums}
 .woche b{width:26px;height:26px;margin-top:-2px;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;font-weight:500;transition:background .15s,color .15s}
@@ -395,36 +396,46 @@ dialog[open]::backdrop{opacity:1}
 #muster:empty,#tipps:empty{display:none}
 .h3{margin:0;font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em;color:#fff}
 .rsatz{font-size:19px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin-bottom:3px}
-.rwelle{position:relative;height:132px;animation:einlauf .7s cubic-bezier(.3,.7,.3,1)}
-.rwelle.lang{height:112px}
-.folge{position:absolute;left:0;top:0;width:100%;height:104px}
-@keyframes einlauf{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-.rtage{position:absolute;inset:0;display:flex}
-.rtage button{position:relative;flex:1 1 0;min-width:0;padding:0;border:0;background:none;display:flex;align-items:flex-end;justify-content:center;font-size:12px;line-height:20px;color:var(--mute)}
-.rtage .heute{color:#fff;font-weight:600}
-.rtage span{position:absolute;left:50%;width:26px;height:26px;margin-left:-13px;display:grid;place-items:center}
+.rwelle{position:relative;padding-top:14px}
+.rwelle .folge{height:76px;transform-origin:50% 100%;animation:steigt .5s cubic-bezier(.2,.8,.2,1) backwards}
+.rtage{display:flex;margin-top:-79px}
+.rtage button{position:relative;flex:1 1 0;min-width:0;padding:87px 0 0;border:0;background:none;display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:18px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rtage b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;line-height:1;font-weight:500;color:#fff}
+.rtage .heute b{box-shadow:inset 0 0 0 1.5px #fff;font-weight:600}
+.rtage span{position:absolute;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;display:grid;place-items:center}
 .rtage .ge{width:26px;height:26px}
-.rtage i{width:10px;height:10px;border-radius:50%;border:2px solid var(--mute);background:var(--sheet)}
-.band{position:absolute;inset:auto 0 0;height:4px;border-radius:2px;overflow:hidden;display:flex}
-.band i{flex:1}.band .m{background:#FF9DB0}.band .f{background:#7FE9CC}.band .o{background:#FFD77A}.band .l{background:#B3A6FF}
+/* Dieselbe Linie wie unter den Wochen im Kalender: voll ist eingetragen, der Rest geschätzt */
+.zlinie{height:3px;margin-top:4px;display:flex;align-items:center}
+.zlinie i{flex:1;height:1.5px}
+.zlinie .m{height:3px;background:#FF9DB0}.zlinie .f{background:rgba(127,233,204,.7)}.zlinie .l{background:rgba(179,166,255,.75)}.zlinie .s{background:rgba(154,208,255,.7)}.zlinie .w{background:rgba(154,208,255,.4)}
+.zlinie .o{height:3px;background:radial-gradient(circle,#FFD77A 1.4px,transparent 1.7px) 0/7px 3px round}
+.rwellen{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.rwellen li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 10px}
+.rwellen .wer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.rwellen b{font-size:14px;line-height:1.35;font-weight:600;overflow-wrap:anywhere;hyphens:auto}
+.rwellen .num{font-size:12px;color:var(--mute);white-space:nowrap}
+.rwellen .folge{grid-column:1/-1;height:24px}
+/* Ganze Seite: das Blatt ist durchsichtig, die App darunter blendet aus, zu sehen ist der echte Himmel */
+#app{transition:opacity .2s}
+body:has(#blatt.ganz[open]) #app{opacity:0}
+#blatt.ganz{height:100%;max-height:100%;border:0;border-radius:0;background:none;padding-top:env(safe-area-inset-top)}
+#blatt.ganz::backdrop{background:none}
+.ganz .griff,.ganz .bfuss,.ganz .bkopf>[data-zu]:last-child{display:none}
+.ganz .bkopf{min-height:68px;padding:14px 24px 6px 10px;justify-content:flex-start;gap:2px}
+.ganz .bkopf .h2{font-size:26px;line-height:1.15;letter-spacing:-.03em}
+.ganz .binnen{flex:1;min-height:0;padding:4px 24px calc(24px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.ganz .card{background:rgba(255,255,255,.06)}
 .rliste,.muster{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .rliste li{min-height:34px;display:grid;grid-template-columns:minmax(0,1fr) 112px 60px;align-items:center;gap:8px}
 @media (max-width:345px){.rliste li{grid-template-columns:minmax(0,1fr) 86px 58px}.tropfen{gap:0}.tropfen svg{width:15px}}
 .rliste b,.muster b{display:block;font-size:14px;line-height:1.35;font-weight:600;color:#fff;overflow-wrap:anywhere;hyphens:auto}
 .rliste .cap{display:block}
 .rliste .num{text-align:right;font-size:14px;white-space:nowrap}
-.perlen{display:grid;grid-template-columns:repeat(7,1fr);place-items:center}
-.perlen i{width:6px;height:6px;border-radius:50%;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
-.perlen .ohne{width:4px;height:1px;border-radius:0;box-shadow:none;background:rgba(255,255,255,.4)}
-.perlen .p1,.perlen .p2,.perlen .p3{background:var(--ac);box-shadow:none}
-.perlen .p1{width:8px;height:8px}.perlen .p2{width:11px;height:11px}.perlen .p3{width:15px;height:15px;box-shadow:0 0 0 1.5px #fff}
 .tropfen{display:flex;justify-content:flex-end;gap:3px}
 .tropfen svg{display:block;width:17px;height:17px;color:rgba(255,157,176,.65)}
 .tropfen .on svg{color:#FF9DB0;fill:currentColor}
-.anteil{display:block;height:6px;border-radius:3px;background:linear-gradient(var(--ac),var(--ac)) 0/var(--a) 100% no-repeat rgba(255,255,255,.12)}
-.anteil.ohne{background-image:linear-gradient(rgba(255,255,255,.6),rgba(255,255,255,.6))}
-.rchips span{min-height:30px;padding:4px 11px;border-radius:15px;background:rgba(255,255,255,.07);display:inline-flex;align-items:center;gap:6px;font-size:12px;overflow-wrap:anywhere}
-.rchips svg{width:14px;height:14px}
+.anteil{display:block;height:4px;border-radius:2px;background:linear-gradient(#D9D4F5,#D9D4F5) 0/var(--a) 100% no-repeat rgba(255,255,255,.12)}
+.anteil.ohne{background-image:linear-gradient(rgba(217,212,245,.5),rgba(217,212,245,.5))}
 .muster li{padding:12px 14px;display:flex;flex-direction:column}
 .wann{font-size:13px;line-height:1.4;color:var(--mute)}
 .paar{margin-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 10px;font-size:12px;color:var(--mute)}
