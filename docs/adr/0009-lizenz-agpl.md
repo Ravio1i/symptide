@@ -1,6 +1,6 @@
 # ADR-0009: Symptide steht unter der AGPL-3.0
 
-Status: **Vorgeschlagen** · 2026-12-26 · Issue [#1](https://github.com/Ravio1i/symptide/issues/1)
+Status: **Vorgeschlagen** · 2026-12-26 · Issue [#1](https://github.com/trashures/symptide/issues/1)
 
 ## Kontext
 

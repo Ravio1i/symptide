@@ -1,6 +1,6 @@
 # ADR-0006: Die KI läuft bei einem Anbieter mit Verarbeitung in der EU
 
-Status: **Vorgeschlagen** · 2026-12-25 · Issue [#5](https://github.com/Ravio1i/symptide/issues/5)
+Status: **Vorgeschlagen** · 2026-12-25 · Issue [#5](https://github.com/trashures/symptide/issues/5)
 
 ## Kontext
 

@@ -6,13 +6,14 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 |---|---|---|---|
 | [0001](0001-entscheidungen-und-issues.md) | Decisions are ADRs in the repository, open work is an issue | Accepted |  |
 | [0002](0002-cloudflare-mit-eu-vorgabe.md) | Cloudflare is the platform, data is restricted to the EU | Accepted |  |
-| [0003](0003-open-source-im-privaten-konto.md) | The repository becomes open source with sponsoring and stays in the personal account | Accepted | [#1](https://github.com/Ravio1i/symptide/issues/1) |
+| [0003](0003-open-source-im-privaten-konto.md) | The repository becomes open source with sponsoring and stays in the personal account | Accepted | [#1](https://github.com/trashures/symptide/issues/1) |
 | [0004](0004-dev-und-prod-mit-versionen.md) | Dev gets every merge, prod only releases | Accepted |  |
-| [0005](0005-bezahlmodell.md) | Extras are paid, there are no ads | Proposed | [#3](https://github.com/Ravio1i/symptide/issues/3) |
-| [0006](0006-ki-in-der-eu.md) | The AI runs with a provider that processes data in the EU | Proposed | [#5](https://github.com/Ravio1i/symptide/issues/5) |
+| [0005](0005-bezahlmodell.md) | Extras are paid, there are no ads | Proposed | [#3](https://github.com/trashures/symptide/issues/3) |
+| [0006](0006-ki-in-der-eu.md) | The AI runs with a provider that processes data in the EU | Proposed | [#5](https://github.com/trashures/symptide/issues/5) |
 | [0007](0007-ki-erfindet-nichts.md) | Health texts are fixed in the code, the AI adds nothing | Accepted (recorded later) |  |
 | [0008](0008-gespeichert-wird-deutsch.md) | German names are stored, translation happens on display | Proposed |  |
-| [0009](0009-lizenz-agpl.md) | Symptide is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/Ravio1i/symptide/issues/1) |
+| [0009](0009-lizenz-agpl.md) | Symptide is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/trashures/symptide/issues/1) |
 | [0010](0010-privatmodus-als-sichtschutz.md) | Private mode is a privacy screen on the device, not encryption | Proposed |  |
-| [0011](0011-zusammenhaenge-rechnet-das-geraet.md) | The device computes connections, not the AI | Proposed | [#6](https://github.com/Ravio1i/symptide/issues/6) |
-| [0012](0012-github-actions-deployt.md) | GitHub Actions deploys dev and prod, no longer Cloudflare | Proposed | [#24](https://github.com/Ravio1i/symptide/issues/24) |
+| [0011](0011-zusammenhaenge-rechnet-das-geraet.md) | The device computes connections, not the AI | Proposed | [#6](https://github.com/trashures/symptide/issues/6) |
+| [0012](0012-github-actions-deployt.md) | GitHub Actions deploys dev and prod, no longer Cloudflare | Proposed | [#24](https://github.com/trashures/symptide/issues/24) |
+| [0013](0013-repo-in-der-organisation.md) | The repository moves to the organization `trashures` | Proposed |  |

@@ -17,7 +17,7 @@ Symptide, Aufbau und Betrieb: siehe `README.md`. Sprache: READMEs, `CONTRIBUTING
 
 ## Entscheidungen und Issues
 
-- Vor größerer Arbeit `docs/adr/README.md` lesen, dazu das passende Issue (`gh api repos/Ravio1i/symptide/issues?state=open`).
+- Vor größerer Arbeit `docs/adr/README.md` lesen, dazu das passende Issue (`gh api repos/trashures/symptide/issues?state=open`).
 - Entscheidungen mit längerer Wirkung (Dienst, Daten, Sicherheit, Geld, Grundprinzip) bekommen eine ADR im selben Pull Request. Den Status „Angenommen“ setzt nur der Inhaber.
 - Was offen bleibt, wird ein Issue mit prüfbaren Punkten unter „Done when“, vorher nach einem gleichen suchen. Der Pull Request nennt sein Issue mit „Closes #n“, aber nur, wenn alle Punkte erfüllt sind, sonst „Part of #n“.
 - Issues, ADRs und Pull Requests so schreiben, dass sie öffentlich werden können: keine Namen, Gesundheitsdaten, Codes oder Geheimnisse.

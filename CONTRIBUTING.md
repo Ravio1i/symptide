@@ -4,8 +4,8 @@ Great that you want to help. Please write issues, pull requests and commits in E
 
 ## Where to go
 
-- **Question or loose idea:** [Discussions](https://github.com/Ravio1i/symptide/discussions)
-- **Bug or concrete suggestion:** [Issue](https://github.com/Ravio1i/symptide/issues/new/choose), please check for an existing one first
+- **Question or loose idea:** [Discussions](https://github.com/trashures/symptide/discussions)
+- **Bug or concrete suggestion:** [Issue](https://github.com/trashures/symptide/issues/new/choose), please check for an existing one first
 - **Security vulnerability:** never in public, see [SECURITY.md](SECURITY.md)
 
 Please never put health data, access codes or names in issues, screenshots, tests or pull requests, not even your own.
