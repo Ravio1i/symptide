@@ -67,4 +67,6 @@ globalThis.DATEN = {
     return [text, ...(extra || []).filter(w => !drin(w))].filter(Boolean).join(', ');
   },
   bristol: ['einzelne feste Klümpchen', 'wurstförmig, klumpig', 'wurstförmig, rissig', 'glatt und weich', 'weiche Klümpchen', 'breiig, fransige Ränder', 'flüssig, ohne feste Teile'],
+  // Kurz, für die Stufen dazwischen: Typ 3,5 liegt „zwischen rissig und glatt“
+  bristolKurz: ['hart', 'klumpig', 'rissig', 'glatt', 'weich', 'breiig', 'flüssig'],
 };

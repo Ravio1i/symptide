@@ -44,10 +44,17 @@ globalThis.Gesagt = (() => {
   }
   // "kurz danach" zählt ab der vorher genannten Zeit, ebenfalls nie in der Zukunft
   const danach = (d, min, jetzt = new Date()) => d && min ? new Date(Math.min(+d + min * 6e4, jetzt)) : d;
+  // "Typ 3", dazu Stufen dazwischen: "Typ 3,5", "Typ dreieinhalb", "zwischen Typ 3 und 4". Ohne genannten Typ undefined, unklar ist null
+  function genannt(w, typ, z, bis, komma, halb, wert) {
+    const m = w.match(new RegExp(`(?<!\\p{L})${typ} ${z}(?:(${komma}| ?${halb})(?![\\p{L}\\d])| (?:${bis}) (?:${typ} )?${z}(?![\\p{L}\\d,.]))?(?![\\p{L}\\d]|[,.]\\d)`, 'u'));
+    if (!m) return new RegExp(`(?<!\\p{L})${typ} (${z}|\\d)`, 'u').test(w) ? null : undefined;
+    const a = wert(m[1]), b = m[3] ? wert(m[3]) : m[2] ? a + 1 : a;
+    return Math.abs(a - b) > 1 || b > 7 ? null : (a + b) / 2;
+  }
   // Typ der Bristol-Skala nur bei eindeutigen Worten, sonst wählt die Person selbst
   function typ(worte) {
-    const w = String(worte || '').toLowerCase(), m = w.match(/\btyp ([1-7])\b/);
-    if (m) return +m[1];
+    const w = String(worte || '').toLowerCase(), z = '(eins|zwei|drei|vier|fünf|sechs|sieben|[1-7])', n = genannt(w, 'typ', z, 'bis|und|oder', '(?:[,.]| (?=5$)| komma )(?:5|fünf)', 'einhalb', zahl);
+    if (n !== undefined) return n;
     if (/nicht|kein/.test(w)) return null;
     return /wässrig|flüssig/.test(w) ? 7 : /breiig/.test(w) ? 6 : /normal/.test(w) ? 4 : null;
   }
@@ -110,8 +117,8 @@ globalThis.Gesagt = (() => {
     d.setHours(12, 0, 0, 0); return d;
   }
   function typEn(worte) {
-    const w = String(worte || '').toLowerCase(), m = w.match(/\btype ([1-7])\b/);
-    if (m) return +m[1];
+    const w = String(worte || '').toLowerCase(), n = genannt(w, 'type', '(one|two|three|four|five|six|seven|[1-7])', 'to|and|or', '(?:[.,]| (?=5$)| point )(?:5|five)', 'and a half', num);
+    if (n !== undefined) return n;
     if (/\b(not|no|never)\b|n['’ ]t\b/.test(w)) return null;
     return /watery|liquid/.test(w) ? 7 : /mushy/.test(w) ? 6 : /normal/.test(w) ? 4 : null;
   }

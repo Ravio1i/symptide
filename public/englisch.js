@@ -21,6 +21,7 @@ globalThis.ENGLISCH = {
     // Stärke, Stimmung, Phasen, Verdauung, Mahlzeiten
     'leicht': 'mild', 'mittel': 'medium', 'stark': 'strong', 'Lausig': 'Awful', 'Schlecht': 'Bad', 'Ok': 'Ok', 'Gut': 'Good', 'Super': 'Great',
     'Menstruation': 'Menstruation', 'Periode': 'Period', 'Follikelphase': 'Follicular phase', 'Follikel': 'Follicular', 'Eisprung': 'Ovulation', 'Lutealphase': 'Luteal phase', 'Luteal': 'Luteal',
+    'hart': 'hard', 'klumpig': 'lumpy', 'rissig': 'cracked', 'glatt': 'smooth', 'weich': 'soft', 'breiig': 'mushy', 'flüssig': 'liquid', 'zwischen {0} und {1}': 'between {0} and {1}', 'Zieh, bis es passt': 'Drag until it fits', 'Von hart bis flüssig, auch dazwischen': 'From hard to liquid, in between works too', 'Ohne Typ wird das nicht eingetragen.': 'Without a type this will not be added.', 'noch nicht gewählt': 'not chosen yet',
     'einzelne feste Klümpchen': 'separate hard lumps', 'wurstförmig, klumpig': 'sausage-shaped, lumpy', 'wurstförmig, rissig': 'sausage-shaped, cracked', 'glatt und weich': 'smooth and soft', 'weiche Klümpchen': 'soft blobs', 'breiig, fransige Ränder': 'mushy, ragged edges', 'flüssig, ohne feste Teile': 'liquid, no solid pieces',
     'Frühstück': 'Breakfast', 'Mittagessen': 'Lunch', 'Snack': 'Snack', 'Abendessen': 'Dinner', 'Getränk': 'Drink',
     'Sex': 'Sex', 'Schutz': 'Protection', 'Geschützt': 'Protected', 'Ungeschützt': 'Unprotected', 'Lust': 'Desire', 'Wenig': 'Low', 'Mittel': 'Medium', 'Viel': 'High', 'Wenig Lust': 'Low desire', 'Mittlere Lust': 'Medium desire', 'Viel Lust': 'High desire',
