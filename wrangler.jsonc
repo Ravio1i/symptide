@@ -25,6 +25,8 @@
   "env": {
     "dev": {
       "name": "dev",
+      // Nur dev.sympti.de. Ohne diese Zeile gälte der Wert von oben, und der nächste Deploy schaltete workers.dev wieder ein
+      "workers_dev": false,
       "d1_databases": [{ "binding": "DB", "database_name": "symptide-dev", "database_id": "52d7ab8c-a214-4a6f-9063-38c7ea931b8a", "jurisdiction": "eu" }],
       "ratelimits": [{ "name": "BREMSE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
       "ai": { "binding": "AI" },

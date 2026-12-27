@@ -8,7 +8,7 @@ Prod lief unter `app.symptide.workers.dev`, einer Adresse von Cloudflare. Passke
 
 ## Entscheidung
 
-Die App läuft unter `app.sympti.de`, Dev unter `dev.sympti.de`. `sympti.de` bleibt frei für eine Startseite. Gewechselt wird direkt, ohne Hinweis in der App: Jede Person meldet sich dort einmal mit ihrem Zugangscode an. Die alte Adresse zeigt vorerst auf denselben Worker und dieselbe Datenbank.
+Die App läuft unter `app.sympti.de`, Dev nur noch unter `dev.sympti.de`. `sympti.de` bleibt frei für eine Startseite. Gewechselt wird direkt, ohne Hinweis in der App: Jede Person meldet sich dort einmal mit ihrem Zugangscode an. Die alte Adresse zeigt vorerst auf denselben Worker und dieselbe Datenbank.
 
 ## Konsequenzen
 
