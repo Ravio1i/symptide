@@ -68,11 +68,10 @@ Set per environment on the Worker, never in the repository. A way only appears i
 
 Already done, listed here in case it has to be set up again:
 
-1. Databases and the Workers `dev` and `app`, without a repository connected under Settings > Builds. Only the workflows deploy
+1. Databases and the Workers `dev`, `app`, `website-dev` and `website`, created empty because the token below may only change Workers, without a repository connected under Settings > Builds. Only the workflows deploy
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
-3. Custom domains `app.sympti.de` on the Worker `app` and `dev.sympti.de` on the Worker `dev`: Settings > Domains & Routes > Add > Custom domain. They are not in `wrangler.jsonc`, so the token needs no access to the domain, and deployments leave them alone
+3. Custom domains `app.sympti.de` on the Worker `app`, `dev.sympti.de` on the Worker `dev` and `get.sympti.de` on the Worker `website`: Settings > Domains & Routes > Add > Custom domain. They are not in `wrangler.jsonc`, so the token needs no access to the domain, and deployments leave them alone
 4. Repository secret `IMPRESSUM`, exactly four lines: name, street with number, postcode with town, email address. `gh secret set IMPRESSUM --repo trashures/symptide` reads them from the input
-5. After the first release with the website: custom domain `get.sympti.de` on the Worker `website`, in the same place as in step 3
 
 ## Contributing
 
