@@ -217,12 +217,17 @@ function halte(el, y, bilder = 3) {
 // Fällige Erinnerungen stehen über dem Plus, bis eine der drei Antworten kommt oder das Mittel eingetragen ist
 let mahnStand = '';
 const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
-const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><b><span class="num">${x.um}</span> ${E(mittel(x))}</b><div class="reihe"><button type="button" class="c on" data-genommen="${E(x.id)}">${x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
+const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b><div class="reihe"><button type="button" class="c on" data-genommen="${E(x.id)}">${x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
 function beantworte(id, art) {
   const jetzt = new Date(), x = Erinnern.faellig(meta('erinnern'), log(), jetzt).find(x => x.id === id); if (!x) return zeitstrahl(); // inzwischen beantwortet, etwa auf einem anderen Gerät
+  // Eine einmalige ist damit fertig und verschwindet aus der Liste
+  const alt = meta('erinnern')[id], einmal = x.am && art === 'genommen', zurueck = () => einmal && db.ergaenze('meta/erinnern', { [id]: alt });
   if (art === 'genommen' && x.art !== 'frei') {
     const neu = neueId(); S.neu = [neu]; db.setze('log/' + neu, { kind: 'med', name: x.name, ...(x.dose && { dose: x.dose }), t: jetzt.toISOString() });
-    toast(T`Eingetragen`, T`Rückgängig`, () => db.loesche('log/' + neu));
+    toast(T`Eingetragen`, T`Rückgängig`, () => { db.loesche('log/' + neu); zurueck(); });
+    if (einmal) db.ergaenze('meta/erinnern', { [id]: null });
+  } else if (einmal) {
+    db.ergaenze('meta/erinnern', { [id]: null }); toast(T`Erledigt`, T`Rückgängig`, zurueck);
   } else {
     const bis = art === 'spaeter' && Erinnern.spaeter(jetzt), setze = heute_ => db.ergaenze('meta/erinnern', { [id]: { heute: heute_ } });
     setze({ tag: heute(), um: x.um, aus: art === 'nicht' || null, fertig: art === 'genommen' || null, bis: bis ? bis.toISOString() : null });
@@ -1248,27 +1253,19 @@ function meldeTeil(l) {
     + cap(!an ? T`Damit kommen sie auch, wenn Symptide zu ist.` : offen ? T`Auf dem Sperrbildschirm steht zum Beispiel „${E(bsp)}“.` : T`Auf dem Sperrbildschirm steht nur „Du hast eine Erinnerung“.`)
     + cap(T`Zugestellt werden sie vom Anbieter deines Browsers, zum Beispiel Apple oder Google. Er sieht, wann eine kommt, aber nicht, was darin steht.`);
 }
-// Wann eine Erinnerung kommt, in einer Zeile
-const TAKTE = [1, 2, 3, 4], takt = n => n === 1 ? T`Jede Stunde` : T`Alle ${n} Stunden`;
-const rhythmus = x => x.stunden ? takt(x.stunden.alle) + ', ' + x.stunden.von + ' ' + T`bis` + ' ' + x.stunden.bis : Erinnern.zeiten(x).join(' · ');
-// Die drei Wege zur Uhrzeit. Gemerkt werden nur Uhrzeiten oder der Stundentakt, 'tag' erkennt man an den festen Zeiten
-const TAGESZEIT = [['08:00', 'Morgens'], ['13:00', 'Mittags'], ['20:00', 'Abends']];
-const neueErinnerung = x => {
-  const z = x ? Erinnern.zeiten(x) : ['08:00'], s = x?.stunden;
-  return { name: '', dose: '', art: 'med', ...x, wie: s ? 'std' : z.every(u => TAGESZEIT.some(t => t[0] === u)) ? 'tag' : 'eigen', tag: s ? ['08:00'] : z.filter(u => TAGESZEIT.some(t => t[0] === u)), eigen: s ? ['08:00'] : z, alle: s?.alle || 1, von: s?.von || '09:00', bis: s?.bis || '21:00' };
-};
-const merkPlan = () => M.wie === 'std' ? { stunden: { alle: M.alle, von: M.von, bis: M.bis }, zeiten: null } : { zeiten: Erinnern.zeiten({ zeiten: M[M.wie] }), stunden: null };
-const merkGeht = () => !!M.name.trim() && Erinnern.zeiten(merkPlan()).length > 0;
+const neueErinnerung = x => ({ name: '', dose: '', art: 'med', ...x, wann: x ? Wann.text(x) : '' });
+const merkGeht = () => { const p = Wann.lies(M.wann); return !!M.name.trim() && !!p && !p.vorbei; };
+// Zeigt beim Tippen, was verstanden wurde
+function merkSatz() {
+  const p = Wann.lies(M.wann);
+  return !M.wann.trim() ? T`Einfach hinschreiben, zum Beispiel „Mo, Mi, Fr um 18 Uhr“.` : !p ? T`Das verstehe ich noch nicht.` : p.vorbei ? T`Das ist schon vorbei.` : p.am ? T`Einmal: ${Wann.text(p)}` : T`Wiederholt: ${Wann.text(p)}`;
+}
+const WANN = () => [T`Jeden Tag um 8`, T`Jede Stunde`, T`Morgens und abends`, T`Morgen um 9`];
 function merkFelder() {
   const wahl = (attr, l, an, label) => `<div class="seg" role="group" aria-label="${label}">${l.map(([k, t]) => `<button type="button" ${attr}="${k}" aria-pressed="${an === k}"${an === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
-  const chip = (attr, k, t, an) => `<button type="button" class="c${an ? ' on' : ''}" ${attr}="${E(k)}" aria-pressed="${!!an}">${t}</button>`;
-  const zeit = (name, wert, label) => `<input class="card feld num" type="time" name="${name}" value="${E(wert)}" aria-label="${label}">`;
   const med = M.art !== 'frei', l = M.id ? [] : med ? zuletzt('med', 5).map(mittel) : [T`Wasser trinken`, T`Tag eintragen`, T`Bewegen`];
   return `<div class="gr">${wahl('data-merkart', [['med', T`Medizin`], ['frei', T`Anderes`]], M.art, T`Art`)}<div class="zwei"><input id="merkname" class="card feld" name="merkname" maxlength="80" placeholder="${med ? T`Name` : T`Woran?`}" aria-label="${med ? T`Name` : T`Woran?`}" autocomplete="off" value="${E(M.name)}">${med ? `<input class="card feld" name="merkdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(M.dose)}">` : ''}</div>${l.length ? `<div class="reihe">${l.map((t, i) => `<button type="button" class="c" data-merkvor="${i}">${E(t)}</button>`).join('')}</div>` : ''}${med ? medHinweis() : ''}</div>
-  <div class="gr"><div class="lab">${T`Wann?`}</div>${wahl('data-merkwie', [['tag', T`Tageszeit`], ['std', T`Stündlich`], ['eigen', T`Eigene Zeit`]], M.wie, T`Wann?`)}
-  ${M.wie === 'tag' ? `<div class="reihe drei">${TAGESZEIT.map(([u, t]) => chip('data-merktag', u, `<span>${T(t)}<span class="cap num">${u}</span></span>`, M.tag.includes(u))).join('')}</div>`
-    : M.wie === 'std' ? `<div class="reihe">${TAKTE.map(n => chip('data-merkalle', n, takt(n), M.alle === n)).join('')}</div><div class="zwei vonbis">${zeit('merkvon', M.von, T`Von`)}<span>${T`bis`}</span>${zeit('merkbis', M.bis, T`Bis`)}</div>`
-    : `${M.eigen.map((u, i) => `<div class="zwei uhrzeile">${zeit('merkum' + i, u, T`Uhrzeit`)}${M.eigen.length > 1 ? `<button type="button" class="rund" data-merkzeitweg="${i}" aria-label="${T`${E(u)} entfernen`}">${icon('zu')}</button>` : ''}</div>`).join('')}${M.eigen.length < 12 ? `<div class="reihe"><button type="button" class="c" data-merkzeit>${T`+ Uhrzeit`}</button></div>` : ''}`}</div>`;
+  <div class="gr"><label class="lab" for="merkwann">${T`Wann?`}</label><input id="merkwann" class="card feld" name="merkwann" maxlength="120" placeholder="${T`z. B. jeden Tag um 6:00`}" aria-describedby="merksatz" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${E(M.wann)}"><p class="cap" id="merksatz" role="status">${E(merkSatz())}</p><div class="reihe">${WANN().map((t, i) => `<button type="button" class="c" data-merkwann="${i}">${t}</button>`).join('')}</div></div>`;
 }
 function kontoBlatt(seite = '') {
   B = null; kSeite = seite;
@@ -1281,7 +1278,7 @@ function kontoBlatt(seite = '') {
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
-    return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, E(mittel(x)), `<span class="num">${rhythmus(x)}</span>`, 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${meldeTeil(l)}`, '', zurueck);
+    return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, E(mittel(x)), `<span class="num">${E(Wann.text(x))}</span>`, 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${meldeTeil(l)}`, '', zurueck);
   }
   if (seite === 'merk') {
     return oeffne(M.id ? T`Erinnerung ändern` : T`Neue Erinnerung`, M.id ? `<button type="button" class="link" data-merkweg>${T`Löschen`}</button>` : '', merkFelder(),
@@ -1293,18 +1290,18 @@ function kontoBlatt(seite = '') {
   ${block((einbau ? ez('data-einbau', T`Als App installieren`) : '') + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); });
-// Beim Ändern bleibt die Antwort von heute nur stehen, wenn Uhrzeiten und Name gleich bleiben
+// Beim Ändern bleibt die Antwort von heute nur stehen, wenn Zeit und Name gleich bleiben
 function merkeErinnerung() {
   if (!merkGeht()) return;
-  const name = M.name.trim(), frei = M.art === 'frei', plan = merkPlan(), z = Erinnern.zeiten(plan), alt = Erinnern.liste(meta('erinnern')).find(x => x.id === M.id);
-  const gleich = alt && alt.name === name && (alt.art === 'frei') === frei && Erinnern.zeiten(alt).join() === z.join();
+  const name = M.name.trim(), frei = M.art === 'frei', { zeiten = null, stunden = null, tage = null, am = null } = Wann.lies(M.wann), plan = { zeiten, stunden, tage, am }, z = Erinnern.zeiten(plan), alt = Erinnern.liste(meta('erinnern')).find(x => x.id === M.id);
+  const gleich = alt && alt.name === name && (alt.art === 'frei') === frei && Wann.text(alt) === Wann.text(plan);
   db.ergaenze('meta/erinnern', { [M.id || neueId()]: { name, dose: !frei && M.dose.trim() || null, art: frei ? 'frei' : 'med', um: z[0], ...plan, ...(!gleich && { ab: new Date().toISOString(), heute: null }) } });
   kontoBlatt('erinnern'); $('#titel').focus(); toast(T`Gespeichert`);
 }
 const zeigeMerk = fokus => { kontoBlatt('merk'); blatt.querySelector(fokus)?.focus(); };
 blatt.addEventListener('input', ev => {
   const o = $('[data-merkok]'), { name, value: v } = ev.target; if (!o) return;
-  if (name === 'merkname') M.name = v; else if (name === 'merkdose') M.dose = v; else if (name === 'merkvon') M.von = v.slice(0, 5); else if (name === 'merkbis') M.bis = v.slice(0, 5); else if (/^merkum/.test(name)) M.eigen[+name.slice(6)] = v.slice(0, 5);
+  if (name === 'merkname') M.name = v; else if (name === 'merkdose') M.dose = v; else if (name === 'merkwann') { M.wann = v; $('#merksatz').textContent = merkSatz(); }
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
@@ -1433,11 +1430,7 @@ addEventListener('click', async ev => {
   else if ('merk' in d) { const x = Erinnern.liste(meta('erinnern')).find(x => x.id === d.merk); M = neueErinnerung(x); zeigeMerk(x ? '#titel' : '#merkname'); }
   else if (d.merkvor) { if (M.art === 'frei') M.name = k.textContent; else { const e = zuletzt('med', 5)[d.merkvor]; M.name = e.name; M.dose = e.dose || ''; } zeigeMerk(`[data-merkvor="${d.merkvor}"]`); }
   else if (d.merkart) { M.art = d.merkart; zeigeMerk(`[data-merkart=${d.merkart}]`); }
-  else if (d.merkwie) { M.wie = d.merkwie; zeigeMerk(`[data-merkwie=${d.merkwie}]`); }
-  else if (d.merktag) { M.tag = M.tag.includes(d.merktag) ? M.tag.filter(u => u !== d.merktag) : [...M.tag, d.merktag]; zeigeMerk(`[data-merktag="${d.merktag}"]`); }
-  else if (d.merkalle) { M.alle = +d.merkalle; zeigeMerk(`[data-merkalle="${d.merkalle}"]`); }
-  else if ('merkzeit' in d) { M.eigen = [...M.eigen, '12:00']; zeigeMerk(`[name=merkum${M.eigen.length - 1}]`); }
-  else if (d.merkzeitweg) { M.eigen = M.eigen.filter((_, i) => i !== +d.merkzeitweg); zeigeMerk('[data-merkzeit]'); }
+  else if (d.merkwann) { M.wann = WANN()[d.merkwann]; zeigeMerk(`[data-merkwann="${d.merkwann}"]`); }
   else if ('merkok' in d) merkeErinnerung();
   else if ('merkweg' in d) {
     const { id } = M, x = meta('erinnern')[id], neu = () => { if (blatt.open && kSeite === 'erinnern' && !B) kontoBlatt('erinnern'); };
