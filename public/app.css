@@ -189,6 +189,8 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .plus:active{transform:scale(.92)}
 .tasten{position:relative}
 .mahn{width:min(330px,calc(100vw - 48px));padding:11px 10px 12px;display:flex;flex-direction:column;gap:10px;background:color-mix(in srgb,var(--bg) 88%,#fff)}
+.vonbis{align-items:center;gap:10px}.zwei.vonbis>.feld{flex:1 1 0}.zwei.vonbis>span{flex:none}.zwei.uhrzeile>.feld{flex:1}.zwei.uhrzeile>.rund{flex:none}
+[data-merktag]{padding:6px 8px;border-radius:14px}[data-merktag] .cap{display:block}[data-merktag].on .cap{color:inherit}
 .mahn b{padding:0 3px;font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
 .mahn .num,.um{color:var(--ac);margin-right:4px}
 .mahn .reihe{gap:9px 6px}.mahn .c{flex:1 1 auto;padding:0 5px;font-size:13px;white-space:nowrap}
