@@ -43,7 +43,7 @@ jobs:
           [ "$REF" = refs/heads/main ] || stop "Deployt wird nur von main, dieser Lauf ist auf $REF"
           case "$ZIEL" in
             dev) [ -z "$TAG" ] || stop "dev bekommt immer den Stand von main, keinen Tag"; url=https://dev.symptide.workers.dev; umgebung=dev ;;
-            prod) [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "prod gibt es nur mit einer Version vX.Y.Z"; url=https://app.symptide.workers.dev; umgebung= ;;
+            prod) [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "prod gibt es nur mit einer Version vX.Y.Z"; url="https://app.symptide.workers.dev https://app.sympti.de"; umgebung= ;;
             *) stop "Unbekannte Umgebung $ZIEL" ;;
           esac
           [ -n "$TOKEN" ] || stop "Das Secret CLOUDFLARE_API_TOKEN fehlt (README, Abschnitt One-time setup)"
@@ -92,4 +92,5 @@ jobs:
         run: npx --no-install wrangler deploy --env="$UMGEBUNG" --message "$VERSION"
 
       - name: Prüfen, ob die neue Version läuft
-        run: '"$SKRIPTE/smoke-test.sh" "$URL" "$VERSION"'
+        # Prod hat während des Umzugs zwei Adressen (ADR-0015)
+        run: for url in $URL; do "$SKRIPTE/smoke-test.sh" "$url" "$VERSION"; done

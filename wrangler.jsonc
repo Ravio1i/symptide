@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Prod: ergibt die Adresse app.symptide.workers.dev. Dev steht unten unter "env"
+  // Prod: ergibt die Adresse app.symptide.workers.dev. Dev steht unten unter "env". Die eigene Adresse app.sympti.de hängt im
+  // Dashboard als Custom Domain am Worker "app" und steht absichtlich nicht hier: Sonst bräuchte das Token im Repo Rechte an der Domain
   "name": "app",
   "account_id": "20836abaa31a5b3b19dfa35aff33e7d4",
   "main": "src/worker.js",
