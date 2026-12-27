@@ -324,6 +324,28 @@ a.rc{text-decoration:none}
 .tipp.ernst{border-color:#FFD77A}.tipp.ernst b{color:#FFD77A}
 @keyframes tippda{from{opacity:0;transform:translateY(-4px)}}
 
+/* Startscreen: Das Bild zeichnet start.js, das Formular liegt unten darüber. Neben dem Formular geht jede Berührung ans Bild */
+#start{position:fixed;inset:0;transition:opacity .6s}
+#start[hidden]{display:none}
+#start canvas{display:block;width:100%;height:100%;touch-action:none}
+#app:has(.tor){pointer-events:none}
+.tor{margin:auto auto 0;width:100%;max-width:400px;padding:0 28px calc(22px + var(--tast,0px));display:flex;flex-direction:column;gap:6px;animation:torda .9s .35s both ease-out}
+.tor>*{pointer-events:auto}
+.tor>p{text-align:center;pointer-events:none}.tor>.body{color:#fff}.tor>.recht{pointer-events:auto;margin:-2px 0 -14px}
+.tor form{min-height:102px;margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.tor .err{text-align:center}.tor .err:empty{display:none}
+.tor .feld{background:color-mix(in srgb,var(--bg) 88%,#fff)}
+.wege{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:5px 0}
+.wege .c{padding:0 4px;background:color-mix(in srgb,var(--bg) 85%,#fff);border-color:rgba(255,255,255,.28)}
+.tor .seg.sprache{align-self:center;margin-top:8px;background:color-mix(in srgb,var(--bg) 80%,transparent)}.tor .seg button{height:30px}
+.tippt #start{opacity:.2}.tippt .tor>p,.tippt .tor .sprache{display:none}
+@keyframes torda{from{opacity:0;transform:translateY(16px)}}
+/* Angemeldet: Das Bild geht in die Timeline über */
+.startweg #start{z-index:20;pointer-events:none;animation:startaus .6s 1s both}
+.startweg #app{animation:appda .7s .35s both}.startweg #meer{animation:appda .7s .7s both}
+@keyframes startaus{to{opacity:0}}
+@keyframes appda{from{opacity:0}}
+
 /* Startseiten */
 .seite{flex:1;overflow-y:auto;padding:20px 24px 18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
 .seite .unten{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:6px}
