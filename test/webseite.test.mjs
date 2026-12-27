@@ -67,8 +67,8 @@ test('Nur die eigenen Skripte, nichts von fremden Servern, keine Gedankenstriche
   for (const n of seiten) {
     const t = lies(ordner, n);
     assert.doesNotMatch(t, /\sstyle="|\son\w+="/, n);
-    const skripte = [...t.matchAll(/<script[^>]*>[^]*?<\/script>/g)].map(x => x[0]);
-    assert.deepEqual(skripte, n === 'index.html' ? ['<script src="farben.js" defer></script>', '<script src="start.js" defer></script>', '<script src="seite.js" defer></script>'] : [], n);
+    const skripte = t.toLowerCase().split('<script').slice(1).map(x => x.split('\n')[0]);
+    assert.deepEqual(skripte, n === 'index.html' ? ['farben', 'start', 'seite'].map(x => ` src="${x}.js" defer></script>`) : [], n);
     assert.doesNotMatch(t, /[–—]/, n);
     assert.doesNotMatch(t, /<(img|iframe|source|audio|video|embed)[^>]*src="(https?:)?\/\/|<link[^>]*rel="(stylesheet|preload|icon|apple-touch-icon)"[^>]*href="(https?:)?\/\//, n);
     for (const [, ziel] of t.matchAll(/(?:src|href)="([^"#:?{]+)"/g)) {
