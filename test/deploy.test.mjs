@@ -20,6 +20,11 @@ test('Dev wird unter dev.sympti.de geprüft', () => {
   assert.match(lies('_deploy.yml'), /url=https:\/\/dev\.sympti\.de; umgebung=dev/);
 });
 
+test('Dev hat keine workers.dev-Adresse mehr, auch nicht geerbt', () => {
+  const dev = readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8').split('"env": {')[1];
+  assert.match(dev, /^      "workers_dev": false,$/m);
+});
+
 test('Nach einem Deploy auf Prod werden beide Adressen geprüft, solange die alte noch an ist', () => {
   const zeile = lies('_deploy.yml').split('\n').find(z => z.trim().startsWith('prod) '));
   assert.match(zeile, /url="https:\/\/app\.symptide\.workers\.dev https:\/\/app\.sympti\.de"/);
