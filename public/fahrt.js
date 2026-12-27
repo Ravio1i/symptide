@@ -164,7 +164,7 @@ globalThis.Fahrt = (() => {
         c.setTransform(dpr * gr, 0, 0, dpr * gr, dpr * mx, dpr * y); c.globalAlpha = mondA * a;
         c.drawImage(schein(s.mond), -60, -60, 120, 120); c.fillStyle = s.mond; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill();
         if (wahl?.e === t.mond) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 18.5, 0, 7); c.stroke(); }
-        c.save(); c.scale(.75, .75); c.translate(-20, -20); c.strokeStyle = c.fillStyle = '#0E1A24'; c.lineWidth = 2.4; c.lineCap = c.lineJoin = 'round'; c.stroke(t.augen); c.stroke(t.mund); if (t.mond.level === 5) c.fill(t.mund); c.restore();
+        c.save(); c.scale(.75, .75); c.translate(-20, -20); c.strokeStyle = c.fillStyle = '#0E1A24'; c.lineWidth = 2; c.lineCap = c.lineJoin = 'round'; c.stroke(t.augen); c.stroke(t.mund); c.restore();
         if (nah) {
           schreib(t.mname, 0, 31, 13, '#fff', nah * a);
           treffer.push({ d: t.mlicht ||= { e: t.mond, es: [t.mond], s: t.s, tag: t }, x: mx - 26 * gr, y: y - 22 * gr, b: 52 * gr, h: 64 * gr });

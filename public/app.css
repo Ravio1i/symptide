@@ -74,8 +74,6 @@ label:has(input:focus-visible){outline:2px solid #fff;outline-offset:2px}
 .seg{padding:3px;border-radius:20px;background:rgba(255,255,255,.06);border:1px solid var(--rand);display:flex;flex:none}
 .seg label,.seg button{position:relative;flex:1 1 0;min-width:0;height:34px;padding:0 4px;border:0;border-radius:17px;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,color .2s}
 .seg label:has(input:checked),.seg .on{background:#fff;color:var(--bg);font-weight:600}
-.seg.arten label{flex:1 1 auto;padding:0 3px;font-size:13px}
-@media (max-width:345px){.seg.arten label{padding:0 2px;font-size:11.5px}}
 nav.seg{width:min(320px,calc(100% - 48px));align-self:center;margin:6px 0 max(18px,calc(26px - env(safe-area-inset-bottom)))}
 .card{border-radius:14px;border:1px solid var(--rand);background:rgba(255,255,255,.06)}
 .feld{display:block;width:100%;min-width:0;height:44px;padding:0 14px;border-radius:12px;font-size:16px;border-color:rgba(255,255,255,.28);-webkit-appearance:none;appearance:none}
@@ -393,14 +391,22 @@ details[open] summary{margin-bottom:6px}
 
 /* Stimmung: Farben wie stimmen in daten.js */
 .ge1{color:#FF8A94}.ge2{color:#FFB27A}.ge3{color:#8FB8F0}.ge4{color:#B8E986}.ge5{color:#7FE9CC}
-.ge{fill:none;stroke:#0E1A24;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ge circle{fill:currentColor;stroke:none}.ge.ge5 path:last-child{fill:#0E1A24}
+.ge{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;overflow:visible}
+.ge *{vector-effect:non-scaling-stroke}
+.ge circle{fill:currentColor;fill-opacity:.1;transition:fill-opacity .2s}
+.ge .au{stroke-width:2.1}
 .stimmen{display:grid;grid-template-columns:repeat(5,1fr)}
-.stimmen button{border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;transition:opacity .2s}
-.stimmen .ge{width:44px;height:44px;border-radius:50%;transition:transform .2s cubic-bezier(.2,1.3,.4,1),box-shadow .2s}
+.stimmen button{border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;cursor:pointer;color:var(--mute)}
+.stimmen .ge{width:44px;height:44px;transition:transform .2s ease,opacity .2s}
 .stimmen button:active .ge{transform:scale(.92)}
-.stimmen .on .ge{transform:scale(1.1);box-shadow:0 0 0 2px var(--bg),0 0 0 4px currentColor}
-.stimmen:has(.on) button:not(.on){opacity:.5}
+.stimmen .on{color:#fff}
+.stimmen .on .ge circle{fill-opacity:1}.stimmen .on .ge path{stroke:var(--bg)}
+.stimmen:has(.on) button:not(.on) .ge{opacity:.75}
+/* Im Rückblick läuft die Welle dahinter durch, darum voll wie der Mond in der Fahrt */
+.rtage .ge circle{fill-opacity:1}.rtage .ge path{stroke:var(--bg)}
+/* Klein ohne Ring, sonst lägen zwei Umrisse ineinander */
+.tag .ge,.chip .ge{stroke-width:1.5}.tag .ge .au,.chip .ge .au{stroke-width:1.7}
+.tag .ge circle,.chip .ge circle{stroke:none;fill-opacity:.24}
 .tag .ge{width:20px;height:20px;margin-left:-5px}
 .chip .ge{width:20px;height:20px;margin-left:-3px}
 .feldkopf{display:flex;align-items:center;justify-content:space-between}
@@ -456,3 +462,37 @@ details[open] summary{margin-bottom:6px}
 .priv{display:flex;flex-direction:column;gap:8px;padding:2px 14px 0}
 .priv>*{margin:0}
 .priv .lab{color:#fff}
+
+/* Eintragen: gleich hohes Blatt, damit beim Wechseln nichts springt. Unten die Ablage mit den Stärken, fest über dem Knopf */
+#blatt.neu{height:700px}
+.neu .binnen{flex:1;min-height:0}
+.neu .notizauf{align-self:flex-start;flex:none;margin:-10px 0 -4px}
+.neu .artzeile{align-self:flex-start;flex:none;margin:-10px 0 -14px}
+.gr.eng{gap:2px}.eng .link{padding:0 4px;margin:-8px -4px -8px 0}.eng>.reihe:has(#perchip:empty:only-child){display:none}.eng>.gr{margin-top:12px}.eng>.reihe+.cap{margin-top:8px}
+#perchip{display:contents}
+.neu #toast{top:calc(env(safe-area-inset-top) + 8px);bottom:auto}
+.c.per{gap:5px;border-color:var(--ac)}.c.per svg{width:15px;height:15px;margin-left:-3px}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.7em,1fr));gap:8px}
+.kacheln button{position:relative;min-height:62px;padding:8px 2px;border-radius:14px;border:1px solid var(--rand);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;line-height:1.2;transition:background .15s,color .15s,transform .15s}
+.kacheln button:active{transform:scale(.97)}
+.kacheln svg{width:20px;height:20px;color:var(--ac)}
+.kacheln .on{background:#fff;border-color:#fff;color:var(--bg);font-weight:600}.kacheln .on svg{color:inherit}
+#ablage{max-height:158px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin-bottom:8px}
+#ablage:empty{display:none}
+.ab{border:0;margin:0;padding:0;min-width:0;min-height:39px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ab b{min-width:0;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+#ablage .reihe{padding:2px 0 6px}
+.posten{padding:0;max-width:100%}.posten:after{content:none}
+.posten button{height:32px;border:0;background:none;padding:0 2px 0 9px;display:flex;align-items:center;gap:6px;min-width:0;position:relative}.posten button:after{content:"";position:absolute;inset:-5px 0}
+.posten span{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.posten svg{width:15px;height:15px}
+.posten .weg{padding:0 11px 0 7px;font-size:16px;opacity:.75}
+.tippt #ablage{display:none}
+.neu .binnen{-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent);padding-bottom:16px}
+@media (max-width:370px){.kacheln button{font-size:12px}}
+#ablage.voll{-webkit-mask-image:linear-gradient(transparent,#000 22px);mask-image:linear-gradient(transparent,#000 22px)}
+.seg.klein{width:198px;font-size:13px}.seg.klein label{height:30px}
+.dazu{padding:2px 0 4px}
+.rein{animation:rein .24s cubic-bezier(.2,.8,.2,1)}.zurueckrein{animation:rein .24s cubic-bezier(.2,.8,.2,1);--von:-22px}
+@keyframes rein{from{opacity:0;transform:translateX(var(--von,22px))}}
+@media (prefers-reduced-motion:reduce){.rein,.zurueckrein{animation:none}}
+@media (max-height:700px){#ablage{max-height:100px}}

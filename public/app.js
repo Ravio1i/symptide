@@ -16,6 +16,7 @@ const I = {
   stift: '<path d="M4 20l1-4.5L16.3 4.2a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7L8.5 19 4 20zM14.5 6l3.5 3.5"/>',
   konto: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
   med: '<rect x="2.5" y="7.5" width="19" height="9" rx="4.5" transform="rotate(-35 12 12)"/><path d="M12 7.5v9" transform="rotate(-35 12 12)"/>',
+  stuhl: '<path d="M8 3v4.500a2.500 2.500 0 0 0 2.500 2.500h4a2.750 2.750 0 0 1 0 5.500h-5a2.750 2.750 0 0 0 0 5.500H16"/>',
   trinken: '<path d="M5 8h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 2.500v2.500M12.500 2.500v2.500"/>',
   sex: '<path d="M12 20C6.500 16 3.500 12.700 3.500 9.200A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 8.500 1.600C20.500 12.700 17.500 16 12 20z"/>',
   notiz: '<path d="M5 7h14M5 12h14M5 17h8"/>',
@@ -25,10 +26,10 @@ const I = {
   tropfen: '<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10.200a5.500 5.500 0 0 1-11 0c0-3 2-5.900 5.500-10.200z"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-// Fünf Gesichter von Lausig bis Super, der Mund ist eine Welle
-const MUND = ['M12 28q2-5 4 0t4 0 4 0 4 0', 'M13 28q7-7 14 0', 'M13 26q3.500-2.500 7 0t7 0', 'M12 24q8 7 16 0', 'M11 22q9 14 18 0z'];
-const augen = n => n === 5 ? 'M11 17q2.500-4 5 0M24 17q2.500-4 5 0' : n === 1 ? 'M11 14l5 3M29 14l-5 3' : 'M14 16v.01M26 16v.01';
-const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="${augen(n)}"/><path d="${MUND[n - 1]}"/></svg>`;
+// Fünf Gesichter von Lausig bis Super, in der feinen Linie der übrigen Icons. Voll gefärbt ist nur, was gewählt ist, und der Mond in der Fahrt
+const MUND = ['M12 27.500c1-3.400 3-3.400 4 0s3 3.400 4 0 3-3.400 4 0 3 3.400 4 0', 'M13.500 27.500c3.500-4.600 9.500-4.600 13 0', 'M13 25.500c2.400-1.800 4.600-1.800 7 0s4.600 1.800 7 0', 'M13 23.500c3.700 4.800 10.300 4.800 14 0', 'M11.500 22c5 2 12 2 17 0-.8 5.300-3.900 8.200-8.500 8.200s-7.700-2.900-8.500-8.200z'];
+const AUGEN = 'M14.500 14.500v1.500M25.500 14.500v1.500';
+const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path class="au" d="${AUGEN}"/><path d="${MUND[n - 1]}"/></svg>`;
 const S = { da: false, tab: 'zeit', seite: 0, wahl: null, tage: 21, monat: null, leer: null, neu: null, code: null };
 const heute = () => Z.tag(new Date()), neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Ist Unslip in den Einstellungen aus, bleiben dessen Einträge gespeichert, zählen aber nirgends mit
@@ -322,7 +323,7 @@ function drift() {
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
   if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({
-    log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [augen(n), MUND[n - 1]], faerbe,
+    log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [AUGEN, MUND[n - 1]], faerbe,
     tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
     // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
     farben: (t, tl) => { const f = grund(t), g = tl.findLast(schein); return [f[0], f[1], g ? schein(g) : f[1]]; },
@@ -496,23 +497,23 @@ function male() {
 }
 
 /* ---------- Blatt ---------- */
-let B = null, nachher = null; // B: der Eintrag, der gerade entsteht oder bearbeitet wird
+let B = null, nachher = null, entwurf = null; // B: der Eintrag, der gerade entsteht oder bearbeitet wird
 function oeffne(titel, rechts, innen, fuss, vorn = '') {
   if (rede) redeFertig(); // wer etwas anderes öffnet, ist fertig mit Reden
-  const auf = blatt.open, t = $('#toast');
+  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu');
   blatt.innerHTML = `<div class="griff" aria-hidden="true"></div><form method="dialog" class="vh"></form><div class="bkopf">${vorn}<h2 class="h2" id="titel" tabindex="-1">${titel}</h2>${rechts || ''}<button type="button" class="rund" data-zu aria-label="${T`Schließen`}">${icon('zu')}</button></div><div class="binnen">${innen}</div>${fuss ? `<div class="bfuss">${fuss}</div>` : '<div class="bfuss"></div>'}`;
   blatt.append(t); // sonst ginge die Meldung mit dem alten Inhalt verloren
   if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); $('#titel').focus(); }
 }
 const zu = () => blatt.open && blatt.close();
-blatt.addEventListener('close', () => { nachfrage.close(); ohrZu(); const ton = B?.ton; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); });
+blatt.addEventListener('close', () => { nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
 
 const radio = (name, wert, an, text = wert, kl = 'c') => `<label class="${kl}"><input type="radio" name="${name}" value="${E(wert)}"${an ? ' checked' : ''}>${text}</label>`;
 const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend class="lab">${titel}</legend><div class="${kl}">${innen}</div></fieldset>`;
 const eigene = s => Object.entries(meta('eigene')).filter(([, x]) => x === s).map(([n]) => n);
 const zuletzt = (kind, n) => { const da = new Set(), l = []; for (const e of log().reverse()) { const k = e.kind === kind && (e.name + '|' + (e.dose || '')).toLowerCase(); if (k && !da.has(k)) { da.add(k); l.push(e); if (l.length === n) break; } } return l; };
 const gegessen = n => einzeln(log().reverse().filter(e => e.kind === 'essen').flatMap(essen).reverse()).reverse().slice(0, n);
-const TITEL = { symptom: 'Was ist gerade?', med: 'Was genommen?', stuhl: 'Wie war es?', essen: 'Was gab es?', sex: 'Wie war es?' };
+const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', stuhl: 'Verdauung', sex: 'Sex' };
 // Art der Mahlzeit: vorgeschlagen nach Uhrzeit, nur Getränke als Getränk. Selbst gewählt (B.artFest) gilt. Alte Einträge haben keine
 const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen', 'Getränk'];
 const TRINKEN = /(kaffee|espresso|cappuccino|macchiato|latte|tee|wasser|cola|saft|schorle|limo|limonade|bier|wein|sekt|milch|kakao|smoothie|shake|mate|spezi|fanta|sprite)( \S+)?$|\b(coffee|tea|water|juice|milk|beer|wine|lemonade|soda|coke|cocoa|hot chocolate|squash|gin|cider)$/i;
@@ -521,7 +522,7 @@ const artVon = (l, t) => {
   const d = new Date(t), h = d.getHours() + d.getMinutes() / 60;
   return l.length && l.every(x => TRINKEN.test(x)) ? 'Getränk' : h >= 5 && h < 10.5 ? 'Frühstück' : h >= 11 && h < 15 ? 'Mittagessen' : h >= 17 && h < 22 ? 'Abendessen' : 'Snack';
 };
-const zeigeArt = () => blatt.querySelectorAll('[name=art]').forEach(r => { r.checked = r.value === art(); });
+const zeigeArt = () => { const a = $('#artname'); if (a) a.textContent = T(art()); blatt.querySelectorAll('[name=art]').forEach(r => { r.checked = r.value === art(); }); };
 const wann = () => { const d = new Date(B.t), t = Z.tag(d); return (t === heute() ? '' : kurz(d).replace(/^\S+ /, '') + ', ') + uhr(d); };
 // Zeitauswahl: drei Räder für Tag, Stunde und Minute. Der jüngste Tag steht unten, Zukunft gibt es nicht
 const REIHE = 34, zweit = n => String(n).padStart(2, '0');
@@ -543,7 +544,8 @@ function liesRaeder() {
   const neu = x > Date.now() ? new Date() : x;
   if (Math.floor(neu / 6e4) !== Math.floor(alt / 6e4)) { setzeRadT(neu.toISOString()); zeigeArt(); }
   l.forEach(r => r.setAttribute('aria-valuetext', r.children[stand(r)].textContent));
-  $('[data-zeit]').textContent = wann() + (B.kind === 'frei' && !B.zeit ? ' ' + T`ändern` : '');
+  $('[data-zeit]').textContent = wann() + (B.kind === 'frei' && !B.zeit ? ' ' + T`ändern` : B.mehr && B.zeit ? ' ' + T`fertig` : '');
+  if (B.mehr && $('#perchip')) { $('#perchip').innerHTML = zyklusChips(); stelleFuss(); }
   if (B.liste) blatt.querySelectorAll('[data-fzeit]').forEach(k => { k.textContent = freiWann(freiT(k.dataset.fzeit)); });
   if (spaet) stelleRaeder('smooth');
 }
@@ -581,22 +583,25 @@ function diktiere(feld, erlaubt) {
   if (ok) return hoere(feld);
   blatt.querySelector(`[data-ohr="${feld}"]`).closest('.gr').insertAdjacentHTML('beforeend', ohrFrage(feld)); $('#ohrfrage').scrollIntoView({ block: 'nearest' });
 }
-const notiz = () => `<div class="gr">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${notizText()}</label>`)}<textarea id="note" class="card feld" name="note" rows="1" maxlength="2000" placeholder="${T`Was war los?`}">${E(B.note)}</textarea></div>`;
+// Beim Eintragen steht erst nur der Knopf da, das Feld kommt auf Antippen
+const notiz = () => !B.id && !B.notizAuf && !B.note ? `<button type="button" class="link notizauf" data-notizauf>${T`+ Notiz`}</button>` : `<div class="gr">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${notizText()}</label>`)}<textarea id="note" class="card feld" name="note" rows="1" maxlength="2000" placeholder="${T`Was war los?`}">${E(B.note)}</textarea></div>`;
 // Freitext in einzelne Lebensmittel trennen. B.teile kommt aus dem Text, B.extra ist angetippt oder ergänzt, B.stand 'laeuft' oder 'fehler'
-let teilUhr = 0;
+let teilUhr = 0, tauscht = false;
 const alleTeile = () => einzeln([...(B.teile || []), ...(B.extra || [])]);
 const teileInnen = () => (B.stand === 'laeuft' ? `<p class="cap" role="status">${T`Trenne in einzelne Lebensmittel …`}</p>`
   : B.stand === 'fehler' ? `<p class="cap" role="status">${T`Das Trennen klappt gerade nicht. Eintragen geht trotzdem.`}</p><div class="reihe"><button type="button" class="c" data-teilen>${T`Nochmal`}</button></div>` : '')
   + (alleTeile().length || B.neuTeil ? `<div class="lab">${T`Einzeln erkannt`}</div><div class="reihe">${alleTeile().map((x, i) => `<button type="button" class="c" data-teilweg="${i}" aria-label="${T`${E(x)} entfernen`}">${E(x)}<span class="x" aria-hidden="true">×</span></button>`).join('')}${B.neuTeil ? '' : `<button type="button" class="c" data-teilneu>${T`+ Ergänzen`}</button>`}</div>${B.neuTeil ? mitOhr('teil', `<input class="card feld" name="teil" maxlength="60" placeholder="${T`Was fehlt?`}" aria-label="${T`Lebensmittel ergänzen`}" autocomplete="off">`) : ''}`
   : !B.stand && /\S\s+\S/.test(B.name || '') ? `<div class="reihe"><button type="button" class="c" data-teilen>${T`In einzelne trennen`}</button></div>` : '');
 const zeigeTeile = () => {
-  const x = $('#teile'); if (x) x.innerHTML = teileInnen();
+  // Kommt das Trennen an, während jemand etwas ergänzt, bleibt das Feld stehen
+  const x = $('#teile'), f = blatt.querySelector('[name=teil]'), v = f?.value, da = f && f === document.activeElement;
+  if (x) { tauscht = true; x.innerHTML = teileInnen(); tauscht = false; const g = B.neuTeil && x.querySelector('[name=teil]'); if (g && v) g.value = v; if (g && da) g.focus(); }
   blatt.querySelectorAll('[data-iss]').forEach(k => { const an = !!B.extra?.includes(k.dataset.iss); k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); }); zeigeArt(); stelleFuss();
 };
 function zerlege(warte = 800) {
   clearTimeout(teilUhr); const text = B.name.trim(), b = B;
   const klar = text ? trenne(text) : []; // eine klare Aufzählung braucht keine KI
-  Object.assign(B, { teile: klar || [], neuTeil: false, stand: klar ? '' : 'laeuft' }); zeigeTeile();
+  Object.assign(B, { teile: klar || [], neuTeil: false, gekuerzt: false, stand: klar ? '' : 'laeuft' }); zeigeTeile();
   if (B.stand) teilUhr = setTimeout(async () => {
     const gilt = () => B === b && b.kind === 'essen' && b.name.trim() === text && b.stand === 'laeuft';
     try { const { teile } = await db.zerlege(text, Sprachen.ist()); if (gilt()) { b.teile = teile; b.stand = ''; } } catch (_) { if (gilt()) b.stand = 'fehler'; }
@@ -609,19 +614,58 @@ function nimmTeil() {
   if (v) B.extra = [...(B.extra || []), v]; B.neuTeil = false; zeigeTeile();
 }
 // Schnellfrage oben im Blatt, freiwillig und mit allem anderen zusammen eintragbar
-const stimmReihe = () => `<div class="gr" role="group" aria-label="${T`Wie geht's dir?`}"><div class="lab">${T`Wie geht’s dir?`}</div><div class="stimmen">${[5, 4, 3, 2, 1].map(n => `<button type="button" data-stim="${n}" class="ge${n}${B.stim === n ? ' on' : ''}" aria-pressed="${B.stim === n}">${gesicht(n)}<span>${T(D.stimmen[n - 1][0])}</span></button>`).join('')}</div></div>`;
+const stimmReihe = ohne => `<div class="gr" role="group" aria-label="${T`Wie geht's dir?`}">${ohne ? '' : `<div class="lab">${T`Wie geht’s dir?`}</div>`}<div class="stimmen">${[5, 4, 3, 2, 1].map(n => `<button type="button" data-stim="${n}" class="ge${n}${B.stim === n ? ' on' : ''}" aria-pressed="${B.stim === n}">${gesicht(n)}<span>${T(D.stimmen[n - 1][0])}</span></button>`).join('')}</div></div>`;
 // Neu eintragen: B.mehr sammelt alle angetippten Symptome, jedes mit eigener Stärke. Bearbeitet wird immer nur eins
 // B.frei: offene Freitextfelder, je eins für Körper (k) und Gefühl (g)
-const freie = () => Object.values(B.frei || {}).filter(x => x.name.trim()).map(x => ({ ...x, name: Sprachen.kanon(x.name.trim(), x.side), quelle: x }));
+const freie = () => Object.values(B.frei || {}).filter(x => x.name.trim()).map(x => ({ ...x, name: eigene(x.side).find(n => n.toLowerCase() === x.name.trim().toLowerCase()) || Sprachen.kanon(x.name.trim(), x.side), quelle: x }));
 const gewaehlt = () => [...B.mehr, ...freie().filter(x => !B.mehr.some(y => y.name === x.name && y.side === x.side))];
 const stufen = (titel, name, level) => gruppe(titel, [1, 2, 3].map(i => radio(name, i, level === i, T(D.stark[i - 1]))).join(''), 'reihe drei');
-const staerken = () => { const l = gewaehlt(); return l.map((x, i) => stufen(l.length > 1 ? T`${E(nenne(x.name))}: wie stark?` : T`Wie stark?`, 'level' + i, x.level)).join(''); };
-const staerke = () => B.id ? stufen(T`Wie stark?`, 'level', B.level) : `<div class="gr" id="staerken">${staerken()}</div>`;
+const staerke = () => stufen(T`Wie stark?`, 'level', B.level);
+// Ein Entwurf für alles: Die Startseite (kind 'symptom') sammelt Stimmung und Symptome, jede andere Art hat eine eigene Seite.
+// Beim Verlassen legt packe() ihre Angaben in B.dazu, lade() holt sie zurück. So geht beim Wechseln nichts verloren
+const ANDERE = ['essen', 'med', 'stuhl', 'sex'];
+const LEER = () => ({ name: '', dose: '', typ: null, art: null, artFest: false, artAuf: false, teile: null, extra: null, stand: '', neuTeil: false, neuMed: false, schutz: null, lust: null, weh: null, ohne: false, gekuerzt: false });
+const felder = () => Object.fromEntries(Object.keys(LEER()).map(k => [k, B[k]]));
+const sexAngabe = () => !!B.ohne || Object.keys(D.sex).some(k => B[k]);
+const lade = k => { Object.assign(B, LEER(), B.dazu?.[k], { kind: k }); };
+function packe() {
+  if (B.kind === 'symptom') return;
+  nimmTeil(); clearTimeout(teilUhr); const { [B.kind]: _, ...rest } = B.dazu || {};
+  B.dazu = voll() ? { ...rest, [B.kind]: felder() } : rest;
+}
+function wechsle(k, fokus = '#titel') {
+  const von = B.kind; liesRaeder(); packe(); lade(k); if (ohr) ohrZu();
+  zeigeBlatt(true); blatt.querySelector(k === 'symptom' ? `.kacheln [data-art=${von}]` : fokus)?.focus({ preventScroll: true }); $('.binnen').classList.add(k === 'symptom' ? 'zurueckrein' : 'rein');
+  if (k === 'essen' && B.stand === 'laeuft') zerlege(0);
+}
+const ereignisse = () => [...new Set([...ANDERE.filter(k => B.dazu?.[k] && k !== B.kind), ...(ANDERE.includes(B.kind) && voll() ? [B.kind] : [])])];
+const kurzText = k => { const x = B.dazu[k]; return k === 'med' ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? D.mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + T`Typ ${x.typ}` : [T`Sex`, ...sexWorte(x)].join(' · '); };
+// Die Ablage steht fest über dem Knopf, damit jede Stärke zu sehen ist, ohne zu scrollen
+const ablage = () => B.kind === 'symptom'
+  ? (l => l.length ? `<div class="reihe">${l.map(k => `<span class="c posten"><button type="button" data-art="${k}">${icon(k)}<span>${E(kurzText(k))}</span></button><button type="button" class="weg" data-abweg="${k}" aria-label="${T`${E(kurzText(k))} entfernen`}">×</button></span>`).join('')}</div>` : '')(ereignisse())
+    + gewaehlt().map((x, i) => `<fieldset class="ab"><legend class="vh">${T`${E(nenne(x.name))}: wie stark?`}</legend><b aria-hidden="true">${E(nenne(x.name))}</b><div class="seg klein">${[1, 2, 3].map(n => radio('level' + i, n, x.level === n, T(D.stark[n - 1]), '')).join('')}</div></fieldset>`).join('')
+  : (l => l.length ? `<p class="cap dazu">${T`Dazu: ${E(l.join(', '))}`}</p>` : '')([...(B.stim ? [T(D.stimmen[B.stim - 1][0])] : []), ...gewaehlt().map(x => nenne(x.name)), ...ereignisse().filter(k => k !== B.kind).map(kurzText), ...(B.periode ? [periodeText()] : [])]);
 // Wie viele Einträge entstehen: Stimmung, dazu die Symptome oder das eine andere
-const anzahl = () => (B.stim ? 1 : 0) + (B.kind === 'symptom' ? gewaehlt().length : voll() ? 1 : 0);
-const notizText = () => !B.id && anzahl() > 1 ? T`Notiz für alle ${anzahl()}` : T`Notiz`;
+const anzahl = () => (B.stim ? 1 : 0) + gewaehlt().length + ereignisse().length + (B.periode ? 1 : 0);
+const hatInhalt = () => !!(anzahl() || B.note?.trim());
+const notizText = () => { const n = B.id ? 1 : anzahl() - (B.periode ? 1 : 0); return n > 1 ? T`Notiz für alle ${n}` : T`Notiz`; };
 const okText = () => B.id ? T`Speichern` : anzahl() > 1 ? T`${anzahl()} eintragen` : T`Eintragen`;
-const stelleFuss = () => { const o = $('[data-ok]'); if (!o) return; if (B.kind === 'frei') return stelleFrei(o); o.disabled = !fertig(); o.textContent = okText(); $('#notelab').textContent = notizText(); };
+const stelleFuss = () => { const o = $('[data-ok]'); if (!o) return; B.geaendert = true; if (B.kind === 'frei') return stelleFrei(o); o.disabled = !fertig(); o.textContent = okText(); const n = $('#notelab'); if (n) n.textContent = notizText(); };
+function haeufige() {
+  const da = [...[...D.koerper, ...eigene('k'), ...(lauf() ? G.SYMPTOME : [])].map(x => 'k' + x), ...[...D.gefuehl, ...eigene('g')].map(x => 'g' + x)], warn = warnNamen().map(n => 'k' + n);
+  return D.haeufig(log().filter(e => e.kind === 'symptom').map(e => [e.side + e.name, Z.tag(e.t)]), heute(), da.filter(k => !warn.includes(k)), !lauf() ? 8 : innerHeight < 700 ? 3 : 5);
+}
+// Was in der Schwangerschaft einen Anruf wert sein kann, steht immer vorn und nie hinter „Alle“
+const warnNamen = () => lauf() ? G.SYMPTOME.filter(name => G.warnung({ kind: 'symptom', name, level: 3 })) : [];
+const symChip = k => { const n = k.slice(1), an = B.mehr.some(x => x.name === n && x.side === k[0]); return `<button type="button" class="c${an ? ' on' : ''}" data-sym="${E(k)}"${eigene(k[0]).includes(n) ? ` data-eig="${E(k)}"` : ''} aria-pressed="${an}">${E(nenne(n))}</button>`; };
+const alleKopf = titel => `<div class="feldkopf"><span class="lab" id="symlab">${titel}</span><button type="button" class="link" data-alle aria-expanded="${!!B.alle}">${B.alle ? T`Weniger` : T`Alle`}</button></div>`;
+const perChip = () => `<span id="perchip">${zyklusChips()}</span>`;
+function startSeite() {
+  const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k));
+  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
+  return stimmReihe(true) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
+    + `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${ANDERE.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}</div></div>`;
+}
 function auswahl() {
   const alle = s => [...new Set([...D[s === 'k' ? 'koerper' : 'gefuehl'], ...eigene(s), ...(B.name && B.side === s ? [B.name] : [])])];
   const extra = lauf() ? G.SYMPTOME : [], chips = (s, l = alle(s).filter(n => s === 'g' || !extra.includes(n))) => l.map(n => {
@@ -635,50 +679,63 @@ function auswahl() {
 }
 function zyklusChips() {
   // In der Schwangerschaft und kurz danach ist eine Blutung keine Periode
-  if (!mitZyklus() || imLauf(Z.tag(B.t)) || zeiten().some(x => x.ende && Z.tag(B.t) >= x.beginn && Z.abstand(x.ende, Z.tag(B.t)) < 21)) return '';
+  if (!mitZyklus() || imLauf(Z.tag(B.t)) || zeiten().some(x => x.ende && Z.tag(B.t) >= x.beginn && Z.abstand(x.ende, Z.tag(B.t)) < 21)) { B.periode = null; return ''; }
   const p = perioden(), t = Z.tag(B.t), s = Z.starts(p).findLast(x => x <= t), n = s ? Z.abstand(s, t) : 99;
-  const k = n < 10 && !p[s].ende && n > 0 ? ['ende', T`Periode endet`] : n >= 10 ? ['start', T`Periode beginnt`] : null;
-  return k ? `<div class="gr"><div class="lab">${T`Zyklus`}</div><div class="reihe"><button type="button" class="c" data-periode="${k[0]}">${k[1]}</button></div></div>` : '';
+  const k = n < 10 && !p[s].ende && n > 0 ? 'ende' : n >= 10 ? 'start' : null; if (B.periode !== k) B.periode = null;
+  return k ? `<button type="button" class="c per${B.periode ? ' on' : ''}" data-periode="${k}" aria-pressed="${!!B.periode}">${icon('tropfen')}${periodeText(k)}</button>` : '';
 }
+const periodeText = (k = B.periode) => k === 'ende' ? T`Periode endet` : T`Periode beginnt`;
 function innenteil() {
   if (B.kind === 'stimmung') return stimmReihe() + (B.tags ? `<p class="cap">${T`Dazu: ${E(B.tags.join(', '))}`}</p>` : '');
   if (B.kind === 'symptom') return B.id && !B.wahl ? `<div class="gr"><div class="lab">${T`Symptom`}</div><div class="reihe"><span class="c on">${E(nenne(B.name))}</span><button type="button" class="c" data-aendern>${T`Ändern`}</button></div></div>` : auswahl();
   if (B.kind === 'stuhl') return `<fieldset class="gr"><legend class="vh">${T`Bristol-Skala`}</legend><div class="liste">${D.bristol.map((t, i) => radio('typ', i + 1, B.typ === i + 1, `<svg viewBox="0 0 96 46" aria-hidden="true">${BRISTOL[i]}</svg><span><b>${T`Typ ${i + 1}`}</b>${T(t)}</span>`, 'card b')).join('')}</div></fieldset>`;
   if (B.kind === 'essen') {
-    const l = B.id ? [] : gegessen(16);
-    return `${gruppe(T`Was war es?`, ARTEN.map(x => radio('art', x, art() === x, T(x))).join(''))}<div class="gr">${kopfOhr('name', `<label class="lab" for="text">${T`Einfach drauflos schreiben`}</label>`)}<textarea id="text" class="card feld" name="name" maxlength="500" placeholder="${T`Zum Beispiel morgens Käsebrot und Kaffee, dann eine Banane`}">${E(B.name)}</textarea><div class="gr" id="teile">${teileInnen()}</div></div>${l.length ? `<div class="gr"><div class="lab">${T`Zuletzt`}</div><div class="reihe">${l.map(x => `<button type="button" class="c${B.extra?.includes(x) ? ' on' : ''}" data-iss="${E(x)}" aria-pressed="${!!B.extra?.includes(x)}">${E(x)}</button>`).join('')}</div></div>` : ''}`;
+    const l = B.id ? [] : gegessen(10);
+    const arten = gruppe(T`Was war es?`, ARTEN.map(x => radio('art', x, art() === x, T(x))).join('')), hinten = B.id ? '' : B.artAuf ? arten : `<button type="button" class="link artzeile" data-artauf><span class="cap">${T`Zählt als`}</span> <span id="artname">${T(art())}</span></button>`;
+    return `${B.id ? arten : ''}<div class="gr">${kopfOhr('name', `<label class="lab" for="text">${T`Einfach drauflos schreiben`}</label>`)}<textarea id="text" class="card feld" name="name" maxlength="500" placeholder="${T`Zum Beispiel morgens Käsebrot und Kaffee, dann eine Banane`}">${E(B.name)}</textarea><div class="gr" id="teile">${teileInnen()}</div></div>${l.length ? `<div class="gr"><div class="lab">${T`Zuletzt`}</div><div class="reihe">${l.map(x => `<button type="button" class="c${B.extra?.includes(x) ? ' on' : ''}" data-iss="${E(x)}" aria-pressed="${!!B.extra?.includes(x)}">${E(x)}</button>`).join('')}</div></div>` : ''}${hinten}`;
   }
   // Ein zweites Tippen nimmt die Angabe wieder weg
-  if (B.kind === 'sex') return sexReihen(B, 'data-sex="') + `<p class="cap">${T`Alles freiwillig. Diese Angaben gehen nie an die KI für Empfehlungen.`}</p>`;
+  if (B.kind === 'sex') return sexReihen(B, 'data-sex="') + (B.id ? '' : `<div class="reihe"><button type="button" class="c${B.ohne ? ' on' : ''}" data-ohne aria-pressed="${!!B.ohne}">${T`Ohne Angaben`}</button></div>`) + `<p class="cap">${T`Alles freiwillig. Diese Angaben gehen nie an die KI für Empfehlungen.`}</p>`;
   // Aus der Rücken-App Unslip. Der Inhalt wird dort geändert, hier gehen Zeit und Notiz
   if (B.kind === 'unslip') return `<div class="gr"><div class="lab">${T`Aus Unslip`}</div><b>${E(B.name)}</b>${B.tags ? `<span class="cap">${E(B.tags.join(', '))}</span>` : ''}</div>`;
   const l = B.id ? [] : zuletzt('med', 5);
   return `${l.length ? gruppe(T`Zuletzt genommen`, l.map((e, i) => radio('alt', i, !B.neuMed && B.name === e.name && B.dose === (e.dose || ''), `<b>${E(e.name)}</b><span class="num">${[e.dose && E(e.dose), Z.tag(e.t) === heute() ? T`heute ${uhr(new Date(e.t))}` : nah(Z.tag(e.t)) ? T`gestern` : kurz(new Date(e.t))].filter(Boolean).join(' · ')}</span>`, 'card rc')).join(''), 'liste') : ''}
-  <div class="gr"><label class="lab" for="med">${B.id ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${lauf() ? `<p class="cap">${T`Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei`} <a href="https://www.embryotox.de/" target="_blank" rel="noopener noreferrer">Embryotox</a>${T`, dem Infoportal der Charité.`}</p>` : ''}</div>`;
+  ${l.length && !B.neuMed ? `<button type="button" class="card rc" data-neumed><b>${T`+ Anderes`}</b></button>` : `<div class="gr"><label class="lab" for="med">${B.id ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${medHinweis()}</div>`}${l.length && !B.neuMed ? medHinweis() : ''}`;
 }
-const fertig = () => voll() || !B.id && !!B.stim;
-const voll = () => B.kind === 'stimmung' ? !!B.stim : B.kind === 'symptom' ? B.id ? !!(B.frei ? freie().length : B.name) : !!gewaehlt().length : B.kind === 'stuhl' ? !!B.typ : B.kind === 'sex' || !!B.name?.trim() || B.kind === 'essen' && !!B.extra?.length;
+const medHinweis = () => lauf() ? `<p class="cap">${T`Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei`} <a href="https://www.embryotox.de/" target="_blank" rel="noopener noreferrer">Embryotox</a>${T`, dem Infoportal der Charité.`}</p>` : '';
+const fertig = () => B.id ? voll() : anzahl() > 0;
+const voll = () => B.kind === 'stimmung' ? !!B.stim : B.kind === 'symptom' ? B.id ? !!(B.frei ? freie().length : B.name) : !!gewaehlt().length : B.kind === 'stuhl' ? !!B.typ : B.kind === 'sex' ? !!B.id || sexAngabe() : !!B.name?.trim() || B.kind === 'essen' && !!B.extra?.length;
+let gezeigt = null; // der Eintrag, dessen Räder gerade im Blatt stehen
 function zeigeBlatt(fokus) {
   if (B.kind === 'frei') return freiBlatt(fokus);
-  const pos = $('.binnen')?.scrollTop || 0;
-  const reiter = `<div class="seg arten" role="radiogroup" aria-label="${T`Art`}">${[['symptom', T`Symptom`], ['med', T`Medizin`], ['stuhl', T`Verdauung`], ['essen', T`Mahlzeit`], ['sex', T`Sex`]].map(([k, n]) => radio('kind', k, B.kind === k, n, '')).join('')}</div>`;
-  const innen = B.id ? innenteil() + zeitFeld() + (B.kind === 'symptom' ? staerke() : '') + notiz()
-    : (B.zeit ? raeder() : '') + stimmReihe() + reiter + (B.kind === 'symptom' ? zyklusChips() : '') + innenteil() + (B.kind === 'symptom' ? staerke() : '') + notiz();
-  oeffne(B.id ? T`Eintrag bearbeiten` : T(TITEL[B.kind]), B.id ? `<button type="button" class="link" data-weg>${T`Löschen`}</button>` : `<button type="button" class="link num" data-zeit aria-expanded="${!!B.zeit}">${wann()}${B.zeit ? '' : ' ' + T`ändern`}</button>`, innen, `<button type="button" class="btn" data-ok${fertig() ? '' : ' disabled'}>${okText()}</button>`);
+  if (blatt.open && gezeigt === B) liesRaeder(); // was am Rad noch ausläuft, gilt schon
+  gezeigt = B; const pos = $('.binnen')?.scrollTop || 0;
+  const start = B.kind === 'symptom', ok = () => `<button type="button" class="btn" data-ok${fertig() ? '' : ' disabled'}>${okText()}</button>`;
+  if (B.id) oeffne(T`Eintrag bearbeiten`, `<button type="button" class="link" data-weg>${T`Löschen`}</button>`, innenteil() + zeitFeld() + (start ? staerke() : '') + notiz(), ok());
+  else {
+    const innen = (B.zeit ? raeder() : '') + (start ? startSeite() : innenteil()) + notiz(); // zuerst, denn hier fällt eine Periode weg, die zum neuen Tag nicht passt
+    oeffne(T(TITEL[B.kind]), `<button type="button" class="link num" data-zeit aria-expanded="${!!B.zeit}">${wann()} ${B.zeit ? T`fertig` : T`ändern`}</button>`, innen, `<div id="ablage">${ablage()}</div>${ok()}<span class="vh" role="status" id="sagan"></span>`, start ? '' : `<button type="button" class="rund zurueck" data-heim aria-label="${T`Zurück`}">${icon('li')}</button>`);
+  }
+  blatt.classList.toggle('neu', !B.id);
+  const ab = $('#ablage'); if (ab) { ab.scrollTop = 1e4; ab.classList.toggle('voll', ab.scrollHeight > ab.clientHeight + 2); }
   $('.binnen').scrollTop = fokus === true ? 0 : pos;
   stelleRaeder();
   if (typeof fokus === 'string') blatt.querySelector(fokus)?.focus();
 }
-const neuerEintrag = tag => { B = { kind: 'symptom', name: '', dose: '', side: 'k', level: 2, mehr: [], t: tag ? Z.datum(tag).toISOString() : new Date().toISOString(), zeit: !!tag }; zeigeBlatt(true); };
+// Was beim Schließen offen blieb, ist beim nächsten Plus noch da, eine halbe Stunde lang
+function neuerEintrag(tag) {
+  const alt = !tag && entwurf && Date.now() - entwurf.seit < 18e5 && entwurf.b; entwurf = null; $('#toast').classList.remove('da');
+  const neu = () => { B = { kind: 'symptom', name: '', dose: '', side: 'k', level: 2, mehr: [], t: tag ? Z.datum(tag).toISOString() : new Date().toISOString(), zeit: !!tag }; zeigeBlatt(true); };
+  if (!alt) return neu();
+  B = alt; if (!B.zeitFest) B.t = new Date().toISOString();
+  zeigeBlatt(true); toast(T`Dein Entwurf ist noch da`, T`Neu beginnen`, neu);
+}
 function bearbeite(id) {
-  const e = log().find(x => x.id === id); if (!e) return;
+  const e = log().find(x => x.id === id); if (!e) return; $('#toast').classList.remove('da');
   B = { dose: '', note: '', ...e, ...(e.kind === 'essen' && essen(e).length > 1 && { teile: essen(e) }), stim: e.kind === 'stimmung' ? e.level : null }; zeigeBlatt(true);
 }
 // Angetipptes und Ergänztes steht auch im Text, damit beim Ändern nichts verloren geht
-const mahlzeit = () => {
-  const text = B.name.trim(), extra = (B.extra || []).filter(x => !text.toLowerCase().includes(x.toLowerCase()));
-  return { kind: 'essen', ...(art() && { art: art() }), name: [text, ...extra].filter(Boolean).join(', '), ...(!B.stand && alleTeile().length && { teile: alleTeile() }) };
-};
+const mahlzeit = () => ({ kind: 'essen', ...(art() && { art: art() }), name: D.mahlzeitName(B), ...(!B.stand && alleTeile().length && { teile: alleTeile() }) });
 // Wer schneller einträgt, als die Antwort da ist: Der Eintrag steht sofort, die einzelnen Lebensmittel kommen nach
 async function trenneNach(id, name) {
   try {
@@ -691,22 +748,44 @@ function speichere() {
   liesRaeder(); // falls ein Rad noch ausläuft
   if (B.kind === 'frei') return B.ton ? tonZu() : B.liste ? freiSpeichern() : werteAus();
   nimmTeil();
-  if (!fertig()) return;
-  const { id, kind, t } = B, note = B.note?.trim(), l = [], neue = {};
-  const dazu = x => l.push({ ...x, t, ...(id && B.tags && { tags: B.tags }), ...(note && { note }) });
-  if (!id && B.stim) dazu({ kind: 'stimmung', level: B.stim });
-  if (kind === 'symptom') for (const x of id ? [{ ...B, ...(B.frei && freie()[0]) }] : gewaehlt()) {
-    if (x.quelle && !D[x.side === 'k' ? 'koerper' : 'gefuehl'].includes(x.name)) neue[x.name] = x.side;
-    dazu({ kind, name: x.name, side: x.side, level: id ? B.level : x.level });
-  }
-  else if (voll()) dazu(kind === 'stimmung' ? { kind, level: B.stim } : kind === 'stuhl' ? { kind, typ: B.typ, side: 'k' } : kind === 'essen' ? mahlzeit() : kind === 'sex' ? { kind, ...Object.fromEntries(Object.keys(D.sex).filter(k => B[k]).map(k => [k, B[k]])) } : { kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) });
-  const offen = kind === 'essen' && B.stand; clearTimeout(teilUhr);
-  const basis = neueId(), ids = l.map((_, i) => id || basis + String(i).padStart(2, '0')), alt = !id && Z.tag(t) !== heute();
-  const warn = warnungen(l, id && log().find(e => e.id === id));
-  S.wahl = null; warn.length ? warnBlatt(warn) : zu();
+  if (!B.id) zyklusChips(); // nach dem Drehen der Zeit kann die Periode nicht mehr passen
+  if (!fertig()) return B.id || zeigeBlatt();
+  if (!B.id && B.note?.trim() && B.periode && anzahl() === 1) return toast(T`Die Notiz braucht noch einen Eintrag, zum Beispiel wie es dir geht.`);
+  if (!B.id) return speichereNeu();
+  const { id, kind, t } = B, note = B.note?.trim(), x = { ...B, ...(B.frei && freie()[0]) };
+  if (kind === 'symptom') merkeEigene([x]);
+  const e = { ...(kind === 'symptom' ? { kind, name: x.name, side: x.side, level: B.level } : alsEintrag()), t, ...(B.tags && { tags: B.tags }), ...(note && { note }) };
+  const offen = kind === 'essen' && B.stand, warn = warnungen([e], log().find(e => e.id === id)); clearTimeout(teilUhr);
+  S.wahl = null; S.neu = null; B = null; warn.length ? warnBlatt(warn) : zu();
+  db.setze('log/' + id, e); if (offen) trenneNach(id, e.name);
+  if (Z.tag(t) !== heute()) springe(Z.tag(t));
+}
+// Die Angaben der gerade geladenen Art als Eintrag, ohne Zeit und Notiz
+const alsEintrag = () => ({
+  stimmung: () => ({ kind: 'stimmung', level: B.stim }), stuhl: () => ({ kind: 'stuhl', typ: B.typ, side: 'k' }), essen: mahlzeit,
+  sex: () => ({ kind: 'sex', ...Object.fromEntries(Object.keys(D.sex).filter(k => B[k]).map(k => [k, B[k]])) }),
+}[B.kind] || (() => ({ kind: B.kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) })))();
+function merkeEigene(l) {
+  const neue = Object.fromEntries(l.filter(x => x.quelle && !D[x.side === 'k' ? 'koerper' : 'gefuehl'].includes(x.name)).map(x => [x.name, x.side]));
   if (Object.keys(neue).length) db.ergaenze('meta/eigene', neue);
-  l.forEach((e, i) => { S.neu = id ? null : ids; db.setze('log/' + ids[i], e); if (offen && e.kind === 'essen') trenneNach(ids[i], e.name); });
-  if (alt) springe(Z.tag(t)); else if (!id && S.tab === 'zeit') $('#strahl')?.scrollTo({ top: 1e9, behavior: 'smooth' });
+}
+function speichereNeu() {
+  const { t, periode, stim } = B, note = B.note?.trim(), sym = gewaehlt(), l = [], spaeter = [], welche = ereignisse(), hier = B.kind;
+  if (hier !== 'symptom' && welche.includes(hier)) B.dazu = { ...B.dazu, [hier]: felder() };
+  if (stim) l.push({ kind: 'stimmung', level: stim });
+  sym.forEach(x => l.push({ kind: 'symptom', name: x.name, side: x.side, level: x.level }));
+  for (const k of welche) { lade(k); if (k === 'essen' && B.stand) spaeter.push(l.length); l.push(alsEintrag()); }
+  l.forEach(e => Object.assign(e, { t }, note && { note })); clearTimeout(teilUhr);
+  const basis = neueId(), ids = l.map((_, i) => basis + String(i).padStart(2, '0')), warn = warnungen(l), altP = perioden();
+  S.wahl = null; B = null; entwurf = null; warn.length ? warnBlatt(warn) : zu();
+  merkeEigene(sym);
+  l.forEach((e, i) => { S.neu = ids; db.setze('log/' + ids[i], e); if (spaeter.includes(i)) trenneNach(ids[i], e.name); });
+  if (periode === 'start') merkePeriode(Z.tag(t)); else if (periode) db.ergaenze('meta/perioden', { [Z.starts(altP).findLast(x => x <= Z.tag(t))]: { ende: Z.tag(t) } });
+  if (Z.tag(t) !== heute()) springe(Z.tag(t)); else if (S.tab === 'zeit') $('#strahl')?.scrollTo({ top: 1e9, behavior: 'smooth' });
+  if (!warn.length) toast(l.length > 1 ? T`${l.length} Einträge eingetragen` : l.length ? T`Eingetragen` : periodeText(periode), T`Rückgängig`, () => {
+    ids.forEach(id => db.loesche('log/' + id));
+    if (periode) db.ergaenze('meta/perioden', Object.fromEntries([...new Set([...Object.keys(altP), ...Object.keys(perioden())])].map(k => [k, altP[k] ? { ende: null, ...altP[k] } : null])));
+  });
 }
 /* ---------- Frei sprechen ---------- */
 // B.text ist das Gesagte, B.liste sind die Vorschläge daraus. Gespeichert wird erst nach dem Tippen auf Eintragen
@@ -718,7 +797,7 @@ const freiT = i => (i === 's' ? B.stimT : B.liste[i].t) || B.t;
 const freiZeit = i => `<button type="button" class="link num" data-fzeit="${i}" aria-label="${T`Zeit ändern, ${freiWann(freiT(i))}`}" aria-expanded="${B.dran === String(i)}">${freiWann(freiT(i))}</button>`;
 const freiRaeder = i => B.dran === String(i) ? raeder() : '';
 const radT = () => B.dran == null ? B.t : freiT(B.dran);
-const setzeRadT = t => { if (B.dran == null) B.t = t; else if (B.dran === 's') B.stimT = t; else B.liste[B.dran].t = t; };
+const setzeRadT = t => { B.zeitFest = B.geaendert = true; if (B.dran == null) B.t = t; else if (B.dran === 's') B.stimT = t; else B.liste[B.dran].t = t; };
 function freiKarte(x, i) {
   const [titel, innen] = {
     symptom: () => [nenne(x.name), `<div class="reihe drei" role="radiogroup" aria-label="${T`${E(nenne(x.name))}: wie stark?`}">${[1, 2, 3].map(n => radio('fstark' + i, n, x.level === n, T(D.stark[n - 1]))).join('')}</div>`],
@@ -868,19 +947,18 @@ function freiEingabe(name, v) {
   else if (name.startsWith('fwas')) x.was = v;
   stelleFuss();
 }
-const zeigeStaerken = () => { $('#staerken').innerHTML = staerken(); stelleFuss(); };
+const zeigeStaerken = () => { const x = $('#ablage'); if (x) { x.innerHTML = ablage(); x.scrollTop = 1e4; x.classList.toggle('voll', x.scrollHeight > x.clientHeight + 2); } stelleFuss(); };
 blatt.addEventListener('input', ev => {
   const { name, value: v } = ev.target; if (!B) return;
   if (ev.isTrusted && ohr?.feld === name) ohrZu(); // selbst tippen beendet das Diktat
   if (B.kind === 'frei') return freiEingabe(name, v);
-  if (name === 'kind') { Object.assign(B, { kind: v, name: '', dose: '', typ: null, teile: null, extra: null, artFest: false, stand: '', neuTeil: false, mehr: [], frei: null, neuMed: false, schutz: null, lust: null, weh: null }); return zeigeBlatt(`[name=kind][value=${v}]`); }
   if (name === 'sym') { const war = B.frei; B.side = v[0]; B.name = v.slice(1); B.frei = null; if (war) return zeigeBlatt('[name=sym]:checked'); }
   else if (name === 'level') B.level = +v;
   else if (/^level\d/.test(name)) { const x = gewaehlt()[+name.slice(5)]; (x.quelle || x).level = +v; }
   else if (name === 'typ') B.typ = +v;
   else if (name === 'art') { B.art = v; B.artFest = true; }
   else if (name.startsWith('frei-')) { B.frei[name[5]].name = v; if (!B.id) return zeigeStaerken(); }
-  else if (name === 'alt') { const e = zuletzt('med', 5)[v]; B.name = e.name; B.dose = e.dose || ''; B.neuMed = false; blatt.querySelector('[name=mname]').value = blatt.querySelector('[name=mdose]').value = ''; }
+  else if (name === 'alt') { const e = zuletzt('med', 5)[v]; B.name = e.name; B.dose = e.dose || ''; B.neuMed = false; blatt.querySelectorAll('[name=mname],[name=mdose]').forEach(f => { f.value = ''; }); }
   else if (name === 'mname' || name === 'mdose') {
     if (!B.id && !B.neuMed) { B.neuMed = true; B.name = B.dose = ''; blatt.querySelectorAll('[name=alt]').forEach(r => { r.checked = false; }); }
     B[name === 'mname' ? 'name' : 'dose'] = v;
@@ -888,13 +966,14 @@ blatt.addEventListener('input', ev => {
   else if (name === 'note') B.note = v;
   stelleFuss();
 });
-blatt.addEventListener('change', e => { if (e.target.name === 'teil') nimmTeil(); });
+blatt.addEventListener('change', e => { if (e.target.name === 'teil' && !tauscht) nimmTeil(); });
 let ruht = 0;
 blatt.addEventListener('scroll', ev => { if (ev.target.classList?.contains('rad')) { clearTimeout(ruht); ruht = setTimeout(liesRaeder, 130); } }, true);
 blatt.addEventListener('keydown', e => {
   const r = e.target.closest('.rad'), n = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
   if (r && n) { e.preventDefault(); r.scrollTo({ top: (stand(r) + n) * REIHE }); }
   if (e.key === 'Enter' && e.target.name === 'teil') { e.preventDefault(); nimmTeil(); $('[data-teilneu]')?.focus(); }
+  else if (e.key === 'Enter' && B?.mehr && e.target.matches('input.feld')) { e.preventDefault(); (e.target.name === 'mname' && blatt.querySelector('[name=mdose]') || e.target)[e.target.name === 'mname' ? 'focus' : 'blur'](); }
   else if (e.key === 'Enter' && e.target.matches('input.feld')) { e.preventDefault(); $('[data-ok]:not(:disabled)')?.click(); } });
 
 /* ---------- Schwangerschaft ---------- */
@@ -958,8 +1037,9 @@ const frueherNeu = () => mitZyklus() ? zyklusBlatt() : anBlatt();
 const fruehere = () => { const l = zeiten().filter(x => x.ende); return l.length ? `<div class="gr"><div class="lab">${T`Zählt nicht als Zyklus`}</div><div class="liste">${l.reverse().map(x => `<div class="card rc"><span><b>${vonBis(x.beginn, x.ende)}</b>${x.aus ? T`Im Kalender ausgeblendet` : T`Schwangerschaft`}</span><span class="rechts"><button type="button" class="link" data-saus="${x.beginn}">${x.aus ? T`Zeigen` : T`Ausblenden`}</button><button type="button" class="link" data-sweg="${x.beginn}">${T`Löschen`}</button></span></div>`).join('')}</div></div>` : ''; };
 // Warnhinweis gleich nach dem Eintragen, Eiliges zuerst. Wer einen Eintrag nur ergänzt, bekommt ihn nicht noch einmal
 const warnungen = (l, vorher) => [...new Set(l.filter(e => imLauf(Z.tag(e.t))).map(G.warnung).filter(w => w && w !== (vorher && G.warnung(vorher))))].sort((a, b) => (b.sofort || 0) - (a.sofort || 0));
+let warnBis = 0; // ein zweites, schnelles Tippen auf Eintragen darf den Hinweis nicht gleich schließen
 function warnBlatt(l) {
-  B = null; ohrZu(); const eilig = l[0].sofort, dazu = [...new Set(l.flatMap(w => w.dazu || []))];
+  B = null; warnBis = performance.now() + 900; ohrZu(); const eilig = l[0].sofort, dazu = [...new Set(l.flatMap(w => w.dazu || []))];
   oeffne(eilig ? T`Ruf bitte jetzt an` : T`Ruf bitte heute noch an`, '', `${l.map(w => `<p class="body">${E(T(w.text))}</p>`).join('')}
   ${dazu.length ? `<div class="card infos rat"><h3 class="lab">${eilig ? T`Besonders eilig, wenn dazukommt` : T`Sofort anrufen, wenn dazukommt`}</h3><ul class="hilft">${dazu.map(x => `<li>${E(T(x))}</li>`).join('')}</ul></div>` : ''}
   <div class="liste">${HILFE.slice(0, 2).map(hilfeReihe).join('')}${wReihe(G.ZEICHEN)}</div><p class="cap">${T`Dein Eintrag ist gespeichert. Der Hinweis ersetzt keine ärztliche Einschätzung.`}</p>`, `<button type="button" class="btn2" data-zu>${T`Verstanden`}</button>`);
@@ -1088,7 +1168,7 @@ function kontoBlatt(seite = '') {
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); kCode = null; kontoBlatt(); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -1139,7 +1219,7 @@ addEventListener('click', async ev => {
   else if (d.tagwahl) { zu(); springe(d.tagwahl); }
   else if (d.monat) { blaettere(+d.monat); app.querySelector(`[data-monat="${d.monat}"]:not(:disabled)`)?.focus(); }
   else if ('raum' in d || d.pm || d.pt) pickerKlick(d);
-  else if ('zu' in d) zu();
+  else if ('zu' in d) { if (performance.now() > warnBis) zu(); }
   else if ('behalten' in d) nachfrage.close();
   else if (d.eigweg) { nachfrage.close(); loescheEigenes(d.eigweg); }
   else if ('ok' in d) speichere();
@@ -1148,30 +1228,34 @@ addEventListener('click', async ev => {
   else if (d.sym) {
     const side = d.sym[0], name = d.sym.slice(1), an = !B.mehr.some(x => x.name === name && x.side === side);
     B.mehr = an ? [...B.mehr, { name, side, level: 2 }] : B.mehr.filter(x => x.name !== name || x.side !== side);
-    k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); zeigeStaerken();
+    k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); zeigeStaerken(); if (an) $('#sagan').textContent = T`${nenne(name)}, Stärke ${T(D.stark[1])}`;
   }
   else if (d.stim) {
     const n = +d.stim; B.stim = B.stim === n && !B.id ? null : n;
     blatt.querySelectorAll('[data-stim]').forEach(x => { const an = +x.dataset.stim === B.stim; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();
   }
+  else if (d.art) wechsle(d.art);
+  else if ('ohne' in d) { Object.assign(B, { schutz: null, lust: null, weh: null, ohne: !B.ohne }); zeigeBlatt('[data-ohne]'); }
+  else if ('heim' in d) wechsle('symptom');
+  else if (d.abweg) { const { [d.abweg]: _, ...rest } = B.dazu; B.dazu = rest; zeigeBlatt(`.kacheln [data-art=${d.abweg}]`); }
+  else if ('alle' in d) { B.alle = !B.alle; zeigeBlatt('[data-alle]'); $('.binnen').scrollTop = 0; }
+  else if ('notizauf' in d) { B.notizAuf = true; zeigeBlatt('#note'); $('#note').scrollIntoView({ block: 'nearest' }); }
+  else if ('artauf' in d) { B.artAuf = true; zeigeBlatt('[name=art]:checked'); }
+  else if ('neumed' in d) { Object.assign(B, { neuMed: true, name: '', dose: '' }); zeigeBlatt('#med'); }
   else if (d.sex) {
-    const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert;
-    blatt.querySelectorAll(`[data-sex^="${f} "]`).forEach(x => { const an = x === k && !!B[f]; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); });
+    const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert; B.ohne = false; const o = $('[data-ohne]'); o?.classList.remove('on'); o?.setAttribute('aria-pressed', false);
+    blatt.querySelectorAll(`[data-sex^="${f} "]`).forEach(x => { const an = x === k && !!B[f]; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();
   }
   else if (d.ohr) diktiere(d.ohr);
   else if (d.ohrja) diktiere(d.ohrja, true);
   else if ('ohrnein' in d) $('#ohrfrage').remove();
   else if ('teilen' in d) zerlege(0);
-  else if (d.teilweg) { const w = alleTeile()[d.teilweg].toLowerCase(), ohne = l => (l || []).filter(x => x.toLowerCase() !== w); B.teile = ohne(B.teile); B.extra = ohne(B.extra); zeigeTeile(); }
+  else if (d.teilweg) { const w = alleTeile()[d.teilweg].toLowerCase(), ohne = l => (l || []).filter(x => x.toLowerCase() !== w); B.teile = ohne(B.teile); B.extra = ohne(B.extra); B.gekuerzt = true; if (!alleTeile().length) { B.name = ''; const f = blatt.querySelector('[name=name]'); if (f) f.value = ''; } zeigeTeile(); }
   else if ('teilneu' in d) { B.neuTeil = true; zeigeTeile(); blatt.querySelector('[name=teil]').focus(); }
   else if (d.frei) { B.frei = { ...(B.id ? {} : B.frei), [d.frei]: { name: '', side: d.frei, level: 2 } }; zeigeBlatt(`[name=frei-${d.frei}]`); }
   else if (d.iss) { const l = B.extra || []; B.extra = l.includes(d.iss) ? l.filter(x => x !== d.iss) : [...l, d.iss]; zeigeTeile(); }
-  else if ('weg' in d) { const { id, ...x } = log().find(e => e.id === B.id) || {}; zu(); S.wahl = null; if (id) { db.loesche('log/' + id); toast(T`Gelöscht`, T`Rückgängig`, () => db.setze('log/' + id, x)); } }
-  else if (d.periode) {
-    const t = Z.tag(B.t); zu();
-    if (d.periode === 'start') merkePeriode(t); else db.ergaenze('meta/perioden', { [Z.starts(perioden()).findLast(x => x <= t)]: { ende: t } });
-    toast(d.periode === 'start' ? T`Periode beginnt` : T`Periode endet`);
-  }
+  else if ('weg' in d) { const { id, ...x } = log().find(e => e.id === B.id) || {}; B = null; zu(); S.wahl = null; if (id) { db.loesche('log/' + id); toast(T`Gelöscht`, T`Rückgängig`, () => db.setze('log/' + id, x)); } }
+  else if (d.periode) { B.periode = B.periode ? null : d.periode; k.classList.toggle('on', !!B.periode); k.setAttribute('aria-pressed', !!B.periode); stelleFuss(); }
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1') holeTipps(R.z); else zeigeTipps(); }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
@@ -1270,7 +1354,7 @@ blatt.addEventListener('pointermove', ev => { if (zug !== null) blatt.style.tran
 const zugEnde = ev => { if (zug === null) return; const w = ev.clientY - zug; zug = null; blatt.style.transition = blatt.style.transform = ''; if (w > 90) zu(); };
 blatt.addEventListener('pointerup', zugEnde); blatt.addEventListener('pointercancel', zugEnde);
 // Bildschirmtastatur: Knopf darüber halten
-visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--tast', Math.max(0, innerHeight - visualViewport.height) + 'px'); if (blatt.open) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); });
+visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--tast', Math.max(0, innerHeight - visualViewport.height) + 'px'); document.documentElement.classList.toggle('tippt', innerHeight - visualViewport.height > 120); if (blatt.open) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); });
 
 // Die Uhr läuft mit
 let minute = '', tagJetzt = heute();
