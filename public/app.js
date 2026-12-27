@@ -540,10 +540,11 @@ const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.stan
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; });
 function tuer(netz = true, hinweis = '') {
   S.da = false; S.tab = 'zeit'; kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button></div>`);
-  seite(`<img src="/icon-192.png" alt=""><h1 class="h1">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}
-  <form class="unten"></form>${sprachWahl()}`);
-  Anmelden.zeige($('.seite form'), { hinweis, fertig: code => { S.code = code || null; return drin(); } });
+  // Den Namen zeichnet Startbild, hier steht er für Vorleser
+  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form>${sprachWahl()}</main>`;
+  Anmelden.zeige($('.tor form'), { hinweis, knapp: true, fertig: code => { S.code = code || null; return drin(); } });
 }
 const codeText = c => c.match(/.{5}/g).join('-');
 function codeSeite() {
@@ -564,6 +565,7 @@ function waehleSprache(s) {
 const sprachWahl = () => `<div class="seg sprache" role="group" aria-label="${T`Sprache`}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button type="button" data-sprache="${k}" lang="${k}" aria-pressed="${Sprachen.ist() === k}"${Sprachen.ist() === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
 function male() {
   if (!S.da) return;
+  Startbild.weg();
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
   if (S.code) return $('.codebox') || codeSeite();
