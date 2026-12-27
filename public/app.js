@@ -1212,7 +1212,7 @@ async function holeTipps(z, neu) {
 }
 // Vorn stehen nur die Schalter, Seltenes und Folgenreiches liegt auf zwei Unterseiten: 'zugang' und 'daten'
 let kCode = null, kSeite = '';
-// Trägt werkzeug/live.sh beim Release ein, auf main leer
+// Trägt deploy/stand.sh beim Deploy ein, auf main leer
 const VERSION = $('meta[name=version]')?.content || '';
 const ez = (attr, text, cap = '', ic = '', kl = '') => `<button type="button" class="ez${kl}" ${attr}><span class="name">${text}${cap ? `<span class="cap">${cap}</span>` : ''}</span>${ic && icon(ic)}</button>`;
 const schalter = (attr, text, an, mehr = '') => `<div class="ez">${mehr ? `<button type="button" class="oeffnet" ${mehr}><span class="name">${text}</span>${icon('re')}</button>` : `<span class="name">${text}</span>`}<button type="button" class="schalter" role="switch" ${attr} aria-checked="${an}" aria-label="${text}"></button></div>`;

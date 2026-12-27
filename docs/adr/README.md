@@ -15,4 +15,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0009](0009-lizenz-agpl.md) | Symptide is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/Ravio1i/symptide/issues/1) |
 | [0010](0010-privatmodus-als-sichtschutz.md) | Private mode is a privacy screen on the device, not encryption | Proposed |  |
 | [0011](0011-zusammenhaenge-rechnet-das-geraet.md) | The device computes connections, not the AI | Proposed | [#6](https://github.com/Ravio1i/symptide/issues/6) |
-| [0012](0012-github-actions-deployt.md) | GitHub Actions deployt dev und prod, nicht mehr Cloudflare | Vorgeschlagen | [#24](https://github.com/Ravio1i/symptide/issues/24) |
+| [0012](0012-github-actions-deployt.md) | GitHub Actions deploys dev and prod, no longer Cloudflare | Proposed | [#24](https://github.com/Ravio1i/symptide/issues/24) |
