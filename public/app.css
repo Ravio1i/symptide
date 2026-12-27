@@ -45,11 +45,16 @@ header{padding:14px 24px 6px;min-height:68px;display:flex;align-items:center;jus
 .rechts{display:flex;align-items:center;gap:4px}
 .kopf .rechts{margin-right:-10px}
 header .rechts,#phase{min-width:0}
-#phase .tag{max-width:100%}
+#phase .tag{max-width:100%;min-height:44px;padding:3px 16px;border-radius:22px}#phase .tag:after{content:none}
 #phase .tag span{overflow:hidden;text-overflow:ellipsis}
 #phase+.ich{margin-left:6px}
-.ich{position:relative;width:34px;height:34px;flex:none;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--ac) 62%,var(--bg)),color-mix(in srgb,var(--ac) 20%,var(--bg)));box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 4px 14px -4px color-mix(in srgb,var(--ac) 50%,transparent);font-size:14px;line-height:1;font-weight:600;color:#fff;transition:transform .15s}
-.ich:after{content:"";position:absolute;inset:-5px}
+/* Glas: Phase und Nutzer oben. Der Grund ist so dicht, dass weiße Schrift auch über hellen Einträgen lesbar bleibt */
+.ich,#phase .tag{border:0;color:#fff;background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.08)),color-mix(in srgb,var(--bg) var(--dicht,45%),transparent);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.24),inset 0 0 10px rgba(255,255,255,.06),0 6px 18px -6px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+.ich{position:relative;width:44px;height:44px;flex:none;padding:0;border-radius:50%;display:grid;place-items:center;font-size:15px;line-height:1;font-weight:600;transition:transform .15s}
+/* Lichtbrechung am Rand, nur wo der Browser sie kann (glas() in app.js). Sonst bleibt die Unschärfe */
+.bricht header .ich{-webkit-backdrop-filter:url(#linse);backdrop-filter:url(#linse)}
+@media (max-width:359px){#phase .tag{padding:3px 10px}}
+@media (prefers-reduced-transparency:reduce){.ich,#phase .tag{--dicht:100%!important}}
 
 .btn{height:46px;flex:none;border:0;border-radius:23px;background:var(--ac);color:var(--bg);font:600 15px Inter,system-ui,sans-serif;letter-spacing:-.01em;width:100%;transition:transform .15s,opacity .15s}
 .btn:active,.c:active,.rund:active,.ich:active{transform:scale(.97)}
@@ -106,8 +111,10 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .punkt .bead{width:4px;height:4px;opacity:.4}
 .g .leise{color:inherit;opacity:.72}
 /* So breit wie das Fenster, damit die Wellen bis an den Rand reichen. --seit hält die Einträge in der Spalte */
-#strahl{--seit:max(12px,calc(50vw - 248px));flex:1;min-height:0;position:relative;width:100vw;margin-left:calc(50% - 50vw);overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%);scrollbar-width:none}
+#strahl{--seit:max(12px,calc(50vw - 248px));flex:1;min-height:0;position:relative;width:100vw;margin-left:calc(50% - 50vw);overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;--kopf:86px;margin-top:calc(-1*var(--kopf));scroll-padding-top:calc(var(--kopf) + 12px);--unten:#000;--maske:linear-gradient(transparent var(--kopf),rgba(0,0,0,.35) calc(var(--kopf) + 8%),#000 calc(var(--kopf) + 22%),#000 calc(100% - 16px),var(--unten)),radial-gradient(130px 58px at calc(50% + 172px) 38px,rgba(0,0,0,.75) 50%,transparent);-webkit-mask:var(--maske);mask:var(--maske);scrollbar-width:none}
 #strahl::-webkit-scrollbar{display:none}
+/* Die Timeline läuft unter der Kopfzeile durch, aber nur rechts, wo das Glas liegt. Unter Datum und Spaltenköpfen bleibt es frei */
+#app:has(#strahl) header,#dreh{z-index:2}#app:has(#strahl) header{position:relative}
 #fluss{min-height:100%;padding:34vh 0 10px;display:flex;flex-direction:column;justify-content:flex-end;isolation:isolate}
 /* Ein Tag. Außer Sicht wird er weder gezeichnet noch umgefärbt, das hält lange Verläufe flüssig */
 .tagb{flex:none;padding:0 var(--seit);content-visibility:auto;overflow-clip-margin:70px}
@@ -117,7 +124,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .z.kurz:before{bottom:0}
 /* Welle eines Tages, hinter Linie und Einträgen */
 .welle{position:absolute;z-index:-2;left:calc(-1*var(--seit));width:calc(100% + 2*var(--seit));top:6px;height:150px;pointer-events:none;-webkit-mask:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(#000 30%,transparent) intersect,linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-@media (min-width:521px){#strahl{-webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.35) 10%,#000 26%,#000 calc(100% - 16px),transparent)}.welle{left:calc(-1*var(--seit) - 40px);width:calc(100% + 2*var(--seit) + 80px);-webkit-mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}}
+@media (min-width:521px){#strahl{--unten:transparent}.welle{left:calc(-1*var(--seit) - 40px);width:calc(100% + 2*var(--seit) + 80px);-webkit-mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}}
 .welle:not([color]){color:var(--ac)}
 .welle .wasser{fill-opacity:.17}
 .ab0{--ab:8px}.ab1{--ab:14px}.ab2{--ab:24px}.ab3{--ab:38px}.ab4{--ab:54px}

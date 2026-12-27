@@ -111,6 +111,14 @@ function toast(text, knopf, tun) {
 
 // Eigene Bubble oben rechts, in Timeline und Kalender an derselben Stelle. Der Name kommt erst mit dem ersten Abgleich
 const ichInnen = () => { const n = (db.ich().name || '').trim(); return n ? E([...n][0].toUpperCase()) : icon('konto'); };
+// Glas mit Lichtbrechung. Einen SVG-Filter auf den Hintergrund wendet nur Chromium an, erkennbar an userAgentData. Alle anderen zeigen Unschärfe
+(function glas() {
+  if (!navigator.userAgentData) return;
+  const n = 132, c = Object.assign(document.createElement('canvas'), { width: n, height: n });
+  c.getContext('2d').putImageData(new ImageData(Wellen.linse(n), n), 0, 0);
+  document.body.insertAdjacentHTML('beforeend', `<svg class="vh" width="0" height="0" aria-hidden="true"><filter id="linse" x="0" y="0" width="44" height="44" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" x="0" y="0" width="44" height="44" result="karte"/><feGaussianBlur in="SourceGraphic" stdDeviation=".6" result="bild"/><feDisplacementMap in="bild" in2="karte" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
+  document.documentElement.classList.add('bricht');
+})();
 const ichBubble = () => `<button type="button" class="ich" data-konto aria-label="${T`Einstellungen`}">${ichInnen()}</button>`;
 
 /* ---------- Zeitstrahl ---------- */

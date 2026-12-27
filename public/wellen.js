@@ -45,5 +45,15 @@ globalThis.Wellen = (() => {
     },
     // Drei Lagen. Jede wiederholt sich nach der halben Breite, damit das Rollen nahtlos ist. mal: so oft passt das Muster in ein breites Fenster
     meer: (mal = 1) => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => 14 + h * Math.sin(x * 4 * Math.PI * n * mal + v), 800 * mal, 48 * mal), 800 * mal, 200, ` class="see see${i + 1}"`)).join(''),
+    // Karte für die Lichtbrechung der Glaslinse, n mal n Bildpunkte: Rot und Grün sagen, wie weit das Bild dahinter nach innen rückt.
+    // 128 heißt gar nicht. In der Mitte ist das Glas klar, erst zum Rand hin bricht es
+    linse(n) {
+      const p = new Uint8ClampedArray(n * n * 4);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const u = (i + .5) * 2 / n - 1, v = (j + .5) * 2 / n - 1, w = Math.hypot(u, v) || 1, k = w < 1 ? Math.max(0, (w - .45) / .55) ** 2 : 0;
+        p.set([128 - 127 * k * u / w, 128 - 127 * k * v / w, 128, 255], (j * n + i) * 4);
+      }
+      return p;
+    },
   };
 })();
