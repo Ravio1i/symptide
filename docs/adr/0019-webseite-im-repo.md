@@ -8,7 +8,7 @@ Symptide braucht eine öffentliche Seite unter `get.sympti.de` mit Impressum und
 
 ## Entscheidung
 
-Die Seite liegt in `website/` und läuft als eigener Worker `website`. Im Repo stehen nur Platzhalter, `deploy/webseite.mjs` setzt die Angaben aus dem Secret `IMPRESSUM` ein. Sie geht mit jedem Deploy vor der App online: `main` auf Dev, ein Release auf Prod.
+Die Seite liegt in `website/` und läuft als eigener Worker `website`. Im Repo stehen nur Platzhalter, `deploy/webseite.mjs` setzt die Angaben aus dem Secret `IMPRESSUM` ein. Sie geht mit jedem Deploy vor der App online: `main` auf Dev (`get-dev.sympti.de`), ein Release auf Prod. Adressen auf workers.dev hat die Webseite keine.
 
 ## Konsequenzen
 

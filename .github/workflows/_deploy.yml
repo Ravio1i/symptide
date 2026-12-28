@@ -99,7 +99,7 @@ jobs:
           [ -d website ] || { echo "Diese Version hat noch keine Webseite, die laufende bleibt"; exit 0; }
           node "$SKRIPTE/webseite.mjs" "$ZIEL" "$VERSION"
           npx --no-install wrangler deploy --config wrangler.website.jsonc --env="$UMGEBUNG" --message "$VERSION"
-          "$SKRIPTE/webseite-test.sh" "https://website${UMGEBUNG:+-$UMGEBUNG}.symptide.workers.dev" "$VERSION"
+          "$SKRIPTE/webseite-test.sh" "https://get${UMGEBUNG:+-$UMGEBUNG}.sympti.de" "$VERSION"
 
       - name: Worker deployen
         env:

@@ -41,6 +41,12 @@ test('Oben läuft dasselbe Startbild wie in der App, in denselben Farben', async
   assert.doesNotMatch(seite + lies(ordner, 'farben.js'), /fetch\(|cookie|localStorage|sendBeacon|https?:/);
 });
 
+test('Die Webseite gibt es nur unter sympti.de, und dort prüft sie der Deploy', () => {
+  const w = lies(wurzel, 'wrangler.website.jsonc');
+  assert.deepEqual(w.match(/"workers_dev": \w+/g), ['"workers_dev": false']);
+  assert.ok(lies(wurzel, '.github/workflows/_deploy.yml').includes('webseite-test.sh" "https://get${UMGEBUNG:+-$UMGEBUNG}.sympti.de"'));
+});
+
 test('Dev steht in keiner Suchmaschine', () => {
   const z = kopie();
   fertig(z, 'dev', '1.2.3-dev+abc', TEST);

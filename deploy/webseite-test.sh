@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prüft nach einem Deploy, ob diese Version der Webseite läuft und beide Rechtstexte ausgefüllt sind.
-#   deploy/webseite-test.sh https://website-dev.symptide.workers.dev 0.3.0-dev+43dbb1b
+#   deploy/webseite-test.sh https://get-dev.sympti.de 0.3.0-dev+43dbb1b
 # Gibt nie den Inhalt einer Seite aus, darin stehen Name und Anschrift.
 set -euo pipefail
 base=${1:?Aufruf: webseite-test.sh <Adresse> <Version>}; base=${base%/}
