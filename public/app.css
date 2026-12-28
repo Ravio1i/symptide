@@ -487,6 +487,8 @@ body:has(#blatt.ganz[open]) #app{opacity:0}
 .kian{padding:0 14px}
 .kian[open]{padding-bottom:14px}
 .kian>summary{color:#fff;font-weight:600}
+.kian>summary{min-height:44px;font-size:14px;line-height:36px}
+.rueck .kian>summary{line-height:inherit}
 .rat{border-color:#FFD77A;font-size:14px;line-height:1.45}
 summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--ac);padding:4px 0}
 details[open] summary{margin-bottom:6px}
@@ -610,3 +612,7 @@ details[open] summary{margin-bottom:6px}
 .zeilen{white-space:pre-line}
 .vertrag select.feld{color-scheme:dark}
 .vertrag form{display:flex;flex-direction:column;gap:12px}
+.reste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.reste li{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;font-size:14px;line-height:1.4}
+.reste b{flex:1;font-size:14px}
+.reste .cap{width:100%}

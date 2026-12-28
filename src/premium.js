@@ -1,6 +1,6 @@
-// Premium: Die KI-Funktionen gehören dazu, alles andere ist kostenlos (ADR-0021). Gekauft wird über Mollie. Mollie erfährt Betrag,
+// Premium: hebt die Grenzen der KI-Funktionen auf (src/grenzen.js), alles andere ist kostenlos (ADR-0021). Gekauft wird über Mollie. Mollie erfährt Betrag,
 // Vertragsnummer und was die Person dort selbst eingibt, nie Kennung, Adresse oder Einträge.
-// Eine zweite Kaufquelle, etwa ein App Store, legt eigene Zeilen in kaeufe mit anderer quelle an. darf() fragt nicht, woher eine Zeile kommt.
+// Eine zweite Kaufquelle, etwa ein App Store, legt eigene Zeilen in kaeufe mit anderer quelle an. voll() fragt nicht, woher eine Zeile kommt.
 import '../public/bedingungen.js';
 import { Fehler, b64, unb64, hmac, adressHash, mailDa, sende, adresse, zahl, JE_ADRESSE_STUNDE, JE_IP_STUNDE } from './anmeldung.js';
 
@@ -21,8 +21,8 @@ export const TABELLEN = [
   "CREATE TABLE IF NOT EXISTS kaeufe(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, quelle TEXT NOT NULL, plan TEXT NOT NULL, betrag TEXT NOT NULL, stand TEXT NOT NULL, t INTEGER NOT NULL, bis INTEGER NOT NULL DEFAULT 0, zum INTEGER, kunde TEXT, zahlung TEXT, abo TEXT, erstatten TEXT, adresse TEXT, mail TEXT, sprache TEXT NOT NULL DEFAULT 'de')",
   'CREATE INDEX IF NOT EXISTS kaeufe_nutzer ON kaeufe(nutzer)',
   'CREATE INDEX IF NOT EXISTS kaeufe_adresse ON kaeufe(adresse)',
-  // Wer die KI ohne Kauf behält
-  'CREATE TABLE IF NOT EXISTS premium_frei(nutzer TEXT PRIMARY KEY)',
+  // Wer Premium ohne Kauf hat: von Anfang an dabei oder geschenkt (src/geschenk.js). Ohne bis gilt es dauerhaft
+  'CREATE TABLE IF NOT EXISTS premium_frei(nutzer TEXT PRIMARY KEY, bis INTEGER, geschenk INTEGER NOT NULL DEFAULT 0)',
 ];
 
 /* ---------- Einstellung ---------- */
@@ -33,8 +33,16 @@ export function anbieter(env) {
   const [name, strasse, ort, mail, ...rest] = (env.ANBIETER || '').split('\n').map(z => z.trim()).filter(Boolean);
   return mail?.includes('@') && !rest.length ? { name, strasse, ort, mail } : null;
 }
-// Erst wenn wirklich alles da ist, kostet die KI etwas. Sonst wäre sie gesperrt, ohne dass man sie kaufen kann
+// Erst wenn wirklich alles da ist, gibt es Grenzen. Sonst käme man an welche, ohne Premium kaufen zu können
 export const an = env => env.PREMIUM === '1' && !!env.MOLLIE_KEY && !!preise(env) && !!anbieter(env) && mailDa(env);
+// Wie viel KI es gibt, gezählt wird in src/grenzen.js. tage: Testphase. tipps: Rückblicke mit Empfehlungen je Woche. erzaehlen und mahlzeit: je Tag. Diese drei gelten nur in 'basis'.
+// alles: Aufrufe je Tag in jeder Stufe, auch mit Premium, gegen Missbrauch
+export const STANDARD = { tage: 14, tipps: 1, erzaehlen: 1, mahlzeit: 20, alles: 200 };
+// Das Secret KI_GRENZEN ändert einzelne Zahlen, etwa {"erzaehlen":2}. Was keine brauchbare Zahl ist, bleibt beim Standard
+export function grenzen(env) {
+  let x; try { x = JSON.parse(env.KI_GRENZEN || '{}'); } catch (_) { console.error('KI_GRENZEN ist kein JSON'); }
+  return Object.fromEntries(Object.entries(STANDARD).map(([k, v]) => [k, Number.isInteger(x?.[k]) && x[k] >= 0 && x[k] <= 1e4 ? x[k] : v]));
+}
 // Kündigen und Widerrufen gehen weiter, auch wenn der Verkauf wieder aus ist
 export const kuendbar = env => !!env.MOLLIE_KEY && mailDa(env);
 
@@ -58,29 +66,32 @@ export function plus(t, n) {
 }
 const datum = (t, en, uhr) => new Intl.DateTimeFormat(en ? 'en-GB' : 'de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'long', ...(uhr && { timeStyle: 'long' }) }).format(t);
 
-/* ---------- Wer darf ---------- */
+/* ---------- Wer hat Premium ---------- */
 const GILT = `stand IN ('aktiv','gekuendigt') AND bis + CASE WHEN stand='aktiv' AND plan='monat' THEN ${KULANZ} ELSE 0 END > ?2`;
-// Beim ersten Mal, wenn Premium an ist, behalten alle die KI kostenlos, die es bis dahin gab
-async function starte(db) {
+// Beim ersten Mal, wenn Premium an ist, behalten alle die KI kostenlos und ohne Grenzen, die es bis dahin gab
+export async function starte(db) {
   if (await db.prepare("SELECT 1 da FROM schluessel WHERE name='premium'").first('da')) return;
   await db.batch([
     db.prepare("INSERT OR IGNORE INTO premium_frei(nutzer) SELECT id FROM personen WHERE NOT EXISTS(SELECT 1 FROM schluessel WHERE name='premium')"),
     db.prepare("INSERT OR IGNORE INTO schluessel VALUES('premium',?)").bind(new Date().toISOString()),
   ]);
 }
-export async function darf(env, ich, jetzt = Date.now()) {
+export async function voll(env, ich, jetzt = Date.now()) {
   if (!an(env)) return true;
   await starte(env.DB);
-  return !!await env.DB.prepare(`SELECT 1 da FROM (SELECT 1) WHERE EXISTS(SELECT 1 FROM premium_frei WHERE nutzer=?1) OR EXISTS(SELECT 1 FROM kaeufe WHERE nutzer=?1 AND ${GILT})`).bind(ich, jetzt).first('da');
+  return !!await env.DB.prepare(`SELECT 1 da FROM (SELECT 1) WHERE EXISTS(SELECT 1 FROM premium_frei WHERE nutzer=?1 AND coalesce(bis, ?2+1)>?2) OR EXISTS(SELECT 1 FROM kaeufe WHERE nutzer=?1 AND ${GILT})`).bind(ich, jetzt).first('da');
 }
-const gueltige = async (db, ich, jetzt) => (await db.prepare(`SELECT * FROM kaeufe WHERE nutzer=?1 AND ${GILT} ORDER BY bis DESC`).bind(ich, jetzt).all()).results;
-// Ein laufendes Monatsabo oder noch viel Zeit: Dann wäre ein zweiter Kauf doppelt bezahlt
-const genug = (l, jetzt) => l.some(k => k.stand === 'aktiv' && k.plan === 'monat' || k.bis > jetzt + VORHER);
+// Bis wann Premium ohne Kauf gilt: 0 gar nicht, Infinity dauerhaft
+const frei = (db, ich) => db.prepare('SELECT bis, geschenk FROM premium_frei WHERE nutzer=?').bind(ich).first();
+export const freiBis = async (db, ich) => { const f = await frei(db, ich); return f ? f.bis ?? Infinity : 0; };
+export const gueltige = async (db, ich, jetzt) => (await db.prepare(`SELECT * FROM kaeufe WHERE nutzer=?1 AND ${GILT} ORDER BY bis DESC`).bind(ich, jetzt).all()).results;
+// Ein laufendes Monatsabo oder noch viel Zeit, auch geschenkte: Dann wäre ein zweiter Kauf doppelt bezahlt
+const genug = (l, fb, jetzt) => fb > jetzt + VORHER || l.some(k => k.stand === 'aktiv' && k.plan === 'monat' || k.bis > jetzt + VORHER);
 export async function status(env, ich, jetzt = Date.now()) {
-  const l = await gueltige(env.DB, ich, jetzt), k = l[0];
+  const l = await gueltige(env.DB, ich, jetzt), k = l[0], f = await frei(env.DB, ich), fb = f ? f.bis ?? Infinity : 0;
   return {
-    kaufbar: an(env) && !genug(l, jetzt), preise: preise(env), anbieter: anbieter(env),
-    frei: !!await env.DB.prepare('SELECT 1 da FROM premium_frei WHERE nutzer=?').bind(ich).first('da'),
+    kaufbar: an(env) && !genug(l, fb, jetzt), preise: preise(env), anbieter: anbieter(env),
+    frei: fb > jetzt ? { geschenk: !!f.geschenk, bis: f.bis } : null,
     wartet: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL AND t>?").bind(ich, jetzt - STUNDE).first('da'),
     vertrag: k ? { nummer: k.id, plan: k.plan, stand: k.zum ? 'gekuendigt' : k.stand, bis: ende(k) } : null,
   };
@@ -91,7 +102,7 @@ export async function status(env, ich, jetzt = Date.now()) {
 const mailSchluessel = async env => crypto.subtle.importKey('raw', unb64(await hmac(env, 'kaufmail')), 'AES-GCM', false, ['encrypt', 'decrypt']);
 async function verschliesse(env, text) { const iv = crypto.getRandomValues(new Uint8Array(12)); return b64(iv) + '.' + b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await mailSchluessel(env), te.encode(text))); }
 async function oeffne(env, zu) { const [iv, x] = zu.split('.').map(unb64); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await mailSchluessel(env), x)); }
-const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', nummer = () => 'P-' + [...crypto.getRandomValues(new Uint8Array(10))].map(b => ZEICHEN[b & 31]).join('');
+export const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', nummer = () => 'P-' + [...crypto.getRandomValues(new Uint8Array(10))].map(b => ZEICHEN[b & 31]).join('');
 // Auf dem Kontoauszug steht nichts über die App
 const zweck = (k, en) => k.plan === 'monat' ? `Premium ${en ? '1 month' : '1 Monat'} ${k.id}` : `Premium 12 ${en ? 'months' : 'Monate'} ${k.id}`;
 const beende = (db, id) => db.prepare("UPDATE kaeufe SET stand='beendet', nutzer='', adresse=NULL, mail=NULL WHERE id=? AND stand='offen'").bind(id).run();
@@ -103,7 +114,7 @@ export async function kaufe(env, ich, body, origin, en, jetzt = Date.now()) {
   if (body.preis !== p[body.plan]) throw new Fehler(409, 'preis'); // Bestellt wird nur, was die Person gesehen hat
   const email = adresse(body.email);
   await starte(db);
-  if (await db.prepare('SELECT 1 da FROM premium_frei WHERE nutzer=?').bind(ich).first('da') || genug(await gueltige(db, ich, jetzt), jetzt)) throw new Fehler(409, 'schon da');
+  if (genug(await gueltige(db, ich, jetzt), await freiBis(db, ich), jetzt)) throw new Fehler(409, 'schon da');
   // Ein altes Monatsabo, bei dem die Zahlung ausblieb: bei Mollie beenden, sonst bucht es neben dem neuen weiter
   await db.prepare("UPDATE kaeufe SET stand='beendet' WHERE nutzer=? AND stand='aktiv' AND plan='monat'").bind(ich).run();
   const k = { id: nummer(), plan: body.plan, betrag: p[body.plan] };
@@ -142,9 +153,9 @@ export async function verbuche(env, id, origin, jetzt = Date.now()) {
   if (['widerrufen', 'beendet'].includes(k.stand)) return erstatte(env, p); // Geld für etwas, das es nicht mehr gibt
   if (!erste) return void await db.prepare('UPDATE kaeufe SET bis=max(bis, ?) WHERE id=?').bind(plus(p.createdAt, 1), k.id).run();
   if (k.stand === 'offen') {
-    const l = await gueltige(db, k.nutzer, jetzt);
-    if (genug(l, jetzt)) { await zu(); return erstatte(env, p); } // zwei Bestellungen zugleich bezahlt
-    const bis = plus(Math.max(jetzt, ...l.map(x => x.bis)), MONATE[k.plan]);
+    const l = await gueltige(db, k.nutzer, jetzt), fb = await freiBis(db, k.nutzer);
+    if (genug(l, fb, jetzt)) { await zu(); return erstatte(env, p); } // zwei Bestellungen zugleich bezahlt, oder inzwischen geschenkt bekommen
+    const bis = plus(Math.max(jetzt, fb, ...l.map(x => x.bis)), MONATE[k.plan]);
     // Nur einer gewinnt, wenn die Meldung doppelt kommt
     if ((await db.prepare("UPDATE kaeufe SET stand='aktiv', t=?, bis=? WHERE id=? AND stand='offen'").bind(jetzt, bis, k.id).run()).meta.changes !== 1) return;
     await bestaetige(env, await lies(db, k.id)).catch(() => {}); // sonst holt raeume es nach
@@ -174,8 +185,8 @@ async function bestaetige(env, k) {
   // Es gilt der Preis dieser Bestellung, auch wenn er sich inzwischen geändert hat
   const p = { ...preise(env), [k.plan]: k.betrag }, bis = datum(k.bis, en);
   await sende(env, await oeffne(env, k.mail), en ? `Your order ${k.id}` : `Deine Bestellung ${k.id}`, en
-    ? `Thank you, your payment has arrived.\n\nContract number: ${k.id}\nSymptide Premium, ${B.preis(k.plan, p, en)}, ordered on ${datum(k.t, en)}\n${B.kurz(k.plan, en)}\n${k.plan === 'monat' ? 'Next payment' : 'Runs until'}: ${bis}\n\nKeep this email. With the contract number or this email address you can cancel or withdraw without signing in: ${SEITE}\n\n${abschnitte(B.text(a, p, en))}`
-    : `Danke, deine Zahlung ist da.\n\nVertragsnummer: ${k.id}\nSymptide Premium, ${B.preis(k.plan, p, en)}, bestellt am ${datum(k.t, en)}\n${B.kurz(k.plan, en)}\n${k.plan === 'monat' ? 'Nächste Zahlung' : 'Läuft bis'}: ${bis}\n\nHeb diese Mail auf. Mit der Vertragsnummer oder dieser E-Mail-Adresse kannst du ohne Anmeldung kündigen oder widerrufen: ${SEITE}\n\n${abschnitte(B.text(a, p, en))}`);
+    ? `Thank you, your payment has arrived.\n\nContract number: ${k.id}\nSymptide Premium, ${B.preis(k.plan, p, en)}, ordered on ${datum(k.t, en)}\n${B.kurz(k.plan, en)}\n${k.plan === 'monat' ? 'Next payment' : 'Runs until'}: ${bis}\n\nKeep this email. With the contract number or this email address you can cancel or withdraw without signing in: ${SEITE}\n\n${abschnitte(B.text(a, p, en, grenzen(env).alles))}`
+    : `Danke, deine Zahlung ist da.\n\nVertragsnummer: ${k.id}\nSymptide Premium, ${B.preis(k.plan, p, en)}, bestellt am ${datum(k.t, en)}\n${B.kurz(k.plan, en)}\n${k.plan === 'monat' ? 'Nächste Zahlung' : 'Läuft bis'}: ${bis}\n\nHeb diese Mail auf. Mit der Vertragsnummer oder dieser E-Mail-Adresse kannst du ohne Anmeldung kündigen oder widerrufen: ${SEITE}\n\n${abschnitte(B.text(a, p, en, grenzen(env).alles))}`);
   await env.DB.prepare('UPDATE kaeufe SET mail=NULL WHERE id=?').bind(k.id).run();
 }
 

@@ -752,11 +752,11 @@ const zeigeTeile = () => {
 };
 function zerlege(warte = 800) {
   clearTimeout(teilUhr); const text = B.name.trim(), b = B;
-  const klar = text ? trenne(text) || (db.lokal() || kiZu() ? [text] : null) : []; // eine klare Aufzählung braucht keine KI, und ohne Einwilligung oder Premium bekommt sie nichts
+  const klar = text ? trenne(text) || (db.lokal() || uebrig('mahlzeit') < 1 ? [text] : null) : []; // eine klare Aufzählung braucht keine KI, und ohne Einwilligung bekommt sie nichts. Ist nichts mehr übrig, bleibt der Text ganz
   Object.assign(B, { teile: klar || [], neuTeil: false, gekuerzt: false, stand: klar ? '' : 'laeuft' }); zeigeTeile();
   if (B.stand) teilUhr = setTimeout(async () => {
     const gilt = () => B === b && b.kind === 'essen' && b.name.trim() === text && b.stand === 'laeuft';
-    try { const { teile } = await db.zerlege(text, Sprachen.ist()); if (gilt()) { b.teile = teile; b.stand = ''; } } catch (_) { if (gilt()) b.stand = 'fehler'; }
+    try { const { teile } = await db.zerlege(text, Sprachen.ist()); if (gilt()) { b.teile = teile; b.stand = ''; } } catch (e) { if (gilt()) { if (grenzSatz(e)) { b.teile = [text]; b.stand = ''; } else b.stand = 'fehler'; } }
     if (B === b) zeigeTeile();
   }, warte);
 }
@@ -1007,6 +1007,15 @@ function speichereNeu() {
     if (periode) db.ergaenze('meta/perioden', Object.fromEntries([...new Set([...Object.keys(altP), ...Object.keys(perioden())])].map(k => [k, altP[k] ? { ende: null, ...altP[k] } : null])));
   });
 }
+/* ---------- Was von der KI übrig ist ---------- */
+// Zählt der Server (src/grenzen.js), hier steht nur, was er zuletzt gesagt hat. Ohne ki gibt es keine Grenzen, weil Premium nicht verkauft wird
+const ki = () => !db.lokal() && db.ich().ki || null, basis = () => ki()?.stufe === 'basis';
+const uebrig = was => { const k = ki(); return k?.stufe !== 'basis' ? Infinity : Date.now() >= k.neu[was] ? k.grenzen[was] : k.rest[was]; };
+const wochentag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { weekday: 'long', day: 'numeric', month: 'long' });
+const genugSatz = () => T`Das waren heute sehr viele Anfragen. Morgen geht es weiter.`;
+// Warum es gerade nicht geht und ab wann wieder
+const ausSatz = was => !ki()?.grenzen[was] ? T`Das gehört zu Premium.` : was === 'tipps' ? T`Für diese Woche hast du deine Empfehlungen schon. Ab ${wochentag(ki().neu.tipps)} gibt es neue.` : T`Für heute hast du schon frei erzählt. Morgen geht es wieder.`;
+const grenzSatz = e => e.message === 'grenze' ? ausSatz('erzaehlen') : e.message === 'genug' ? genugSatz() : '';
 /* ---------- Frei sprechen ---------- */
 // B.text ist das Gesagte, B.liste sind die Vorschläge daraus. Gespeichert wird erst nach dem Tippen auf Eintragen
 const freiDa = x => x.kind === 'offen' ? false : x.kind === 'essen' ? x.teile.length || x.was?.trim() : x.kind === 'stuhl' ? x.typ : true;
@@ -1034,6 +1043,8 @@ const freiInnen = () => B.ton ? `<p class="body hoerzu" role="status"><i aria-hi
   : B.stand === 'taub' ? `<p class="cap" role="status">${T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`}</p>`
   : B.stand === 'stumm' ? `<p class="cap" role="status">${T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`}</p>`
   : B.stand === 'laeuft' ? `<p class="cap" role="status">${T`Fülle aus …`}</p>`
+  : B.stand === 'grenze' ? `<div class="card infos" role="status"><span class="cap">${ausSatz('erzaehlen')} ${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>`
+  : B.stand === 'genug' ? `<p class="cap" role="status">${genugSatz()}</p>`
   : B.stand === 'fehler' ? `<p class="cap" role="status">${T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`}</p>`
   : !B.liste ? '' : B.liste.length || B.stim || B.hatte ? `<p class="cap" role="status">${T`Stimmt das so? Eingetragen wird erst, wenn du unten tippst.`}</p>${B.stim || B.hatte ? `<div class="stimzeit">${stimmReihe()}${freiZeit('s')}</div>${freiRaeder('s')}` : ''}${B.liste.map(freiKarte).join('')}`
   : `<p class="body" role="status">${T`Darin habe ich nichts zum Eintragen gefunden. Ergänze den Text oder nimm das Plus.`}</p>`;
@@ -1049,13 +1060,11 @@ function freiBlatt(fokus) {
 const freiLeer = () => ({ kind: 'frei', text: '', t: new Date().toISOString(), liste: null, stand: '' });
 function freiTippen() { B = freiLeer(); freiBlatt('#freitext'); }
 // Ohne Zustimmung erst fragen, ohne Mikrofon tippen
-function freiStart(konto) { if (kiZu()) return premiumBlatt(); if (konto || !freiAn()) { B = { ...freiLeer(), konto }; freiBlatt(); } else if (kannTon) redeAn(false); else freiTippen(); }
+function freiStart(konto) { if (konto || !freiAn()) { B = { ...freiLeer(), konto }; freiBlatt(); } else if (uebrig('erzaehlen') < 1) premiumBlatt('erzaehlen'); else if (kannTon) redeAn(false); else freiTippen(); }
 // Aufnahme statt Browser-Diktat: Mistral bekommt unsere typischen Wörter genannt und hört ohne Lücken zwischen den Sätzen
 const kannTon = !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia), TON_MAX = 12e4;
 // Wer früher nur dem Text zugestimmt hat, wird vor der ersten Aufnahme neu gefragt
-// Die KI gehört zu Premium. Sagt der Server nichts dazu, wird es nicht verkauft, und die KI ist für alle offen
-const kiZu = () => !db.lokal() && db.ich().premium === false;
-const freiAn = () => !db.lokal() && !kiZu() && !!meta('ki').frei && (!kannTon || !!meta('ki').ton);
+const freiAn = () => !db.lokal() && !!meta('ki').frei && (!kannTon || !!meta('ki').ton);
 const zeigeTon = () => { const k = $('[data-ton]'); if (!k) return; k.innerHTML = icon('mikro') + (B.ton ? T`Fertig` : T`Sprechen`); k.classList.toggle('on', !!B.ton); k.classList.toggle('hoert', !!B.ton); k.disabled = ['laeuft', 'schreibt'].includes(B.stand); };
 // Jeder Browser nimmt in einem anderen Format auf, Mistral bekommt immer WAV, mono mit 16 kHz
 async function alsWav(blob) {
@@ -1083,7 +1092,9 @@ async function aufnahme(gilt, fertig) {
 const stoppe = rec => { if (rec && rec.state !== 'inactive') rec.stop(); };
 async function inText(blob) { if (db.offen()) await db.sync(); return (await db.hoere(await alsBase64(await alsWav(blob)), Sprachen.ist())).text; }
 async function nimmAuf() {
-  const b = B; if (b.ton || b.oeffnet) return; b.oeffnet = true;
+  const b = B; if (b.ton || b.oeffnet) return;
+  if (uebrig('erzaehlen') < 1) { b.stand = 'grenze'; return zeigeFrei(); }
+  b.oeffnet = true;
   const rec = await aufnahme(() => B === b, blob => { b.ton = null; schreibeMit(b, blob); }); b.oeffnet = false;
   if (rec) { Object.assign(b, { ton: rec, liste: null, stim: null, dran: null, stand: '' }); zeigeFrei(); }
 }
@@ -1108,15 +1119,16 @@ async function redeAn(haelt) {
 }
 async function redeLies(r, blob) {
   rede = r; clearInterval(r.uhr); Object.assign(r, { phase: 'schreibt', haelt: false }); zeigeRede(); let text, mehr;
-  try { text = await inText(blob); } catch (_) { if (rede === r) { redeWeg(); toast(T`Das Mitschreiben klappt gerade nicht.`, T`Nochmal`, () => { if (!rede) redeLies(r, blob); }); } return; }
+  try { text = await inText(blob); } catch (e) { if (rede === r) { redeWeg(); const s = grenzSatz(e); if (s) toast(s); else toast(T`Das Mitschreiben klappt gerade nicht.`, T`Nochmal`, () => { if (!rede) redeLies(r, blob); }); } return; }
   if (rede !== r) return;
   if (!text) { redeWeg(); return toast(T`Ich habe nichts gehört.`, T`Tippen`, freiTippen); }
   r.phase = 'fuellt'; zeigeRede();
-  try { mehr = await deute(text, r.t); } catch (_) { mehr = { stand: 'fehler' }; }
+  try { mehr = await deute(text, r.t); } catch (e) { mehr = { stand: standNach(e, 'fehler') }; }
   if (rede !== r) return; redeWeg();
   const zeig = () => { if (S.da) { B = { ...freiLeer(), text, t: r.t, ...mehr }; freiBlatt(); } };
   if (blatt.open) nachBlatt = zeig; else zeig(); // ein offenes Blatt nicht überschreiben
 }
+const standNach = (e, sonst) => ['grenze', 'genug'].includes(e.message) ? e.message : sonst;
 const tonZu = () => stoppe(B?.ton);
 async function schreibeMit(b, blob) {
   b.stand = 'schreibt'; zeigeFrei();
@@ -1124,7 +1136,7 @@ async function schreibeMit(b, blob) {
     const text = await inText(blob); if (B !== b) return;
     b.stand = text ? '' : 'stumm';
     if (text) { b.text = (b.text.trim() ? b.text.trim() + ' ' + text : text).slice(0, 1500); const f = $('#freitext'); if (f) { f.value = b.text; f.scrollTop = f.scrollHeight; } return werteAus(); }
-  } catch (_) { b.stand = 'taub'; }
+  } catch (e) { b.stand = standNach(e, 'taub'); }
   if (B === b) zeigeFrei();
 }
 // Text zu Einträgen, wie sie im Blatt stehen
@@ -1141,7 +1153,7 @@ async function werteAus() {
   const b = B, text = b.text.trim(); if (!text || b.stand === 'laeuft') return;
   Object.assign(b, { liste: null, stim: null, stimT: null, hatte: false, dran: null, stand: 'laeuft' }); zeigeFrei();
   const gilt = () => B === b && b.stand === 'laeuft' && b.text.trim() === text;
-  try { const mehr = await deute(text, b.t); if (!gilt()) return; Object.assign(b, mehr); } catch (_) { if (gilt()) b.stand = 'fehler'; }
+  try { const mehr = await deute(text, b.t); if (!gilt()) return; Object.assign(b, mehr); } catch (e) { if (gilt()) b.stand = standNach(e, 'fehler'); }
   if (B === b) zeigeFrei();
 }
 function freiSpeichern() {
@@ -1288,16 +1300,23 @@ const tippSpeicher = new Map(); // fertige Empfehlungen je Zeilenstand, damit ni
 const punkte = l => `<ul class="punkte">${l.map(x => `<li>${E(x).replace(/^([^:]+):/, '<b>$1</b>')}</li>`).join('')}</ul>`;
 const rueckDaten = () => Rueckblick(log(), mitZyklus() ? perioden() : {}, heute(), R.art, stimmen());
 const mehrDavon = (n, innen) => n > 0 ? `<details><summary>${T`${n} weitere`}</summary>${innen}</details>` : '';
+const tippKarte = (l, z) => `<div class="card tipps">${l.map(x => `<p>${E(x.text)}<span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></p>`).join('')}</div>`;
 function rueckTipps(z) {
   if (db.lokal()) return ''; // nichts verlässt das Gerät
   if (lauf()) return `<h3 class="h3">${T`Empfehlungen sind aus`}</h3><p class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</p>`;
-  if (kiZu()) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Empfehlungen gehören zu Premium. Der Rückblick selbst bleibt kostenlos.`}</p><button type="button" class="btn" data-konto="premium">${T`Premium ansehen`}</button></div></details>`;
   const was = `<details id="gesendet"><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
   if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral bei Cloudflare schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
+  const aus = `<button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button>`;
+  // Wer nur wenige hat, bekommt sie nicht schon beim Öffnen, sondern auf Wunsch, und kann die letzten hier nachlesen
+  if (basis() && !R.stand && !R.tipps) {
+    const alt = db.tipps(Sprachen.ist()), n = uebrig('tipps');
+    return `<h3 class="h3">${T`Empfehlungen`}</h3>${alt ? `<p class="cap">${T`Vom ${lang(new Date(alt.t))}.`}</p>${tippKarte(alt.tipps, alt.zeilen)}` : ''}<p class="cap">${n < 1 ? ausSatz('tipps') : n === 1 ? T`Diese Woche hast du noch einmal Empfehlungen.` : T`Diese Woche hast du noch ${n}-mal Empfehlungen.`}</p><div class="reihe">${n < 1 ? `<button type="button" class="c" data-konto="premium">${T`Premium ansehen`}</button>` : `<button type="button" class="c" data-tippneu>${T`Empfehlungen holen`}</button>`}${aus}</div>${was}`;
+  }
   const innen = R.stand === 'laeuft' ? `<p class="cap">${T`Schreibe Empfehlungen …`}</p>`
+    : R.stand === 'genug' ? `<p class="cap">${genugSatz()}</p>`
     : R.stand === 'fehler' ? `<p class="cap">${T`Das klappt gerade nicht. Der Rückblick oben gilt trotzdem.`}</p>`
-    : R.tipps?.length ? `<div class="card tipps">${R.tipps.map(x => `<p>${E(x.text)}<span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></p>`).join('')}</div>` : `<p class="cap">${T`Dazu ist gerade keine passende Empfehlung entstanden.`}</p>`;
-  return `<h3 class="h3">${T`Empfehlungen`}</h3>${innen}${R.stand === 'laeuft' ? '' : `<div class="reihe"><button type="button" class="c" data-tippneu>${R.stand === 'fehler' ? T`Nochmal versuchen` : T`Neue Empfehlungen`}</button><button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button></div>`}${was}`;
+    : R.tipps?.length ? tippKarte(R.tipps, z) : `<p class="cap">${T`Dazu ist gerade keine passende Empfehlung entstanden.`}</p>`;
+  return `<h3 class="h3">${T`Empfehlungen`}</h3>${innen}${R.stand === 'laeuft' ? '' : `<div class="reihe">${uebrig('tipps') < 1 ? '' : `<button type="button" class="c" data-tippneu>${R.stand ? T`Nochmal versuchen` : T`Neue Empfehlungen`}</button>`}${aus}</div>`}${was}`;
 }
 // Nur dieser Teil wird neu gezeichnet, damit oben nichts springt und Aufgeklapptes offen bleibt
 function zeigeTipps() {
@@ -1364,7 +1383,7 @@ function rueckBlatt(art = R?.art || 'woche') {
   blatt.classList.add('ganz');
   $('.binnen').scrollTop = pos;
   zeigeTipps(); sucheMuster();
-  if (z.length && !lauf() && !db.lokal() && !kiZu() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
+  if (z.length && !lauf() && !db.lokal() && !basis() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
 }
 async function holeTipps(z, neu) {
   const r = R, k = Sprachen.ist() + z.join('\n'), da = () => R === r && blatt.open && !B && !!$('#tipps');
@@ -1372,7 +1391,7 @@ async function holeTipps(z, neu) {
   if (neu) tippSpeicher.delete(k);
   if (tippSpeicher.has(k)) { r.tipps = tippSpeicher.get(k); return zeigeTipps(); }
   r.stand = 'laeuft'; r.tipps = null; zeigeTipps();
-  try { if (db.offen()) await db.sync(); r.tipps = (await db.empfiehl(z, Sprachen.ist())).tipps; r.stand = ''; tippSpeicher.set(k, r.tipps); } catch (_) { r.stand = 'fehler'; }
+  try { if (db.offen()) await db.sync(); r.tipps = (await db.empfiehl(z, Sprachen.ist())).tipps; r.stand = ''; tippSpeicher.set(k, r.tipps); if (ki() && r.tipps.length) db.merkeTipps({ t: Date.now(), sprache: Sprachen.ist(), zeilen: z, tipps: r.tipps }); } catch (e) { r.stand = { grenze: '', genug: 'genug' }[e.message] ?? 'fehler'; }
   if (da()) zeigeTipps();
 }
 // Vorn stehen nur die Schalter, Seltenes und Folgenreiches liegt auf zwei Unterseiten: 'zugang' und 'daten'
@@ -1423,39 +1442,58 @@ const wegeVersuch = async (k, f) => {
 };
 /* ---------- Premium ---------- */
 // kPrem: was der Server zu Premium sagt, null solange unbekannt. W: die Bestellung, die gerade entsteht
-let kPrem = null, W = null;
+// kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
+let kPrem = null, W = null, kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
   try { kPrem = await f(); } catch (_) { kPrem = { fehler: true }; }
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
 }
-function premiumBlatt() { kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }
+function premiumBlatt(grund = '') { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }
 function premiumSeite(zurueck) {
   const x = kPrem, v = x?.vertrag, P2 = globalThis.Bedingungen;
-  const was = `<p class="body">${T`Premium schaltet die KI frei: frei sprechen, Empfehlungen im Rückblick und Mahlzeiten aus ganzen Sätzen zerlegen. Alles andere bleibt kostenlos.`}</p>`;
+  const g = ki()?.grenzen;
+  const was = (kGrund && uebrig(kGrund) < 1 ? `<div class="card infos"><b>${ausSatz(kGrund)}</b><span class="cap">${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>` : '')
+    + `<p class="body">${T`Mit Premium nutzt du die KI ohne die Grenzen je Tag und Woche: frei erzählen, Empfehlungen im Rückblick und Mahlzeiten trennen.`} ${T`Alles andere ist für alle kostenlos, auch der Rückblick selbst, Zusammenhänge und Warnhinweise.`}</p>${g ? `<p class="cap">${T`Gegen Missbrauch gelten für alle höchstens ${g.alles} Anfragen am Tag.`}</p>` : ''}`;
+  const zeile = (name, k, wann) => `<li><b>${name}</b><span class="num">${T`noch ${uebrig(k)} von ${g[k]}`}</span><span class="cap">${wann}</span></li>`;
+  const stufe = ki()?.stufe === 'test' ? `<div class="card infos"><b>${ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`}</b><span class="cap">${T`Bis dahin sind alle KI-Funktionen frei. Danach geht es mit kleinen Mengen weiter. Du musst nichts kündigen und zahlst nichts.`}</span></div>`
+    : basis() ? `<div class="card infos"><b>${T`Was du kostenlos noch hast`}</b><ul class="reste">${zeile(T`Frei erzählen`, 'erzaehlen', T`heute`)}${zeile(T`Empfehlungen`, 'tipps', T`bis ${wochentag(ki().neu.tipps - 1)}`)}${zeile(T`Mahlzeiten trennen`, 'mahlzeit', T`heute`)}</ul></div>` : '';
+  const frei = f => `<div class="card infos"><b>${f.geschenk ? T`Premium ist geschenkt` : T`Für dich kostenlos`}</b><span class="cap">${!f.geschenk ? T`Du warst schon dabei, bevor es Premium gab. Du behältst alle KI-Funktionen, ohne zu zahlen.` : f.bis ? T`Läuft bis ${premTag(f.bis)} und endet dann von selbst.` : T`Es gilt dauerhaft, du musst nichts zahlen.`}</span></div>`;
+  // Ein Geschenkcode braucht weder Zahlungsdaten noch E-Mail-Adresse
+  const einloesen = ki() && !(x?.frei && !x.frei.bis) ? `<details class="card kian"${kGeschenk ? ' open' : ''}><summary>${T`Geschenkcode einlösen`}</summary><div class="gr"><input class="card feld" name="geschenk" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${T`Geschenkcode`}" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button type="button" class="btn2" data-einloesen>${T`Einlösen`}</button></div></details>` : '';
   const wahl = () => `<fieldset class="gr"><legend class="vh">${T`Laufzeit`}</legend>${['jahr', 'monat'].map(p => `<label class="card plan"><input type="radio" name="plan" value="${p}"${(W?.plan || 'jahr') === p ? ' checked' : ''}><span><b>${E(P2.preis(p, x.preise, enJetzt()))}</b><span class="cap">${P2.kurz(p, enJetzt())}</span></span></label>`).join('')}</fieldset>`;
   const innen = !x ? `<p class="cap" role="status">${T`Lade …`}</p>` : x.fehler ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Versuch es gleich nochmal.`}</p>`
-    : (x.frei ? `<div class="card infos"><b>${T`Für dich kostenlos`}</b><span class="cap">${T`Du warst schon dabei, bevor es Premium gab. Du behältst alle KI-Funktionen, ohne zu zahlen.`}</span></div>` : '')
+    : (x.frei ? frei(x.frei) : v ? '' : stufe)
     + (x.wartet && !v ? `<div class="card infos"><b>${T`Zahlung noch nicht bestätigt`}</b><span class="cap">${T`Hast du bezahlt, dauert es manchmal einen Moment. Hast du abgebrochen, wurde nichts abgebucht.`}</span><div class="reihe"><button type="button" class="c" data-nachsehen>${T`Nachsehen`}</button></div></div>` : '')
     + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '')
-    + (x.kaufbar && !x.frei ? wahl() : '');
+    + (x.kaufbar ? wahl() : '') + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
   const links = kuendbar ? `<p class="cap recht"><a href="/kuendigen${v ? '?nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf${v ? '&nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a></p>` : '';
   pruefeKuendbar();
-  oeffne('Premium', '', was + innen + links, x?.kaufbar && !x.frei ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
+  oeffne('Premium', '', was + innen + links, x?.kaufbar ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
 }
+// Nur für den Betreiber. Die Seite zeigt weder Personen noch, ob ein Code eingelöst ist
+function geschenkSeite(zurueck) {
+  oeffne(T`Geschenkcodes`, '', `<p class="body">${T`Wer einen Code einlöst, hat Premium ohne Zahlung. Jeder Code geht einmal und muss innerhalb von 30 Tagen eingelöst werden, in der App unter Einstellungen, Premium.`}</p>
+  <fieldset class="gr"><legend class="lab">${T`Wie lange?`}</legend><div class="reihe drei">${[[30, T`30 Tage`], [365, T`12 Monate`], [0, T`Dauerhaft`]].map(([t, w]) => radio('gtage', t, gTage === t, w)).join('')}</div></fieldset>
+  ${gCode ? `<div class="gr"><div class="card codebox">${codeText(gCode)}</div><p class="cap">${T`Schick ihn jetzt weiter, er wird nur einmal gezeigt.`}</p><button type="button" class="btn2" data-gkopier>${T`Kopieren`}</button></div>` : ''}
+  <div class="card block">${ez('data-gzurueck', T`Offene Codes zurückziehen`, T`Eingelöste gelten weiter`, '', ' weg')}</div>`, `<button type="button" class="btn" data-gneu>${gCode ? T`Noch einen erstellen` : T`Code erstellen`}</button>`, zurueck);
+}
+const codeFehler = e => ({ code: T`Dieser Code gilt nicht. Er ist falsch, abgelaufen oder schon eingelöst.`, 'schon da': T`Du hast Premium schon dauerhaft.`, abo: T`Du hast ein laufendes Monatsabo. Kündige es zuerst, sonst zahlst du neben dem Geschenk weiter.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Das hat nicht geklappt.` : T`Keine Verbindung.`);
 const kaufGeht = () => W?.alter && /^\S+@\S+\.\S+$/.test(W.email.trim());
 function bestellSeite(zurueck) {
   const P2 = globalThis.Bedingungen, x = kPrem, en = enJetzt();
   // Was bestellt wird, steht direkt über dem Knopf (§ 312j Abs. 2 BGB)
   oeffne(T`Bestellen`, '', `<div class="gr"><label class="lab" for="kaufmail">${T`E-Mail-Adresse`}</label><input id="kaufmail" class="card feld" type="email" name="kaufmail" autocomplete="email" autocapitalize="none" spellcheck="false" value="${E(W.email)}"><p class="cap">${T`Dorthin geht die Bestätigung. Danach bleibt nur ein Prüfwert, damit du auch mit der Adresse kündigen kannst.`}</p></div>
   <label class="haken"><input type="checkbox" name="kaufalter"${W.alter ? ' checked' : ''}><span>${T`Ich bin mindestens 18 Jahre alt.`}</span></label>
-  <details class="card kian"><summary>${T`Bedingungen und Widerrufsrecht`}</summary><div class="gr">${P2.text(x.anbieter, x.preise, en).map(([t, y]) => `<div><b>${E(t)}</b><p class="cap zeilen">${E(y)}</p></div>`).join('')}</div></details>
+  <details class="card kian"><summary>${T`Bedingungen und Widerrufsrecht`}</summary><div class="gr">${P2.text(x.anbieter, x.preise, en, ki()?.grenzen.alles).map(([t, y]) => `<div><b>${E(t)}</b><p class="cap zeilen">${E(y)}</p></div>`).join('')}</div></details>
   <p class="cap">${T`Gezahlt wird bei Mollie, einem Zahlungsdienst aus den Niederlanden. Er erfährt deine Zahlungsdaten, aber nichts aus deinem Tagebuch.`}</p>
-  <div class="card infos"><b>Symptide Premium · ${E(P2.preis(W.plan, x.preise, en))}</b><span class="cap">${T`KI für freies Sprechen, Empfehlungen und Mahlzeiten.`} ${P2.kurz(W.plan, en)}</span><span class="cap">${T`Gesamtpreis, ohne Umsatzsteuer nach § 19 UStG.`} ${T`Du kannst 14 Tage lang widerrufen und bekommst alles zurück.`}</span></div>`,
+  <div class="card infos"><b>Symptide Premium · ${E(P2.preis(W.plan, x.preise, en))}</b><span class="cap">${T`Frei erzählen, Empfehlungen und Mahlzeiten trennen ohne die Grenzen je Tag und Woche.`} ${T`Gegen Missbrauch gelten für alle höchstens ${ki()?.grenzen.alles} Anfragen am Tag.`} ${P2.kurz(W.plan, en)}</span><span class="cap">${T`Gesamtpreis, ohne Umsatzsteuer nach § 19 UStG.`} ${T`Du kannst 14 Tage lang widerrufen und bekommst alles zurück.`}</span></div>`,
   `<button type="button" class="btn" data-kaufen${kaufGeht() ? '' : ' disabled'}>${T`Zahlungspflichtig bestellen`}</button>`, zurueck);
 }
 blatt.addEventListener('input', ev => {
   const { name, value, checked } = ev.target;
+  if (name === 'gtage') { gTage = +value; return; }
+  if (name === 'geschenk') { kGeschenk = true; return; }
   if (name === 'plan') W = { email: '', alter: false, ...W, plan: value };
   else if (name === 'kaufmail') W.email = value; else if (name === 'kaufalter') W.alter = checked; else return;
   const o = $('[data-kaufen]'); if (o) o.disabled = !kaufGeht();
@@ -1478,6 +1516,7 @@ function kontoBlatt(seite = '') {
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { verbinden: true, fertig: async () => { kontoBlatt('zugang'); $('#titel').focus(); toast(T`Verbunden`); await ladeWege(); } });
   }
   if (seite === 'premium') return premiumSeite(zurueck);
+  if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + (kWege && !kWege.code ? ez('data-codeneu', T`Zugangscode erstellen`) : ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`))
@@ -1501,10 +1540,10 @@ function kontoBlatt(seite = '') {
     return oeffne(M.id ? T`Erinnerung ändern` : T`Neue Erinnerung`, M.id ? `<button type="button" class="link" data-merkweg>${T`Löschen`}</button>` : '', merkFelder(),
     `<button type="button" class="btn" data-merkok${merkGeht() ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="erinnern"'));
   }
-  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, db.ich().premium === undefined ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
+  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, !ki() ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? '' : zurueck);
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} aktiv` : '')(Erinnern.liste(meta('erinnern')).length), 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())) + (db.ich().id ? schalter('data-privat', T`Privatmodus`, Schloss.an()) : '') + (db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
-  ${db.lokal() || db.ich().premium === undefined ? '' : block(ez('data-konto="premium"', 'Premium', kiZu() ? T`Schaltet die KI-Funktionen frei` : T`Die KI-Funktionen sind frei`, 're'))}${block(schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (einbau ? ez('data-einbau', T`Als App installieren`) : '') + (db.ich().id ? ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
+  ${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}${block(schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (einbau ? ez('data-einbau', T`Als App installieren`) : '') + (db.ich().id ? ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); if (db.voll()) toast(T`Der Speicher ist voll. Das Neueste geht verloren, sobald du Symptide schließt.`); });
 // Beim Ändern bleibt die Antwort von heute nur stehen, wenn Zeit und Name gleich bleiben
@@ -1522,7 +1561,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : kSeite === 'bestellen' ? 'premium' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -1614,7 +1653,7 @@ addEventListener('click', async ev => {
   else if ('weg' in d) { const { id, ...x } = log().find(e => e.id === B.id) || {}; B = null; zu(); S.wahl = null; if (id) { db.loesche('log/' + id); toast(T`Gelöscht`, T`Rückgängig`, () => db.setze('log/' + id, x)); } }
   else if (d.periode) { B.periode = B.periode ? null : d.periode; k.classList.toggle('on', !!B.periode); k.setAttribute('aria-pressed', !!B.periode); stelleFuss(); }
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
-  else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1') holeTipps(R.z); else zeigeTipps(); }
+  else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
   else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }
@@ -1658,10 +1697,17 @@ addEventListener('click', async ev => {
     db.ergaenze('meta/erinnern', { [id]: null }); kontoBlatt('erinnern'); $('#titel').focus(); toast(T`Gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/erinnern', { [id]: x }); neu(); });
   }
   else if (d.konto === 'premium') premiumBlatt();
+  else if ('einloesen' in d) {
+    const f = blatt.querySelector('[name=geschenk]'); if (!f.value.trim()) return f.focus();
+    k.disabled = true; try { kPrem = await db.loeseEin(f.value); kGeschenk = false; kontoBlatt('premium'); $('.binnen').scrollTop = 0; $('#titel').focus(); toast(T`Premium ist an`); } catch (e) { k.disabled = false; toast(codeFehler(e)); }
+  }
+  else if ('gneu' in d) versuch(k, async () => { gCode = (await db.schenke(gTage)).code; if (kSeite === 'geschenke') { kontoBlatt('geschenke'); $('.codebox').scrollIntoView({ block: 'center' }); } }, T`Das hat nicht geklappt.`);
+  else if ('gkopier' in d) navigator.clipboard.writeText(codeText(gCode)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
+  else if ('gzurueck' in d) { if (sicher(k, T`Wirklich zurückziehen? Nochmal tippen`)) versuch(k, async () => { await db.schenkeZurueck(); gCode = null; kontoBlatt('geschenke'); toast(T`Offene Codes gelten nicht mehr`); }, T`Das hat nicht geklappt.`); }
   else if ('nachsehen' in d) { k.disabled = true; await nachKauf(); }
   else if ('bestellen' in d) { W = { email: '', alter: false, ...W, plan: blatt.querySelector('[name=plan]:checked').value }; kontoBlatt('bestellen'); $('#titel').focus(); }
   else if ('kaufen' in d) { k.disabled = true; try { await bestelle(); } catch (e) { toast(kaufFehler(e)); if (['preis', 'schon da'].includes(e.message)) premiumBlatt(); else k.disabled = false; } }
-  else if ('konto' in d) { kCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
+  else if ('konto' in d) { kCode = gCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
   else if ('kopier' in d) navigator.clipboard.writeText(codeText(S.code)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
   else if ('weiter' in d) { S.code = null; app.innerHTML = ''; male(); }
   else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Deine anderen Wege gehen weiterhin.`);
@@ -1730,7 +1776,7 @@ app.addEventListener('contextmenu', ev => { if (ev.target.closest('[data-e]')) e
 // Mikrofon halten wie bei Sprachnachrichten. Kurz angetippt läuft die Aufnahme weiter, bis zum nächsten Antippen
 app.addEventListener('pointerdown', ev => {
   if (!ev.target.closest('[data-reden]')) return; frisch = false;
-  if (ev.button || rede || !kannTon || !freiAn()) return;
+  if (ev.button || rede || !kannTon || !freiAn() || uebrig('erzaehlen') < 1) return;
   frisch = true; druck = { seit: Date.now(), x: ev.clientX, y: ev.clientY }; redeAn(true);
 });
 const losgelassen = fertig => { const d = druck; druck = null; if (!d || !rede) return; if (fertig && rede.phase === 'hoert' && Date.now() - d.seit > 400) redeFertig(); else if (rede.haelt) { rede.haelt = false; zeigeRede(); } };

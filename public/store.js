@@ -4,7 +4,7 @@
 // und wird nicht mehr angefasst, alles Neue steht in W. Beides zusammen ist der einzige Bestand, darum darf dort nichts verfallen
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
-  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', RAEUMEN = 2, hoerer = new Set();
+  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', TIPPS = 'tide-tipps', RAEUMEN = 2, hoerer = new Set();
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
@@ -18,6 +18,8 @@ window.Konto = (() => {
     if (ich?.id) kopf['x-ich'] = ich.id; // Der Server lehnt ab, wenn inzwischen jemand anderes angemeldet ist
     const r = await fetch('/api' + pfad, { method: m, headers: kopf, body: body && JSON.stringify(body), signal: AbortSignal.timeout(ms) });
     const o = await r.json().catch(() => ({}));
+    // Was von der KI noch übrig ist, steht in jeder Antwort dazu
+    if (o.ki && ich && kopf['x-ich'] === ich.id) { ich = { ...ich, ki: o.ki }; merke(ICH, ich); }
     if (!r.ok) throw Object.assign(new Error(o.fehler || 'server'), { status: r.status });
     return o;
   }
@@ -60,7 +62,7 @@ window.Konto = (() => {
   // Immer nur ein Abgleich gleichzeitig, auch über mehrere Fenster
   const einzeln = f => navigator.locks ? navigator.locks.request('symptide-abgleich', f) : f();
   // Abgemeldet: Die Kopie verschwindet, Ungesendetes bleibt verdeckt liegen, bis dieselbe Person wieder da ist
-  const sperre = () => { docs = {}; frisch = false; weg(KOPIE); merke(ZU, 1); };
+  const sperre = () => { docs = {}; frisch = false; weg(KOPIE); weg(TIPPS); merke(ZU, 1); };
   const versuch = () => laeuft ??= einzeln(abgleich).finally(() => { laeuft = null; });
   const zu = e => e.status === 401 || e.status === 409;
   // Bleibt etwas liegen, kommt von selbst ein neuer Versuch: nach 3 Sekunden, dann immer seltener bis einmal pro Minute
@@ -85,7 +87,7 @@ window.Konto = (() => {
     clearTimeout(spaeter); spaeter = setTimeout(() => (laeuft || Promise.resolve()).then(sync, sync), warte);
     return ok;
   }
-  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; lokal = false; [KOPIE, ICH, ZU, SCHLOSS, PUSH, LOKAL, ...schluessel()].forEach(weg); };
+  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; lokal = false; [KOPIE, ICH, ZU, SCHLOSS, PUSH, LOKAL, TIPPS, ...schluessel()].forEach(weg); };
   // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
   const drin = async r => {
     // Was nur hier liegt, darf eine fremde Anmeldung nicht löschen
@@ -155,10 +157,10 @@ window.Konto = (() => {
       if (!lokal) return leere();
       // Nur hier vorhanden: bleibt da, gehört danach aber zu keinem Konto mehr
       for (const { k, ich: _, ...x } of wartet()) if (k) merke(k, x);
-      ich = null; [ICH, SCHLOSS].forEach(weg); melde();
+      ich = null; [ICH, SCHLOSS, TIPPS].forEach(weg); melde();
     },
     // Ohne Konto loslegen. Was eine andere Person hier noch nicht gesendet hat, bleibt verdeckt liegen
-    ohneKonto() { ich = null; docs = {}; werdeLokal(); [ICH, KOPIE, ZU, SCHLOSS].forEach(weg); wartet().forEach(setze); melde(); },
+    ohneKonto() { ich = null; docs = {}; werdeLokal(); [ICH, KOPIE, ZU, SCHLOSS, TIPPS].forEach(weg); wartet().forEach(setze); melde(); },
     // Bestandteile einer Mahlzeit als { teile: [...] }
     zerlege: (text, sprache) => ruf('POST', '/mahlzeit', { text, sprache }, 10000),
     // Aufnahme als Base64 in Text, als { text }
@@ -167,6 +169,11 @@ window.Konto = (() => {
     verstehe: (text, sprache) => ruf('POST', '/frei', { text, sprache }, 25000),
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: (zeilen, sprache) => ruf('POST', '/empfehlungen', { zeilen, sprache }, 20000),
+    // Die letzten Empfehlungen zum Nachlesen, nur auf diesem Gerät. null löscht sie
+    merkeTipps: x => { x ? merke(TIPPS, { ...x, ich: ich?.id }) : weg(TIPPS); },
+    tipps: sprache => { const x = lies(TIPPS, null); return x && x.ich === ich?.id && x.sprache === sprache ? x : null; },
+    // Geschenkcode einlösen, liefert den neuen Stand. Erstellen und Zurückziehen darf nur der Betreiber
+    loeseEin: code => ruf('POST', '/premium/code', { code }), schenke: tage => ruf('POST', '/geschenke', { tage }), schenkeZurueck: () => ruf('DELETE', '/geschenke', {}),
     // Premium: Stand, bestellen (führt zu Mollie, liefert { url }) und nach der Rückkehr nachsehen, ob die Zahlung da ist
     premium: () => ruf('GET', '/premium'), kaufe: x => ruf('POST', '/premium/kaufen', x, 25000), pruefeKauf: () => ruf('POST', '/premium/pruefen', {}, 25000),
     // Mitteilungen: öffentlicher Schlüssel des Servers als { k }, dieses Gerät an- und abmelden

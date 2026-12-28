@@ -1,6 +1,6 @@
 // Bedingungen und Widerrufsbelehrung für Premium. Dieselben Worte stehen in der App vor dem Kauf und in der Bestätigung per Mail
 // (src/premium.js), darum gibt es sie nur hier. ENTWURF, nicht anwaltlich geprüft: Vor dem ersten Verkauf muss das jemand mit Fachkenntnis lesen.
-// a: Anbieter { name, strasse, ort, mail }, p: Preise { monat, jahr } wie '2.99'. Liefert Abschnitte als [Überschrift, Text]
+// a: Anbieter { name, strasse, ort, mail }, p: Preise { monat, jahr } wie '2.99', alles: Anfragen an die KI, die am Tag höchstens gehen. Liefert Abschnitte als [Überschrift, Text]
 globalThis.Bedingungen = {
   geld: (x, en) => en ? `€${x}` : `${String(x).replace('.', ',')} €`,
   preis: (plan, p, en) => { const g = globalThis.Bedingungen.geld(p[plan], en); return plan === 'monat' ? (en ? `${g} per month` : `${g} im Monat`) : en ? `${g} once for 12 months` : `${g} einmal für 12 Monate`; },
@@ -8,11 +8,11 @@ globalThis.Bedingungen = {
   kurz: (plan, en) => plan === 'monat'
     ? en ? 'Runs from now on and renews every month until you cancel. You can cancel at any time to the end of the paid month.' : 'Läuft ab sofort und verlängert sich jeden Monat, bis du kündigst. Kündigen geht jederzeit zum Ende des bezahlten Monats.'
     : en ? 'Runs from now on for 12 months and then ends by itself. Nothing is charged after that.' : 'Läuft ab sofort 12 Monate und endet dann von selbst. Danach wird nichts mehr abgebucht.',
-  text(a, p, en) {
+  text(a, p, en, alles) {
     const B = globalThis.Bedingungen, wer = `${a.name}, ${a.strasse}, ${a.ort}, ${en ? 'Germany' : 'Deutschland'}, ${en ? 'email' : 'E-Mail'}: ${a.mail}`;
     return en ? [
       ['Provider', wer],
-      ['What you get', 'Premium switches on the AI features: speaking freely, suggestions in the review and splitting up meals. You turn each of them on yourself, meals are covered by your consent. Everything else in Symptide stays free. In pregnancy mode the suggestions are off, also with Premium. The AI can make mistakes and does not replace medical advice.'],
+      ['What you get', `Premium lifts the daily and weekly limits of the AI features: speaking freely, suggestions in the review and splitting up meals. To prevent abuse, up to ${alles} requests a day are possible. You turn on speaking and suggestions yourself, meals are covered by your consent. Everything else in Symptide is free, also without Premium. In pregnancy mode the suggestions are off, also with Premium. The AI can make mistakes and does not replace medical advice.`],
       ['Price and payment', `${B.preis('monat', p, en)} or ${B.preis('jahr', p, en)}. These are total prices. No VAT is charged under § 19 UStG (small business rule). You pay through Mollie.`],
       ['Contract', 'With “Order with obligation to pay” you make a binding offer. The contract is concluded once your payment has arrived, and Premium starts right away. You then get a confirmation by email with this text. Symptide does not store the text of your contract separately. The contract languages are German and English. You have to be at least 18.'],
       ['Term and cancellation', 'The monthly subscription runs for one month at a time and renews by one month until you cancel. You can cancel at any time to the end of the paid month. The 12 months end by themselves. Cancel in the app under “Cancel contracts here”, no sign-in needed, or by email. The right to cancel for good cause stays.'],
@@ -22,7 +22,7 @@ globalThis.Bedingungen = {
       ['Withdrawal form', `If you want to withdraw from the contract, fill in this form and send it back.\nTo ${wer}:\nI hereby withdraw from the contract I concluded for Symptide Premium.\nOrdered on:\nName:\nAddress:\nDate:\nSignature (only on paper):`],
     ] : [
       ['Anbieter', wer],
-      ['Was du bekommst', 'Premium schaltet die KI-Funktionen frei: frei sprechen, Empfehlungen im Rückblick und das Zerlegen von Mahlzeiten. Sprechen und Empfehlungen schaltest du selbst ein, die Mahlzeiten deckt deine Einwilligung ab. Alles andere in Symptide bleibt kostenlos. Im Schwangerschaftsmodus sind die Empfehlungen aus, auch mit Premium. Die KI kann sich irren und ersetzt keinen ärztlichen Rat.'],
+      ['Was du bekommst', `Premium hebt die Grenzen je Tag und Woche bei den KI-Funktionen auf: frei erzählen, Empfehlungen im Rückblick und das Trennen von Mahlzeiten. Gegen Missbrauch sind höchstens ${alles} Anfragen am Tag möglich. Erzählen und Empfehlungen schaltest du selbst ein, die Mahlzeiten deckt deine Einwilligung ab. Alles andere in Symptide ist kostenlos, auch ohne Premium. Im Schwangerschaftsmodus sind die Empfehlungen aus, auch mit Premium. Die KI kann sich irren und ersetzt keinen ärztlichen Rat.`],
       ['Preis und Zahlung', `${B.preis('monat', p, en)} oder ${B.preis('jahr', p, en)}. Das sind Gesamtpreise. Nach § 19 UStG (Kleinunternehmerregelung) wird keine Umsatzsteuer berechnet. Du zahlst über Mollie.`],
       ['Vertrag', 'Mit „Zahlungspflichtig bestellen“ gibst du ein verbindliches Angebot ab. Der Vertrag kommt zustande, sobald deine Zahlung da ist, und Premium beginnt sofort. Danach bekommst du eine Bestätigung per E-Mail mit diesem Text. Symptide speichert den Vertragstext nicht einzeln. Vertragssprachen sind Deutsch und Englisch. Du musst mindestens 18 sein.'],
       ['Laufzeit und Kündigung', 'Das Monatsabo läuft jeweils einen Monat und verlängert sich um einen Monat, bis du kündigst. Kündigen kannst du jederzeit zum Ende des bezahlten Monats. Die 12 Monate enden von selbst. Kündigen geht in der App unter „Verträge hier kündigen“, ohne Anmeldung, oder per E-Mail. Das Recht zur Kündigung aus wichtigem Grund bleibt.'],

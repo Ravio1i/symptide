@@ -24,4 +24,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0018](0018-einwilligung-und-kontoloeschung.md) | Nothing is stored without explicit consent, withdrawing it deletes the account | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
 | [0019](0019-webseite-im-repo.md) | The website lives in this repository, name and address only come in during the deployment | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
 | [0020](0020-ohne-einwilligung-nur-auf-dem-geraet.md) | Without consent entries stay on the device, the app also works without an account | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
-| [0021](0021-premium-fuer-die-ki.md) | The AI is part of Premium, sold through Mollie. Replaces 0005 once accepted | Proposed | [#3](https://github.com/trashures/symptide/issues/3) |
+| [0021](0021-premium-fuer-die-ki.md) | Small amounts of AI are free, Premium lifts the limits, sold through Mollie or given as a code. Replaces 0005 once accepted | Proposed | [#3](https://github.com/trashures/symptide/issues/3) |

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { plus, verbuche, raeume, kuendige, status, darf, WIDERRUF } from '../src/premium.js';
+import { plus, verbuche, raeume, kuendige, status, voll, WIDERRUF } from '../src/premium.js';
 import { hash } from '../src/anmeldung.js';
 import { FASSUNG } from '../src/fassung.js';
 import { d1 } from './hilfe/d1.mjs';
@@ -35,7 +35,7 @@ function mollie() {
 }
 async function aufbau(mehr = {}) {
   const m = mollie(), mails = [], z = { mailOk: true };
-  const env = { DB: d1(), PREMIUM: '1', PREMIUM_MONAT: '2.99', PREMIUM_JAHR: '24.99', MOLLIE_KEY: 'test_schluessel', ANBIETER, AUTH_SECRET: 'x'.repeat(40), SCW_SECRET_KEY: 's', SCW_PROJECT_ID: 'p', MAIL_FROM: 'code@example.com', AI: { run: async () => ({ response: 'Pasta' }) },
+  const env = { DB: d1(), PREMIUM: '1', PREMIUM_MONAT: '2.99', PREMIUM_JAHR: '24.99', MOLLIE_KEY: 'test_schluessel', ANBIETER, KI_GRENZEN: '{"tage":0,"mahlzeit":0}', AUTH_SECRET: 'x'.repeat(40), SCW_SECRET_KEY: 's', SCW_PROJECT_ID: 'p', MAIL_FROM: 'code@example.com', AI: { run: async () => ({ response: 'Pasta' }) },
     HOLE: async (u, o) => { if (u.includes('scaleway')) { if (z.mailOk) mails.push(JSON.parse(o.body)); return new Response('{}', { status: z.mailOk ? 200 : 500 }); } return m.hol(u, o); }, ...mehr };
   const sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
   const ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json() }; };
@@ -47,7 +47,7 @@ async function aufbau(mehr = {}) {
     await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }, s); return s;
   };
   await ruf('GET /all'); const alt = await person('alt', 'AAAA');
-  if (!Object.keys(mehr).length) await darf(env, 'alt'); // Premium geht an, alt war schon da
+  await voll(env, 'alt'); // Premium geht an, alt war schon da
   const neu = await person('neu', 'BBBB'), kaufe = (plan, s = neu, x = {}) => ruf('POST /premium/kaufen', { plan, email: MAIL, alter: true, preis: { monat: '2.99', jahr: '24.99' }[plan], ...x }, s);
   // Bestellt, bezahlt und meldet. Liefert die Zeile
   const fertig = async (plan, s) => { assert.equal((await kaufe(plan, s)).st, 200); const k = sql('SELECT * FROM kaeufe ORDER BY rowid DESC')[0]; m.zahle(k.zahlung); assert.equal(await meldung(k.zahlung), 200); return sql('SELECT * FROM kaeufe WHERE id=?', k.id)[0]; };
@@ -58,14 +58,14 @@ test('Solange nicht alles eingerichtet ist, bleibt die KI für alle offen und ni
   for (const mehr of [{ PREMIUM: undefined }, { MOLLIE_KEY: '' }, { PREMIUM_JAHR: '24,99' }, { ANBIETER: 'Test' }, { SCW_SECRET_KEY: '' }]) {
     const a = await aufbau(mehr);
     assert.equal(await a.ki(a.neu), 200); assert.equal((await a.kaufe('monat')).st, 503);
-    assert.ok(!('premium' in (await a.ruf('GET /all', null, a.neu)).o.ich)); assert.equal((await a.ruf('GET /premium', null, a.neu)).o.kaufbar, false);
+    assert.ok(!('ki' in (await a.ruf('GET /all', null, a.neu)).o.ich)); assert.equal(a.sql('SELECT * FROM ki_nutzung').length, 0); assert.equal((await a.ruf('GET /premium', null, a.neu)).o.kaufbar, false);
   }
 });
-test('Wer schon da war, behält die KI. Neue brauchen Premium, für jeden Weg zur KI', async () => {
+test('Wer schon da war, behält die KI ohne Grenzen. Neue haben sie, und ohne Rest sagt der Server das', async () => {
   const a = await aufbau();
   assert.equal(await a.ki(a.alt), 200); assert.equal((await a.kaufe('monat', a.alt)).st, 409);
-  for (const weg of ['POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen']) { const r = await a.ruf(weg, { text: 'Pasta' }, a.neu); assert.deepEqual([r.st, r.o.fehler], [402, 'premium'], weg); }
-  assert.deepEqual([(await a.ruf('GET /all', null, a.alt)).o.ich.premium, (await a.ruf('GET /all', null, a.neu)).o.ich.premium], [true, false]);
+  const r = await a.ruf('POST /mahlzeit', { text: 'Pasta' }, a.neu); assert.deepEqual([r.st, r.o.fehler, r.o.ki.stufe, r.o.ki.rest.mahlzeit], [402, 'grenze', 'basis', 0]);
+  assert.deepEqual([(await a.ruf('GET /all', null, a.alt)).o.ich.ki.stufe, (await a.ruf('GET /all', null, a.neu)).o.ich.ki.stufe], ['voll', 'basis']);
   assert.equal((await a.ruf('PUT /doc', { path: 'log/x', data: { kind: 'essen' } }, a.neu)).st, 200); // Eintragen bleibt kostenlos
 });
 test('Bestellen: nur mit Einwilligung, Alter und dem gezeigten Preis', async () => {
@@ -90,14 +90,14 @@ test('12 Monate: Erst die bezahlte Zahlung schaltet frei, einmal, ohne Abo', asy
   const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL);
   for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x), x);
   assert.equal(a.sql('SELECT mail FROM kaeufe')[0].mail, null);
-  assert.equal(await darf(a.env, 'neu', bis + 1), false); assert.equal((await a.kaufe('jahr')).st, 409);
+  assert.equal(await voll(a.env, 'neu', bis + 1), false); assert.equal((await a.kaufe('jahr')).st, 409);
   assert.equal((await status(a.env, 'neu', bis - 20 * TAG)).kaufbar, true);
 });
 test('Monatsabo: Mollie bucht ab dem nächsten Monat, jede Zahlung verlängert, ohne Zahlung ist nach der Kulanz Schluss', async () => {
   const a = await aufbau(), k = await a.fertig('monat'), [abo] = Object.values(a.m.abos);
   assert.deepEqual([abo.interval, abo.startDate, abo.amount.value, k.abo], ['1 month', new Date(k.bis).toISOString().slice(0, 10), '2.99', abo.id]);
   await a.meldung(k.zahlung); assert.equal(Object.keys(a.m.abos).length, 1);
-  assert.deepEqual([await darf(a.env, 'neu', k.bis + 9 * TAG), await darf(a.env, 'neu', k.bis + 11 * TAG)], [true, false]);
+  assert.deepEqual([await voll(a.env, 'neu', k.bis + 9 * TAG), await voll(a.env, 'neu', k.bis + 11 * TAG)], [true, false]);
   const id = a.m.bucht(abo, k.bis); await a.meldung(id); assert.equal(a.sql('SELECT bis FROM kaeufe')[0].bis, k.bis);
   a.m.zahle(id); await a.meldung(id); await a.meldung(id); assert.equal(a.sql('SELECT bis FROM kaeufe')[0].bis, plus(k.bis, 1));
   a.m.zahlungen[id].amountChargedBack = { value: '2.99' }; await a.meldung(id); assert.equal(await a.ki(a.neu), 402); // zurückgebucht
@@ -123,7 +123,7 @@ test('Kündigen ohne Anmeldung mit Nummer oder Adresse, Premium bleibt bis zum E
     const a = await aufbau(), k = await a.fertig('monat'), r = await a.ruf('POST /kuendigen', { art: 'ordentlich', name: 'Test', ...wie(k) });
     assert.equal(r.st, 200); assert.ok(Date.parse(r.o.eingang)); assert.match(a.mails.at(-1).text, /ist gekündigt und endet am/);
     await raeume(a.env); assert.equal(Object.values(a.m.abos)[0].status, 'canceled'); assert.equal(await a.ki(a.neu), 200);
-    assert.equal(await darf(a.env, 'neu', k.bis + 1), false);
+    assert.equal(await voll(a.env, 'neu', k.bis + 1), false);
   }
 });
 test('Kündigen verrät nicht, ob es einen Vertrag gibt. Was ein Mensch prüfen muss, geht an den Betreiber', async () => {
