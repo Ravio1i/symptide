@@ -18,6 +18,11 @@ test('Gedrehte Seiten: jede Art steht auf genau einer Seite, links oder rechts',
   assert.deepEqual(wo({ kind: 'sex', schutz: 'ja' }), ['', '', '']);
   assert.equal(D.ort({ kind: 'essen', name: 'Apfel' }, 0), null);
 });
+test('Langes Halten öffnet Einträge, nur nicht die Stimmung', () => {
+  for (const kind of ['symptom', 'stuhl', 'essen', 'med', 'sex', 'unslip', 'erledigt']) assert.equal(D.haltbar({ kind }), true, kind);
+  assert.equal(D.haltbar({ kind: 'stimmung', level: 4 }), false);
+  assert.equal(D.haltbar(undefined), false); // Eintrag inzwischen gelöscht
+});
 test('Die Köpfe der Seiten gibt es auch auf Englisch', () => {
   assert.equal(D.seiten.length, 4);
   for (const k of D.seiten.flatMap(s => s.slice(0, 2))) assert.ok(Object.hasOwn(EN.texte, k), k);

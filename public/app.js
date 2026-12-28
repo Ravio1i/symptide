@@ -1856,10 +1856,10 @@ addEventListener('click', async ev => {
   }
 });
 addEventListener('submit', ev => ev.preventDefault());
-// Langer Druck auf einen Eintrag öffnet das Bearbeiten
+// Langer Druck auf einen Eintrag öffnet das Bearbeiten, außer bei der Stimmung. Sie klappt nur beim Antippen auf, der Stift steht dann daneben
 let start = null;
 app.addEventListener('pointerdown', ev => {
-  const e = ev.target.closest('[data-e]'); lief = false; if (!e || ev.button) return;
+  const e = ev.target.closest('[data-e]'); lief = false; if (!e || ev.button || !D.haltbar(log().find(x => x.id === e.dataset.e))) return;
   start = [ev.clientX, ev.clientY]; e.classList.add('halt');
   halten = setTimeout(() => { lief = true; navigator.vibrate?.(12); e.classList.remove('halt'); bearbeite(e.dataset.e); }, 480);
 });

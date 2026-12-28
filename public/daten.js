@@ -36,6 +36,8 @@ globalThis.DATEN = {
     e.kind === 'essen' ? (e.art === 'Getränk' ? 'g' : 'k') : '',
     e.kind === 'med' ? 'k' : e.kind === 'stuhl' ? 'g' : '',
     e.kind === 'stimmung' ? 'k' : e.kind === 'symptom' && e.side === 'g' ? 'g' : ''][n],
+  // Welche Einträge der Timeline langes Halten öffnet. Die Stimmung ist das Gesamtgefühl und steht für sich
+  haltbar: e => !!e && e.kind !== 'stimmung',
   // Aufruhr: Wie sehr ein Tag aufgewühlt war, bestimmt die Höhe seiner Welle, in der Fahrt wie in der Timeline.
   // Gefühle aus dieser Liste wühlen nicht auf
   ruhig: ['Gut gelaunt'],
