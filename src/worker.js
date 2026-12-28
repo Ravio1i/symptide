@@ -379,8 +379,10 @@ async function api(req, env) {
   const body = req.method === 'GET' ? {} : await req.json().catch(() => null) || {};
 
   // Ohne Anmeldung erreichbar, darum gebremst
-  if (['POST /code', 'POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email', 'POST /kuendigen'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
+  if (['POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email', 'POST /kuendigen'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
   if (weg === 'POST /code') {
+    // Eigener Topf, damit das Raten von Codes die anderen Wege und das Kündigen nicht mit ausbremst
+    if (env.BREMSE && !(await env.BREMSE.limit({ key: 'code-' + ip })).success) return json({ fehler: 'zu oft' }, 429);
     const wer = await werHat(db, String(body.code || '').toUpperCase().replace(/[^A-Z2-9]/g, ''));
     return wer ? neueSitzung(db, wer) : json({ fehler: 'code' }, 401);
   }
@@ -389,8 +391,8 @@ async function api(req, env) {
     const wer = await pruefePasskey(db, body, url).catch(() => null);
     return wer ? neueSitzung(db, wer) : json({ fehler: 'passkey' }, 401);
   }
-  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt der Passkey, der Zugangscode nur, solange noch jemand einen hat
-  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env), ...(await gibtCodes(db) && { zugangscode: true }), ...(Premium.kuendbar(env) && { kuendbar: true }) });
+  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt der Passkey, der Zugangscode nur, solange noch jemand einen hat. Klappt das Nachsehen nicht, bleiben die anderen Wege
+  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env), ...(await gibtCodes(db).catch(() => false) && { zugangscode: true }), ...(Premium.kuendbar(env) && { kuendbar: true }) });
   if (weg === 'POST /auth/email/start') return json(await mailStart(env, body, ip));
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
   // Kündigen und widerrufen muss ohne Anmeldung gehen (§§ 312k, 356a BGB)
