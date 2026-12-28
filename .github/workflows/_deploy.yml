@@ -91,15 +91,17 @@ jobs:
         run: '"$SKRIPTE/stand.sh" "$ZIEL" "$VERSION"'
 
       # Vor der App, damit die Datenschutzerklärung nie hinter ihr zurückliegt. Versionen bis v0.5.0 haben noch keine Webseite
+      # Nur mit einem Release. Auf Dev gibt es keine Webseite (ADR-0019)
       - name: Webseite deployen
+        if: env.ZIEL == 'prod'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           IMPRESSUM: ${{ secrets.IMPRESSUM }}
         run: |
           [ -d website ] || { echo "Diese Version hat noch keine Webseite, die laufende bleibt"; exit 0; }
-          node "$SKRIPTE/webseite.mjs" "$ZIEL" "$VERSION"
-          npx --no-install wrangler deploy --config wrangler.website.jsonc --env="$UMGEBUNG" --message "$VERSION"
-          "$SKRIPTE/webseite-test.sh" "https://website${UMGEBUNG:+-$UMGEBUNG}.symptide.workers.dev" "$VERSION"
+          node "$SKRIPTE/webseite.mjs" "$VERSION"
+          npx --no-install wrangler deploy --config wrangler.website.jsonc --message "$VERSION"
+          "$SKRIPTE/webseite-test.sh" https://get.sympti.de "$VERSION"
 
       - name: Worker deployen
         env:

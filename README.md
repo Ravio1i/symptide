@@ -49,7 +49,7 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 
 ### Website
 
-- `website/` is deployed together with the app and before it: every merge to `main` to https://website-dev.symptide.workers.dev, a release to https://get.sympti.de. So the privacy policy never lags behind the app. If the app stores something new or uses another service, change `website/datenschutz/` in the same pull request
+- `website/` goes to https://get.sympti.de with every release, together with the app and before it. There is no dev version, look at changes locally with the preview below. So the privacy policy never lags behind the app. If the app stores something new or uses another service, change `website/datenschutz/` in the same pull request
 - Name, address and contact are only placeholders here (`{{NAME}}`, `{{STRASSE}}`, `{{ORT}}`, `{{MAIL}}`). `deploy/webseite.mjs` fills them in during the deployment from the repository secret `IMPRESSUM` and stops if anything is missing. Never deploy the site by hand
 - No statements about diagnosis, treatment or medical effect while #6 is open, and no planned feature as if it existed
 - The top shows the same picture as the app before signing in. `public/start.js` exists only once, `deploy/webseite.mjs` copies it into `website/` during the deployment, `website/seite.js` lets the moon follow the scrolling
@@ -92,7 +92,7 @@ To stop selling, delete `PREMIUM`, not `MOLLIE_KEY`: cancelling, withdrawing and
 
 Already done, listed here in case it has to be set up again:
 
-1. Databases and the Workers `dev`, `app`, `website-dev` and `website`, created empty because the token below may only change Workers, without a repository connected under Settings > Builds. Only the workflows deploy
+1. Databases and the Workers `dev`, `app` and `website`, created empty because the token below may only change Workers, without a repository connected under Settings > Builds. Only the workflows deploy
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
 3. Custom domains `app.sympti.de` on the Worker `app`, `dev.sympti.de` on the Worker `dev` and `get.sympti.de` on the Worker `website`: Settings > Domains & Routes > Add > Custom domain. They are not in `wrangler.jsonc`, so the token needs no access to the domain, and deployments leave them alone
 4. Repository secret `IMPRESSUM`, exactly four lines: name, street with number, postcode with town, email address. `gh secret set IMPRESSUM --repo trashures/symptide` reads them from the input

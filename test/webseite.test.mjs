@@ -23,17 +23,16 @@ test('Im Repo stehen Name und Anschrift nur als Platzhalter', () => {
 
 test('Der Deploy setzt die Angaben ein, auch mit Sonderzeichen', () => {
   const z = kopie();
-  fertig(z, 'prod', '1.2.3', TEST.replace('Test Person', 'Test & <Person>'));
+  fertig(z, '1.2.3', TEST.replace('Test Person', 'Test & <Person>'));
   for (const n of seiten) assert.doesNotMatch(lies(z, n), /\{\{/, n);
   assert.match(lies(z, 'impressum/index.html'), /Test &#38; &#60;Person&#62;<br>\s*Testweg 1<br>\s*12345 Teststadt<br>/);
   assert.match(lies(z, 'datenschutz/index.html'), /href="mailto:test@example\.com"/);
   assert.equal(JSON.parse(lies(z, 'version.json')).version, '1.2.3');
-  assert.doesNotMatch(lies(z, '_headers'), /noindex/);
 });
 
 test('Oben läuft dasselbe Startbild wie in der App, in denselben Farben', async () => {
   const z = kopie(), seite = lies(ordner, 'seite.js');
-  fertig(z, 'prod', '1.2.3', TEST);
+  fertig(z, '1.2.3', TEST);
   assert.equal(lies(z, 'start.js'), lies(wurzel, 'public/start.js'));
   await import('../public/daten.js');
   const farben = [...lies(ordner, 'farben.js').matchAll(/#[0-9A-F]{6}/g)].map(x => x[0]);
@@ -41,17 +40,19 @@ test('Oben läuft dasselbe Startbild wie in der App, in denselben Farben', async
   assert.doesNotMatch(seite + lies(ordner, 'farben.js'), /fetch\(|cookie|localStorage|sendBeacon|https?:/);
 });
 
-test('Dev steht in keiner Suchmaschine', () => {
-  const z = kopie();
-  fertig(z, 'dev', '1.2.3-dev+abc', TEST);
-  assert.match(lies(z, '_headers'), /^ {2}X-Robots-Tag: noindex$/m);
+test('Die Webseite gibt es nur auf Prod und nur unter sympti.de, dort prüft sie der Deploy', () => {
+  const w = lies(wurzel, 'wrangler.website.jsonc');
+  assert.match(w, /"workers_dev": false/); assert.doesNotMatch(w, /"env"|"workers_dev": true/);
+  const schritt = lies(wurzel, '.github/workflows/_deploy.yml').split('- name: ').find(x => x.startsWith('Webseite deployen'));
+  assert.match(schritt, /^ +if: env\.ZIEL == 'prod'$/m);
+  assert.ok(schritt.includes('webseite-test.sh" https://get.sympti.de "$VERSION"'));
 });
 
 test('Ohne vollständige Angaben bricht der Deploy ab und verrät keinen Wert', () => {
   for (const roh of [undefined, '', 'Test Person\nTestweg 1\n12345 Teststadt']) assert.throws(() => angaben(roh), /vier Zeilen/);
   const falsch = TEST.replace('12345 ', '');
   assert.throws(() => angaben(falsch), /Zeile 3/);
-  const r = spawnSync(process.execPath, [join(wurzel, 'deploy/webseite.mjs'), 'prod', '1.2.3', kopie()], { env: { ...process.env, IMPRESSUM: falsch }, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [join(wurzel, 'deploy/webseite.mjs'), '1.2.3', kopie()], { env: { ...process.env, IMPRESSUM: falsch }, encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.doesNotMatch(r.stdout + r.stderr, /Person|Testweg|Teststadt|example/);
 });
