@@ -616,3 +616,7 @@ details[open] summary{margin-bottom:6px}
 .reste li{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:baseline;font-size:14px;line-height:1.4}
 .reste b{flex:1;font-size:14px}
 .reste .cap{width:100%}
+#vollwarn{position:relative;z-index:2;margin:0 24px 8px;padding:12px 14px;border-radius:18px;background:color-mix(in srgb,var(--bg) 88%,#fff);border:1px solid var(--ac);display:flex;flex-direction:column;gap:8px}
+#vollwarn[hidden]{display:none}
+#vollwarn p{margin:0}
+#vollwarn .reihe{display:flex;flex-wrap:wrap;gap:8px}
