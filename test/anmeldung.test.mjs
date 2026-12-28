@@ -54,6 +54,18 @@ test('Code per Mail: neues Konto, danach dasselbe, Betreff ohne den Namen der Ap
   assert.deepEqual([a.st, b.st], [200, 200]); assert.equal(await wer(a.s), await wer(b.s)); assert.equal(sql('SELECT * FROM personen').length, 1);
   assert.match(mails[0].subject, /^Dein Code: \d{6}$/); assert.deepEqual(mails[0].to, [{ email: MAIL }]);
 });
+test('Code per Mail: als Text und gestaltet, auf Deutsch und Englisch, ohne etwas nachzuladen', async () => {
+  const { mails, ruf } = await aufbau();
+  for (const [sprache, anfang, frist] of [['de', 'Dein Code zum Anmelden bei Symptide:', 'Er gilt 10 Minuten.'], ['en', 'Your code to sign in to Symptide:', 'It is valid for 10 minutes.']]) {
+    assert.equal((await ruf('POST /auth/email/start', { email: MAIL, sprache })).st, 200);
+    const { subject, text, html } = mails.at(-1), code = subject.match(/\d{6}$/)[0];
+    assert.ok(text.startsWith(`${anfang} ${code}\n\n${frist}`), text); assert.ok(!text.includes('<'));
+    assert.ok(html.includes(`<html lang="${sprache}">`)); for (const x of [anfang, frist]) assert.ok(html.includes(x), x);
+    assert.equal(html.split(`>${code}<`).length, 2); // ein Stück Text, so lässt er sich kopieren
+    // Kein Zählpixel, kein Link, keine fremde Schrift, und die Adresse steht nur im Umschlag
+    assert.doesNotMatch(html, /https?:|\/\/|url\(|src=|href=|<(img|link|script|style|a)\b/i); assert.ok(!html.includes(MAIL));
+  }
+});
 test('Adresse und Kennung stehen nirgends im Klartext in der Datenbank', async () => {
   const { perMail, ueber, code, sql } = await aufbau();
   await perMail(MAIL); await ueber('google'); await ueber('apple', { email: ANDERE }); await code(MAIL);
