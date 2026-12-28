@@ -45,11 +45,14 @@ window.Anmelden = (() => {
       mail: () => `<p class="body">${T`Der Code ist unterwegs an ${E(email)}. Er gilt zehn Minuten.`}</p><label class="lab" for="mailcode">${T`Code aus der Mail`}</label><input id="mailcode" class="card feld" inputmode="numeric" autocomplete="one-time-code" maxlength="7">${err}<button class="btn">${verbinden ? T`Verbinden` : T`Anmelden`}</button>${zu}`,
     };
     const geh = (s, fokus = true) => { schritt = s; form.innerHTML = INNEN[s](); if (fokus) form.querySelector('input,button')?.focus(); };
-    let laeuft = false;
+    let laeuft = false, gesendet = '';
     const versuch = async f => {
       if (laeuft) return; laeuft = true;
       const l = [...form.querySelectorAll('button')]; l.forEach(b => { b.disabled = true; }); fehler('');
       try { await f(); } catch (e) { if (e.name !== 'NotAllowedError' && form.querySelector('.err')) fehler(fehlerText(e)); } finally { laeuft = false; l.forEach(b => { b.disabled = false; }); }
+      // Wer den Code verbessert, während der alte noch unterwegs war: Der neue geht danach einmal von selbst ab
+      const c = schritt === 'mail' && form.querySelector('#mailcode'), neu = c ? ziffern(c.value || '') : '';
+      if (neu.length === 6 && neu !== gesendet) ab();
     };
     form.onclick = ev => {
       const k = ev.target.closest('[data-an]'); if (!k) return;
@@ -65,7 +68,7 @@ window.Anmelden = (() => {
       versuch(async () => {
         if (schritt === 'zugangscode') { await Konto.code(wert); return fertig(); }
         if (schritt === 'adresse') { email = wert; challenge = (await Konto.mailStart(wert, Sprachen.ist())).challenge; return geh('mail'); }
-        await (verbinden ? Konto.mailVerbinden(challenge, ziffern(wert)) : Konto.mailLogin(challenge, ziffern(wert))); await fertig();
+        gesendet = ziffern(wert); await (verbinden ? Konto.mailVerbinden(challenge, gesendet) : Konto.mailLogin(challenge, gesendet)); await fertig();
       });
     };
     form.onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); ab(); };
