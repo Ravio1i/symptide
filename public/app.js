@@ -142,9 +142,9 @@ const tippZu = e => {
 const stift = e => `<button type="button" class="rund rahmen stift" data-edit="${E(e.id)}" aria-label="${T`${E(wort(e))} bearbeiten`}">${icon('stift')}</button>`;
 function zeile(e, ab, erst) {
   // Gedreht steht nur die Dimension der Seite links und rechts, alles andere bleibt als Punkt auf der Linie
-  const o = S.seite ? D.ort(e, S.seite) : null;
-  if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
-  const w = S.wahl === e.id, g = o ? o === 'g' : e.side === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = eigen || !!o, lv = eigen && e.level ? ' lv' + +e.level : ''; // Einheiten aus Unslip stehen auf der Körper-Seite
+  const o = S.seite ? D.ort(e, S.seite) : D.vorn(e);
+  if (S.seite && !o) return `<div class="z punkt${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
+  const w = S.wahl === e.id, g = o === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = !!o, lv = eigen && e.level ? ' lv' + +e.level : '';
   const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${e.note || e.tags ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : T`mit Details`}">${icon('notiz')}</span>` : ''}</small>`;
   const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind);
   const kopf = e.kind === 'essen' ? `${e.art ? `<span class="art">${E(T(e.art))}</span>` : ''}<span class="was${e.art ? ' leise' : ''}${e.art || essen(e).length > 1 ? ' zu' : ''}">${E(name)}</span>` : `<span>${E(name)}${e.dose ? ' ' + E(e.dose) : ''}</span>`;
@@ -187,7 +187,7 @@ function fluss(l) {
     je[t].forEach((e, i) => {
       const min = i ? (new Date(e.t) - new Date(je[t][i - 1].t)) / 6e4 : 60;
       const ab = min < 20 ? 0 : min < 75 ? 1 : min < 200 ? 2 : min < 420 ? 3 : 4;
-      h += zeile(e, ab, erst); erst = false; hoch += S.seite && !D.ort(e, S.seite) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? 30 : e.kind === 'stimmung' ? 28 : 26) + [8, 14, 24, 38, 54][ab];
+      h += zeile(e, ab, erst); erst = false; hoch += S.seite && !D.ort(e, S.seite) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || D.vorn(e) ? 30 : 26) + [8, 14, 24, 38, 54][ab];
     });
     if (s_.some(s => p[s].ende === t && s !== t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode endet`}</button>`);
     h += '</div>'; hoehen.push(hoch);

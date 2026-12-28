@@ -18,6 +18,12 @@ test('Gedrehte Seiten: jede Art steht auf genau einer Seite, links oder rechts',
   assert.deepEqual(wo({ kind: 'sex', schutz: 'ja' }), ['', '', '']);
   assert.equal(D.ort({ kind: 'essen', name: 'Apfel' }, 0), null);
 });
+test('Vorn steht die Stimmung bei den Gefühlen, ohne eigene Seite bleibt es in der Mitte', () => {
+  assert.equal(D.vorn({ kind: 'stimmung', level: 4 }), 'g');
+  assert.equal(D.vorn({ kind: 'symptom', side: 'g', name: 'Unruhig' }), 'g');
+  for (const e of [{ kind: 'symptom', side: 'k', name: 'Schwindel' }, { kind: 'stuhl', typ: 4, side: 'k' }, { kind: 'unslip', name: 'Einheit' }]) assert.equal(D.vorn(e), 'k', e.kind);
+  for (const kind of ['essen', 'med', 'sex', 'erledigt']) assert.equal(D.vorn({ kind, name: 'Test' }), '', kind);
+});
 test('Die Köpfe der Seiten gibt es auch auf Englisch', () => {
   assert.equal(D.seiten.length, 4);
   for (const k of D.seiten.flatMap(s => s.slice(0, 2))) assert.ok(Object.hasOwn(EN.texte, k), k);

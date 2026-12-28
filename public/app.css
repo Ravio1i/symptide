@@ -517,6 +517,8 @@ details[open] summary{margin-bottom:6px}
 .tag .ge circle,.chip .ge circle{stroke:none;fill-opacity:.24}
 .tag .ge{width:20px;height:20px;margin-left:-5px}
 .chip .ge{width:20px;height:20px;margin-left:-3px}
+/* Auf dem hellen Chip der Gefühle ginge das Gesicht unter, darum dort auf dunklem Grund */
+.g:not(.wahl) .ge circle{fill:var(--bg);fill-opacity:1}
 .feldkopf{display:flex;align-items:center;justify-content:space-between}
 .feldkopf .c{gap:6px;padding:0 12px 0 9px}
 .mitohr{position:relative;flex:1 1 100%;min-width:0}
