@@ -458,7 +458,7 @@ dialog[open]::backdrop{opacity:1}
 body:has(#blatt.ganz[open]) #app{opacity:0}
 #blatt.ganz{height:100%;max-height:100%;border:0;border-radius:0;background:none;padding-top:env(safe-area-inset-top)}
 #blatt.ganz::backdrop{background:none}
-.ganz .griff,.ganz .bfuss,.ganz .bkopf>[data-zu]:last-child{display:none}
+.ganz .griff,.ganz:not(.konto) .bfuss,.konto .bfuss:empty,.ganz .bkopf>[data-zu]:last-child{display:none}
 .ganz .bkopf{min-height:68px;padding:14px 24px 6px 10px;justify-content:flex-start;gap:2px}
 .ganz .bkopf .h2{font-size:26px;line-height:1.15;letter-spacing:-.03em}
 .ganz .binnen{flex:1;min-height:0;padding:4px 24px calc(24px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
@@ -557,7 +557,6 @@ details[open] summary{margin-bottom:6px}
 .version{margin-top:18px;text-align:center}
 .bkopf .cap{letter-spacing:0;font-weight:500}
 .ez svg{color:var(--mute);width:16px;height:16px}
-.ez .oeffnet{flex:1;height:48px;padding:0;border:0;background:none;display:flex;align-items:center;gap:6px}
 .ez.weg .name{color:#FFB4B4}
 .schalter{position:relative;flex:none;width:44px;height:26px;padding:0;border-radius:13px;border:1.5px solid #9B95C4;background:none;transition:background .2s,border-color .2s}
 .schalter:before{content:"";position:absolute;left:4px;top:4px;width:15px;height:15px;border-radius:50%;background:var(--mute);transition:.2s}
@@ -569,6 +568,15 @@ details[open] summary{margin-bottom:6px}
 .priv{display:flex;flex-direction:column;gap:8px;padding:2px 14px 0}
 .priv>*{margin:0}
 .priv .lab{color:#fff}
+
+/* Profil: füllt den Bildschirm, Kategorien mit kleiner Überschrift. Das Meer ruht, damit die Zeilen gut lesbar bleiben */
+body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
+.ganz.konto .bkopf .h2{font-size:23px;overflow-wrap:anywhere}
+.ganz.konto .bkopf .ich{margin:0}
+.ganz.konto .binnen{gap:20px;padding-top:10px}
+.konto .binnen:has(+.bfuss:not(:empty)){padding-bottom:24px}
+.kat{display:flex;flex-direction:column;gap:7px}
+.kat .lab{margin:0;padding-left:14px}
 
 /* Eintragen: gleich hohes Blatt, damit beim Wechseln nichts springt. Unten die Ablage mit den Stärken, fest über dem Knopf */
 #blatt.neu{height:700px}
