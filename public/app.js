@@ -1490,11 +1490,31 @@ function rueckBlatt(art = R?.art || 'woche') {
   const vor = woche ? '' : `<div class="gr"><h3 class="h3">${T`Oft in der Woche vor der Periode`}</h3>${b.vor.length ? `<ul class="rliste">${b.vor.map(x => `<li><span class="wer"><b>${E(nenne(x.name))}</b></span><span class="tropfen" aria-hidden="true">${x.da.map(d => `<i${d ? ' class="on"' : ''}>${icon('tropfen')}</i>`).join('')}</span><span class="num">${T`${x.zahl} von ${r.zyklen}`}<span class="vh"> ${T`Zyklen`}</span></span></li>`).join('')}</ul><p class="cap">${T`Ein Tropfen je Zyklus.`}</p>` : `<p class="cap">${r.zyklen < 2 ? T`Dafür fehlen noch Einträge. Es braucht die Woche vor der Periode aus mindestens zwei Zyklen.` : T`In der Woche vor der Periode wiederholt sich bisher nichts.`}</p>`}</div>`;
   const pos = $('.binnen')?.scrollTop || 0;
   // Eine ganze Seite unter demselben Himmel wie der Kalender, kein Blatt darüber
-  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`, '', `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`);
+  oeffne(T`Rückblick`, '', `<div class="rueck">${wahl}${kopf}${rat}${r.wenig ? '' : rueckSymptome(b)}${vor}<div id="muster" class="gr"${r.wenig ? ' data-wenig' : ''}>${musterTeil(r.wenig)}</div><div id="tipps" class="gr"></div><div class="gr"><button type="button" class="c" data-termin="w4">${T`Für den Termin`}</button><p class="cap">${T`Eine Seite zum Drucken oder Teilen, nur mit dem, was du eingetragen hast.`}</p></div><p class="cap">${T`Gezählt aus deinen Einträgen, ersetzt keinen ärztlichen Rat. Zusammenhänge bleiben auf diesem Gerät und gehen nicht an die KI.`}</p><p class="vh" id="rstatus" role="status"></p></div>`, '', `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`);
   blatt.classList.add('ganz');
   $('.binnen').scrollTop = pos;
   zeigeTipps(); sucheMuster();
   if (z.length && !lauf() && !db.lokal() && !basis() && meta('ki').tipps && !R.stand && !R.tipps) holeTipps(z);
+}
+// Der Rückblick zum Mitnehmen: Zeitraum wählen, ansehen, drucken. Gezählt wird in termin.js, hier steht kein eigener Satz
+let terminSpanne = 'w4';
+const terminDatum = fmt({ day: 'numeric', month: 'long', year: 'numeric' }); // auf dem Papier immer mit Jahr
+const terminSeite = () => Termin.seite(Termin.zaehle(log(), mitZyklus() ? perioden() : {}, heute(), terminSpanne), t => terminDatum(Z.datum(t)));
+function terminBlatt(spanne) {
+  terminSpanne = Object.hasOwn(Termin.SPANNEN, spanne) ? spanne : 'w4'; B = null;
+  const wahl = `<div class="seg" role="group" aria-label="${T`Zeitraum`}">${[['w4', T`4 Wochen`], ['m3', T`3 Monate`]].map(([k, t]) => `<button type="button" data-termin="${k}" aria-pressed="${terminSpanne === k}"${terminSpanne === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
+  oeffne(T`Für den Termin`, '', `<div class="rueck">${wahl}<div class="card tblatt">${terminSeite()}</div><button type="button" class="btn" data-drucken>${T`Drucken oder als PDF sichern`}</button></div>`, '', `<button type="button" class="rund" data-rueck aria-label="${T`Zurück`}">${icon('li')}</button>`);
+  blatt.classList.add('ganz');
+}
+// Gedruckt wird eine Kopie genau der Seite, die die Vorschau zeigt, schwarz auf weiß (app.css). Nur solange sie da ist,
+// blendet die Klasse druckt den Rest aus: ein Druck aus dem Menü des Browsers zeigt sonst weiter die Seite, wie sie ist
+function druckeTermin() {
+  $('#druck')?.remove();
+  const d = document.createElement('div'); d.id = 'druck'; d.innerHTML = $('.tblatt')?.innerHTML || terminSeite(); document.body.append(d);
+  const weg = () => { d.remove(); document.documentElement.classList.remove('druckt'); };
+  document.documentElement.classList.add('druckt');
+  addEventListener('afterprint', weg, { once: true });
+  try { window.print(); } catch { weg(); }
 }
 async function holeTipps(z, neu) {
   const r = R, k = Sprachen.ist() + z.join('\n'), da = () => R === r && blatt.open && !B && !!$('#tipps');
@@ -1795,6 +1815,8 @@ addEventListener('click', async ev => {
   else if (d.iss) { const l = B.extra || []; B.extra = l.includes(d.iss) ? l.filter(x => x !== d.iss) : [...l, d.iss]; zeigeTeile(); }
   else if ('weg' in d) { const { id, ...x } = log().find(e => e.id === B.id) || {}; B = null; zu(); S.wahl = null; if (id) { db.loesche('log/' + id); toast(T`Gelöscht`, T`Rückgängig`, () => db.setze('log/' + id, x)); } }
   else if (d.periode) { B.periode = B.periode ? null : d.periode; k.classList.toggle('on', !!B.periode); k.setAttribute('aria-pressed', !!B.periode); stelleFuss(); }
+  else if ('termin' in d) { terminBlatt(d.termin); $(`.rueck [data-termin=${terminSpanne}]`)?.focus({ preventScroll: true }); }
+  else if ('drucken' in d) druckeTermin();
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
