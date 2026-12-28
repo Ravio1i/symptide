@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -74,11 +74,11 @@ test('Jede Seite gibt es auf Deutsch und Englisch, gleich aufgebaut und miteinan
   }
 });
 
-test('Die Webseite gibt es nur auf Prod und nur unter sympti.de, dort prüft sie der Deploy', () => {
+test('Die Webseite geht mit jedem Merge auf main online, nur unter sympti.de, dort prüft sie der Deploy', () => {
   const w = lies(wurzel, 'wrangler.website.jsonc');
   assert.match(w, /"workers_dev": false/); assert.doesNotMatch(w, /"env"|"workers_dev": true/);
   const schritt = lies(wurzel, '.github/workflows/_deploy.yml').split('- name: ').find(x => x.startsWith('Webseite deployen'));
-  assert.match(schritt, /^ +if: env\.ZIEL == 'prod'$/m);
+  assert.match(schritt, /^ +if: env\.ZIEL == 'dev'$/m);
   assert.ok(schritt.includes('webseite-test.sh" https://get.sympti.de "$VERSION"'));
 });
 
@@ -91,11 +91,21 @@ test('Ohne vollständige Angaben bricht der Deploy ab und verrät keinen Wert', 
   assert.doesNotMatch(r.stdout + r.stderr, /Person|Testweg|Teststadt|example/);
 });
 
-test('Die Webseite geht vor der App online, und ohne Impressum geht nichts online', () => {
+test('Die App geht nur auf Prod, wenn die Webseite mindestens so neu ist, und ohne Impressum geht die Webseite nicht online', () => {
   const y = lies(wurzel, '.github/workflows/_deploy.yml');
-  assert.match(y, /\[ -n "\$IMPRESSUM" \] \|\| stop /);
-  assert.ok(y.indexOf('- name: Webseite deployen') > 0 && y.indexOf('- name: Webseite deployen') < y.indexOf('- name: Worker deployen'));
-  for (const n of ['deploy.yml', 'release.yml']) assert.match(lies(wurzel, '.github/workflows', n), /IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}/, n);
+  assert.match(y, /\[ "\$ZIEL" != dev \] \|\| \[ -n "\$IMPRESSUM" \] \|\| stop /);
+  assert.match(lies(wurzel, '.github/workflows/deploy.yml'), /IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}/);
+  const schritt = y.split('- name: ').find(x => x.startsWith('Webseite ist mindestens so neu'));
+  assert.match(schritt, /^ +if: env\.ZIEL == 'prod'$/m); assert.ok(schritt.includes('webseite-stand.sh" https://get.sympti.de'));
+  assert.ok(y.indexOf('- name: Webseite ist mindestens so neu') < y.indexOf('- name: Worker deployen'));
+
+  // Mit einem kleinen Verlauf und einem erfundenen curl: gleich alt oder neuer geht, älter oder ohne Commit nicht
+  const ort = mkdtempSync(join(tmpdir(), 'stand-')), git = (...a) => spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: ort, encoding: 'utf8' }).stdout.trim();
+  git('init', '-q'); const commits = [1, 2, 3].map(n => { git('commit', '-q', '--allow-empty', '-m', `Stand ${n}`); return git('rev-parse', '--short=7', 'HEAD'); });
+  git('checkout', '-q', commits[1]);
+  writeFileSync(join(ort, 'curl'), '#!/bin/sh\necho "{\\"version\\":\\"$STAND\\"}"\n', { mode: 0o755 });
+  const geht = STAND => spawnSync('bash', [join(wurzel, 'deploy/webseite-stand.sh'), 'https://example.com'], { cwd: ort, env: { ...process.env, PATH: `${ort}:${process.env.PATH}`, STAND } }).status === 0;
+  assert.deepEqual([`0.1.0-dev+${commits[1]}`, `0.1.0-dev+${commits[2]}`, `0.1.0-dev+${commits[0]}`, '0.1.0'].map(geht), [true, true, false, false]);
 });
 
 test('Die Zählung speichert nichts, woran man jemanden erkennt', async () => {

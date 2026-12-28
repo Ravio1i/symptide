@@ -50,7 +50,9 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 
 ### Website
 
-- `website/` goes to https://get.sympti.de with every release, together with the app and before it. There is no dev version, look at changes locally with the preview below. So the privacy policy never lags behind the app. If the app stores something new or uses another service, change `website/datenschutz/` in the same pull request
+- `website/` goes to https://get.sympti.de with every merge to `main`, in the same run as the app on dev. There is no dev version, look at changes locally with the preview below
+- So the website is ahead of the app on prod until the next release. Every statement has to be true for the app on prod and for the one on `main`. If the app stores something new or uses another service, change `website/datenschutz/` in the same pull request and word it so that it fits both. Announce a new feature on the website only once it is released
+- The privacy policy never lags behind the app: before the app goes to prod, `deploy/webseite-stand.sh` checks that the running website is at least as new. Rolling back the app leaves the website as it is
 - Name, address and contact are only placeholders here (`{{NAME}}`, `{{STRASSE}}`, `{{ORT}}`, `{{MAIL}}`). `deploy/webseite.mjs` fills them in during the deployment from the repository secret `IMPRESSUM` and stops if anything is missing. Never deploy the site by hand
 - No statements about diagnosis, treatment or medical effect while #6 is open, and no planned feature as if it existed
 - The top shows the same picture as the app before signing in. `public/start.js` exists only once, `deploy/webseite.mjs` copies it into `website/` during the deployment, `website/seite.js` lets the moon follow the scrolling
