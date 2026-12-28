@@ -575,7 +575,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; });
 function tuer(netz = true, hinweis = '') {
-  S.da = false; S.tab = 'zeit'; kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = false; S.tab = 'zeit'; merkTab(false); kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   // Den Namen zeichnet Startbild, hier steht er für Vorleser
@@ -640,11 +640,40 @@ function male() {
   if (S.will || !db.lokal() && db.ich().einwilligung === false) return einwilligung();
   if ($('#einwilligung')) app.innerHTML = '';
   if (!('an' in meta('zyklus'))) return frage();
+  merkTab();
   if (S.tab === 'kal') return kalender(!$('.kal'));
   if (S.tab === 'wissen') return wissen();
   if (!$('#strahl')) app.innerHTML = '';
   zeitstrahl();
 }
+
+/* ---------- Verlauf des Browsers ---------- */
+// Die Reiter stehen als Anker in der Adresse (#kalender, #wissen), damit Neuladen dort bleibt, und der Titel der Seite nennt den Reiter
+const ANKER = { kal: 'kalender', wissen: 'wissen' }, tabAusAnker = () => Object.keys(ANKER).find(k => '#' + ANKER[k] === location.hash) || 'zeit';
+function merkTab(drin = true) {
+  document.title = drin ? `${{ zeit: T`Timeline`, kal: T`Kalender`, wissen: T`Wissen` }[S.tab]} · Symptide` : 'Symptide';
+  const soll = ANKER[S.tab] ? '#' + ANKER[S.tab] : '';
+  if (drin && location.hash !== soll) history.replaceState(history.state, '', location.pathname + location.search + soll);
+}
+function zeigeTab(t) {
+  if (rede) redeFertig(); S.tab = t; const z = t === 'kal' && S.zurueck; S.monat = z ? z.monat : null; S.kt = z ? z.kt : undefined; S.zurueck = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${t}]`)?.focus({ preventScroll: true });
+}
+addEventListener('hashchange', () => { const t = tabAusAnker(); if (S.da && !blatt.open && t !== S.tab) zeigeTab(t); });
+// Zurück (auch die Geste von Android) schließt ein offenes Blatt, statt die App zu verlassen: Das Blatt bekommt einen eigenen Eintrag im Verlauf.
+// Schließt es auf anderem Weg, geht dieser Eintrag wieder. geht: unser eigenes Zurück ist unterwegs und meint kein Blatt
+let geht = false;
+const blattRein = () => { if (!history.state?.blatt) history.pushState({ blatt: 1 }, ''); };
+const blattRaus = () => setTimeout(() => { if (!blatt.open && history.state?.blatt && !geht) { geht = true; history.back(); } });
+addEventListener('popstate', () => {
+  if (geht) { geht = false; if (blatt.open) blattRein(); return; } // inzwischen ist ein neues Blatt offen: Es braucht seinen Eintrag wieder
+  if (!blatt.open) { const t = tabAusAnker(); if (S.da && t !== S.tab) zeigeTab(t); return; }
+  if (nachfrage.open) { nachfrage.close(); return blattRein(); }
+  // Wie Escape: von einer Unterseite erst eine Stufe zurück, sonst zu
+  const e = new Event('cancel', { cancelable: true }); blatt.dispatchEvent(e);
+  if (e.defaultPrevented) blattRein(); else zu();
+});
+// Nach dem Neuladen ist kein Blatt offen, der Eintrag dafür kann aber noch oben liegen
+if (history.state?.blatt) history.replaceState(null, '', location.href);
 
 /* ---------- Blatt ---------- */
 let B = null, nachher = null, entwurf = null; // B: der Eintrag, der gerade entsteht oder bearbeitet wird
@@ -655,10 +684,10 @@ function oeffne(titel, rechts, innen, fuss, vorn = '') {
   const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz');
   blatt.innerHTML = `<div class="griff" aria-hidden="true"></div><form method="dialog" class="vh"></form><div class="bkopf">${vorn}<h2 class="h2" id="titel" tabindex="-1">${titel}</h2>${rechts || ''}<button type="button" class="rund" data-zu aria-label="${T`Schließen`}">${icon('zu')}</button></div><div class="binnen">${innen}</div>${fuss ? `<div class="bfuss">${fuss}</div>` : '<div class="bfuss"></div>'}`;
   stile(blatt); blatt.append(t); // sonst ginge die Meldung mit dem alten Inhalt verloren
-  if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); $('#titel').focus(); }
+  if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); blattRein(); $('#titel').focus(); }
 }
 const zu = () => blatt.open && blatt.close();
-blatt.addEventListener('close', () => { nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
+blatt.addEventListener('close', () => { blattRaus(); nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
 
 const radio = (name, wert, an, text = wert, kl = 'c') => `<label class="${kl}"><input type="radio" name="${name}" value="${E(wert)}"${an ? ' checked' : ''}>${text}</label>`;
 const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend class="lab">${titel}</legend><div class="${kl}">${innen}</div></fieldset>`;
@@ -1578,7 +1607,7 @@ addEventListener('click', async ev => {
   const k = ev.target.closest('button'); if (!k) { if (S.wahl && !blatt.open && ev.target.closest('#strahl')) klappe(S.wahl); return; }
   const d = k.dataset;
   if (d.sprache) { const im = blatt.open; waehleSprache(d.sprache); if (im) kontoBlatt(); $(`[data-sprache=${d.sprache}]`).focus(); }
-  else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); if (rede) redeFertig(); S.tab = d.tab; const z = d.tab === 'kal' && S.zurueck; S.monat = z ? z.monat : null; S.kt = z ? z.kt : undefined; S.zurueck = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${d.tab}]`)?.focus({ preventScroll: true }); }
+  else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); zeigeTab(d.tab); }
   else if ('dreh' in d) drehe(1);
   else if (k.id === 'runter') $('#strahl').scrollTo({ top: 1e9, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (d.wissen) wissenBlatt(d.wissen);
@@ -1837,6 +1866,7 @@ async function anfang() {
 }
 // Kommt aus sw.js, wenn jemand auf eine Mitteilung tippt: als Anker bei einer neuen Seite, als Nachricht bei einer offenen
 if (location.hash === '#erinnerung') { S.push = true; history.replaceState(null, '', '/' + location.search); }
+S.tab = tabAusAnker();
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'erinnerung') { S.push = true; ausMitteilung(); } });
 anfang();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
