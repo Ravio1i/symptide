@@ -10,7 +10,7 @@ test('Woche: zählt Tage statt Einträge und vergleicht mit der Woche davor', ()
   const l = [s('2026-12-14', 'Kopfschmerzen', 3), s('2026-12-14', 'Kopfschmerzen'), s('2026-12-16', 'Kopfschmerzen'), s('2026-12-20', 'Kopfschmerzen'), s('2026-12-14', 'Müdigkeit'), s('2026-12-16', 'Müdigkeit'), s('2026-12-20', 'Müdigkeit'),
     m('2026-12-14', 2), m('2026-12-16', 3), m('2026-12-20', 3), s('2026-12-07', 'Kopfschmerzen'), m('2026-12-07', 4), m('2026-12-08', 4), m('2026-12-13', 5), e('2026-12-15', { kind: 'med', name: 'Ibuprofen' }), s('2026-12-06', 'Schwindel')];
   const r = R(l, {}, H, 'woche', ST);
-  assert.deepEqual(r.zeilen, ['Kopfschmerzen: an 3 Tagen, 1 davon stark (Woche davor: 1)', 'Müdigkeit: an 3 Tagen (Woche davor: 0)', 'Kopfschmerzen und Müdigkeit: an 3 Tagen zusammen', 'Stimmung: im Schnitt Ok, niedriger als in der Woche davor']);
+  assert.deepEqual(r.zeilen, ['Kopfschmerzen: an 3 Tagen, 1 davon stark (Woche davor: 1)', 'Müdigkeit: an 3 Tagen (Woche davor: 0)', 'Kopfschmerzen und Müdigkeit: an 3 Tagen zusammen', 'Stimmung: im Schnitt Ok, in der Woche davor Gut']);
   assert.deepEqual(r.hier, ['Ibuprofen: an 1 Tag genommen']); // Medikamente gehen nie an die KI
   assert.deepEqual([r.aktiv, r.n, r.hinweise.length], [4, 7, 0]);
 });
@@ -54,4 +54,35 @@ test('Bild: Tropfen je Zyklus passen zum Satz, und der Hinweis mit der Telefonse
   assert.deepEqual(r.bild.vor, [{ name: 'Gereizt', da: [true, false, true], zahl: 2 }]); assert.equal(r.ausblick.length, 1);
   const t = [0, 1, 2, 3, 4].flatMap(i => [s(Zyklus.plus(H, -i), 'Krämpfe', 3), m(Zyklus.plus(H, -i), 1)]), q = R(t, {}, H, 'woche', ST);
   assert.ok(q.bild.tief); assert.match(q.hinweise.at(-1), /0800/); assert.ok(!r.bild.tief);
+});
+
+test('der Rückblick meldet sich nach sieben Tagen mit Einträgen oder am ersten Tag eines neuen Zyklus, je einmal', () => {
+  const tage = n => Array.from({ length: n }, (_, i) => s(`2026-12-${String(20 - i).padStart(2, '0')}`, 'Müdigkeit'));
+  assert.equal(R.anbieten(tage(7), {}, H, ''), 'woche');
+  assert.equal(R.anbieten(tage(6), {}, H, ''), null);
+  // Abgehaktes und Notizen zählen nicht als Tag mit Einträgen
+  assert.equal(R.anbieten([...tage(6), e('2026-12-10', { kind: 'notiz', note: 'x' }), e('2026-12-11', { kind: 'erledigt', name: 'x' })], {}, H, ''), null);
+  // Angetippt oder weggelegt: erst wieder nach sieben neuen Tagen
+  assert.equal(R.anbieten(tage(7), {}, H, H), null);
+  assert.equal(R.anbieten(tage(7), {}, H, '2026-12-17'), null);
+  assert.equal(R.anbieten(tage(7), {}, H, '2026-12-13'), 'woche');
+  // Neuer Zyklus: nur am ersten Tag, nur wenn es einen davor gab, und nicht noch einmal am selben Tag
+  assert.equal(R.anbieten([], { '2026-11-22': {}, [H]: {} }, H, '2026-12-19'), 'zyklus');
+  assert.equal(R.anbieten([], { [H]: {} }, H, ''), null);
+  assert.equal(R.anbieten([], { '2026-11-22': {}, '2026-12-19': {} }, H, ''), null);
+  assert.equal(R.anbieten([], { '2026-11-22': {}, [H]: {} }, H, H), null);
+});
+test('die Karte zum Rückblick steht leise über „Jetzt“, merkt sich nur auf dem Gerät und schickt nie eine Mitteilung', async () => {
+  const { readFileSync } = await import('node:fs'), lies = p => readFileSync(new URL(p, import.meta.url), 'utf8'), js = lies('../public/app.js');
+  assert.match(js, /<div class="jetzt" data-tag="\$\{heute\(\)\}">\$\{rueckKarte\(\)\}/);
+  assert.match(js, /else if \(d\.rueckan\) \{ merkeRueck\(\);/); assert.match(js, /else if \('rueckweg' in d\) \{ merkeRueck\(\); zeitstrahl\(\);/);
+  assert.match(js, /merkeRueck = \(\) => \{ try \{ localStorage\.setItem\(RUECK_DA, heute\(\)\); \}/, 'nur auf dem Gerät');
+  const karte = js.slice(js.indexOf('const RUECK_DA'), js.indexOf('const mahnInnen'));
+  assert.ok(!/db\.|Melden|push/i.test(karte), 'nichts geht an den Server, keine Mitteilung');
+  assert.match(lies('../website/datenschutz/index.html'), /an welchem Tag du den Hinweis auf den Rückblick zuletzt geöffnet oder weggelegt hast/);
+  // Der Vergleich nennt nur, wie es davor war
+  assert.ok(!/[Bb]esser als in der Woche davor|[Nn]iedriger als in der Woche davor/.test(js + lies('../public/rueckblick.js') + lies('../public/englisch.js')));
+  const kurz = JSON.parse(lies('../public/manifest.webmanifest')).shortcuts;
+  assert.deepEqual(kurz.map(k => [k.name, k.url]), [['Eintragen', '/#eintragen']]);
+  assert.match(js, /if \(location\.hash === '#eintragen'\) \{ S\.kurz = true;/);
 });

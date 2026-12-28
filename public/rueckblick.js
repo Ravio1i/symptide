@@ -14,7 +14,15 @@ globalThis.Rueckblick = (() => {
     }
     return [...m.values()].sort((a, b) => b.tage.size - a.tage.size || b.stark.size - a.stark.size || (a.name < b.name ? -1 : 1));
   }
-  return function (log, perioden, heute, art, stimmen) {
+  // Bietet die Timeline den Rückblick von selbst an? Am ersten Tag eines neuen Zyklus ('zyklus') oder nach sieben Tagen mit
+  // Einträgen seit dem letzten Angebot ('woche'). zuletzt ist der Tag, an dem die Karte zuletzt angetippt oder weggelegt wurde
+  const anbieten = (log, perioden, heute, zuletzt) => {
+    if (zuletzt && zuletzt >= heute) return null;
+    const tage = new Set(log.filter(e => !['erledigt', 'notiz'].includes(e.kind)).map(e => Z.tag(e.t)).filter(t => t <= heute && (!zuletzt || t > zuletzt)));
+    if (Z.starts(perioden).includes(heute) && Z.starts(perioden).length > 1) return 'zyklus';
+    return tage.size >= 7 ? 'woche' : null;
+  };
+  return Object.assign(function (log, perioden, heute, art, stimmen) {
     // Abgehaktes sagt nichts über das Befinden, und Notizen wertet die App nicht aus
     const alle = log.filter(e => !['erledigt', 'notiz'].includes(e.kind)).map(e => ({ ...e, tag: Z.tag(e.t) })), zwischen = (a, b) => alle.filter(e => e.tag >= a && e.tag <= b);
     const start = art === 'zyklus' ? Z.starts(perioden).filter(s => s <= heute).at(-1) : Z.plus(heute, -6);
@@ -31,7 +39,7 @@ globalThis.Rueckblick = (() => {
       const st = x => x.filter(e => e.kind === 'stimmung').map(e => e.level), jetzt = st(l), frueher = st(davor);
       if (jetzt.length >= MIN) {
         const d = frueher.length >= MIN ? schnitt(jetzt) - schnitt(frueher) : null;
-        zeilen.push(T`Stimmung: im Schnitt ${stimmen[Math.round(schnitt(jetzt)) - 1]}` + (d === null ? '' : d > .4 ? T`, besser als in der Woche davor` : d < -.4 ? T`, niedriger als in der Woche davor` : T`, ähnlich wie in der Woche davor`));
+        zeilen.push(T`Stimmung: im Schnitt ${stimmen[Math.round(schnitt(jetzt)) - 1]}` + (d === null ? '' : Math.abs(d) > .4 && Math.round(schnitt(jetzt)) !== Math.round(schnitt(frueher)) ? T`, in der Woche davor ${stimmen[Math.round(schnitt(frueher)) - 1]}` : T`, ähnlich wie in der Woche davor`));
       }
       const stuhl = l.filter(e => e.kind === 'stuhl');
       if (stuhl.length >= MIN) zeilen.push(T`Verdauung: ${stuhl.length}-mal, am häufigsten Typ ${Sprachen.zahl(meist(stuhl))}`);
@@ -62,12 +70,12 @@ globalThis.Rueckblick = (() => {
       return {
         tage: tage.map(tag => ({ tag, da: da.has(tag), laune: l.findLast(e => e.kind === 'stimmung' && e.tag === tag)?.level || null, l: l.filter(e => e.tag === tag && ['symptom', 'stimmung', 'stuhl'].includes(e.kind)) })),
         symptome: s.map(x => ({ name: x.name, zahl: x.tage.size, stark: x.stark.size, davor: fair ? alt.find(y => y.name === x.name)?.tage.size || 0 : null, tage: tage.map(t => da.has(t) ? max(x.name, t) : null) })),
-        stimmung: st.length >= MIN ? Math.round(schnitt(st)) : null, trend: d === null ? null : d > .4 ? 1 : d < -.4 ? -1 : 0,
+        stimmung: st.length >= MIN ? Math.round(schnitt(st)) : null, trend: d === null ? null : d > .4 ? 1 : d < -.4 ? -1 : 0, davor: d === null ? null : Math.round(schnitt(sv)),
         med: [...med].map(([name, t]) => ({ name, zahl: t.size })), stuhl: stuhl.length, typ: meist(stuhl), vor, tief: niedrig,
       };
     }
     return { start, n, aktiv: aktiv(l), wenig: aktiv(l) < MIN, zeilen, hier, ausblick, hinweise, zyklen, bild: bild() };
-  };
+  }, { anbieten });
   // Häufigster Typ. Eine halbe Stufe daneben zählt halb mit, sonst zerfiele 3, 3,5 und 4 in drei einzelne. Bei Gleichstand der kleinere
   function meist(l) {
     const typen = l.map(e => +e.typ), wert = v => typen.reduce((s, t) => s + Math.max(0, 1 - Math.abs(v - t)), 0);

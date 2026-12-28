@@ -67,6 +67,23 @@ globalThis.DATEN = {
     const eigen = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]);
     return { eigen: n.size > 2, l: [...new Set([...eigen, ...DATEN.ueblich.filter(k => da.includes(k)), ...da])].slice(0, max) };
   },
+  // Die zuletzt eingetragenen Mittel mit ihrer Dosis, das neueste zuerst, jedes nur einmal: als Chips zum Antippen
+  letzteMittel(log, max = 2) {
+    const l = [], da = new Set();
+    for (const e of [...log].filter(e => e.kind === 'med' && e.name?.trim()).sort((a, b) => a.t < b.t ? 1 : -1)) {
+      const k = e.name.trim().toLowerCase(); if (da.has(k)) continue;
+      da.add(k); l.push({ name: e.name.trim(), dose: (e.dose || '').trim() }); if (l.length === max) break;
+    }
+    return l;
+  },
+  // „Wie gestern“: was sich von einem Tag wiederholen lässt. Stimmung (die letzte), Symptome mit ihrer höchsten Stärke und das
+  // zuletzt genommene Mittel. Mahlzeiten, Verdauung, Sex, Notizen und die Periode nie: die sind jeden Tag neu
+  wieTag(log, tag) {
+    const Z = globalThis.Zyklus, l = log.filter(e => Z.tag(e.t) === tag).sort((a, b) => a.t < b.t ? -1 : 1), sym = new Map();
+    for (const e of l) if (e.kind === 'symptom') { const k = e.side + e.name, x = sym.get(k); if (!x || e.level > x.level) sym.set(k, { name: e.name, side: e.side, level: e.level || 2 }); }
+    const stim = l.findLast(e => e.kind === 'stimmung')?.level || null, med = DATEN.letzteMittel(l, 1)[0] || null;
+    return stim || sym.size || med ? { stim, mehr: [...sym.values()], med } : null;
+  },
   // Eine Vorlage in die Notiz setzen. Geschriebenes bleibt immer stehen, nur eine andere, noch unberührte Vorlage (aus alle) wird ersetzt.
   // stelle: hinter der ersten Zeile der Vorlage, dort geht es mit dem Schreiben los
   mitVorlage(note, vorlage, alle = []) {

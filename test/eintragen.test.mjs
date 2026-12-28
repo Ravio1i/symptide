@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 for (const f of ['zyklus', 'sprache', 'englisch', 'daten', 'bristol', 'gesagt', 'rueckblick', 'muster']) await import(`../public/${f}.js`);
 const { DATEN: D } = globalThis;
 const da = [...D.koerper.map(n => 'k' + n), ...D.gefuehl.map(n => 'g' + n), 'kNackenweh'];
@@ -73,4 +74,28 @@ test('Bristol: Rückblick zählt halbe Stufen zu den Nachbarn und behält die Hi
 test('Kein style im HTML, die Sicherheitsregel der Seite würde es verwerfen', async () => {
   const { readdirSync, readFileSync } = await import('node:fs'), ort = new URL('../public/', import.meta.url);
   for (const f of readdirSync(ort).filter(f => /\.(js|html)$/.test(f))) assert.doesNotMatch(readFileSync(new URL(f, ort), 'utf8').replace(/^\s*\/\/.*$/gm, ''), /(?<!-)\bstyle="/, f);
+});
+
+test('die letzten Mittel mit Dosis stehen als Chips da, jedes einmal, das neueste zuerst', () => {
+  const m = (t, name, dose) => ({ kind: 'med', t, name, ...(dose ? { dose } : {}) });
+  const l = [m('2026-12-20T08:00:00Z', 'Ibuprofen', '400 mg'), m('2026-12-22T08:00:00Z', 'Magnesium'), m('2026-12-23T08:00:00Z', 'ibuprofen ', '600 mg'), m('2026-12-19T08:00:00Z', 'Eisen'), { kind: 'symptom', t: '2026-12-24T08:00:00Z', name: 'Müdigkeit' }];
+  assert.deepEqual(D.letzteMittel(l), [{ name: 'ibuprofen', dose: '600 mg' }, { name: 'Magnesium', dose: '' }]);
+  assert.deepEqual(D.letzteMittel([]), []);
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /\$\{\[\.\.\.l, \.\.\.rest\]\.map\(symChip\)\.join\(''\)\}\$\{mittelChips\(\)\}/, 'unter „Häufig bei dir“');
+  assert.match(js, /B\.dazu = an \? \{ \.\.\.rest, med: \{ \.\.\.LEER\(\), name: m\.name, dose: m\.dose \} \} : rest;/, 'ein Tipp legt das Mittel in den Entwurf, ein zweiter nimmt es heraus');
+  assert.match(js, /const mittelChips = \(\) => versteckt\('med'\) \|\| B\.id \? ''/, 'nicht, wenn Medikamente ausgeblendet sind');
+});
+test('„Wie gestern“ nimmt Stimmung, Symptome und Mittel von gestern, sonst nichts, und trägt erst mit dem Knopf ein', () => {
+  const e = (t, x) => ({ t: `2026-12-27T${t}:00`, ...x });
+  const l = [e('08:00', { kind: 'stimmung', level: 2 }), e('20:00', { kind: 'stimmung', level: 4 }), e('09:00', { kind: 'symptom', side: 'k', name: 'Kopfschmerzen', level: 1 }), e('18:00', { kind: 'symptom', side: 'k', name: 'Kopfschmerzen', level: 3 }),
+    e('10:00', { kind: 'med', name: 'Ibuprofen', dose: '400 mg' }), e('12:00', { kind: 'essen', name: 'Nudeln' }), e('13:00', { kind: 'sex', lust: 3 }), e('14:00', { kind: 'stuhl', typ: 4 }), e('15:00', { kind: 'notiz', note: 'geheim' }),
+    { t: '2026-12-26T10:00:00', kind: 'symptom', side: 'g', name: 'Wut', level: 2 }];
+  assert.deepEqual(D.wieTag(l, '2026-12-27'), { stim: 4, mehr: [{ name: 'Kopfschmerzen', side: 'k', level: 3 }], med: { name: 'Ibuprofen', dose: '400 mg' } });
+  assert.equal(D.wieTag(l, '2026-12-25'), null);
+  assert.equal(D.wieTag(l.filter(x => ['essen', 'sex', 'stuhl', 'notiz'].includes(x.kind)), '2026-12-27'), null);
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /!B\.id && !B\.stim && !B\.mehr\.length && !Object\.keys\(B\.dazu \|\| \{\}\)\.length && !B\.periode && Z\.tag\(B\.t\) === heute\(\) && D\.wieTag\(log\(\), Z\.plus\(heute\(\), -1\)\)/, 'nur im leeren Entwurf für heute');
+  const tipp = js.slice(js.indexOf("else if ('wiegestern' in d)"), js.indexOf("else if ('rueck' in d)"));
+  assert.ok(!/db\.setze|speichereNeu/.test(tipp), 'der Tipp füllt nur den Entwurf');
 });
