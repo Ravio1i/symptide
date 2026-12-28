@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDecipheriv, createECDH, createHash, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
+import { anmelden } from './hilfe/sitzung.mjs';
 import { erinnere, gueltig, inhalt, neuFaellig, schluessel } from '../src/mitteilung.js';
 
 const un = s => Buffer.from(s, 'base64url');
@@ -25,14 +26,14 @@ function d1() {
     async all() { return this.lauf(); }, async run() { return this.lauf(); }, async first(k) { const z = this.lauf().results[0]; return z ? k ? z[k] : z : null; } });
   return { roh: s, prepare: sql => satz(sql), async batch(l) { return l.map(x => x.lauf()); } };
 }
-const O = 'https://test.example', sha = c => createHash('sha256').update(c).digest('base64url');
+const O = 'https://test.example';
 // Der Server legt die Tabellen nur einmal an, darum eine Datenbank für alle, jedes Mal geleert
 const env = { DB: d1() };
 async function neu() {
   const ruf = async (weg, body, s) => { const [m, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method: m, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: m === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] }; };
   await ruf('GET /all'); for (const t of ['personen', 'codes', 'sitzungen', 'eintraege', 'push', 'schluessel', 'einwilligungen']) env.DB.roh.exec('DELETE FROM ' + t);
-  env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run('test', 'Test', sha('AAAA')); env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run('test', sha('AAAA')); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,1,0)').run('test');
-  const rein = async () => (await ruf('POST /code', { code: 'AAAA' })).s;
+  env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run('test', 'Test', '-'); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,1,0)').run('test');
+  const rein = () => anmelden(env, 'test');
   // Uhrzeiten in Berlin, dort ist im Winter UTC+1. Das Gerät hat sich am Vortag angemeldet
   const um = (h, m = 0) => Date.UTC(2026, 11, 27, h - 1, m);
   const lauf = async (t, st = 201) => { const l = []; await erinnere(env, t, async (u, o) => { l.push({ u, ...o }); return new Response(null, { status: st }); }); return l; };

@@ -120,16 +120,14 @@ window.Konto = (() => {
       try { await versuch(); return true; }
       catch (e) { if (zu(e)) { sperre(); return false; } return null; }
     },
-    // Beim Startcode kommt der neue eigene Code zurück, sonst nichts
-    async code(code) { const r = await ruf('POST', '/code', { code }); await drin(r); ich ??= { id: r.ich }; return r.code; },
     // Welche Wege es gibt, als { email, google, apple }
     anbieter: () => ruf('GET', '/auth/providers', null, 5000),
     mailStart: (email, sprache) => ruf('POST', '/auth/email/start', { email, sprache }),
     async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); ich ??= { id: r.ich }; },
     // Zurück von Google oder Apple: übernimmt die Person der neuen Anmeldung. true, wenn sie höchstens eine Minute alt ist
     async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); ich ??= { id: r.ich }; return r.eben; },
-    // Verbundene Wege als { wege: ['google', …], code: gilt der Zugangscode noch }
-    wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }), codeAus: () => ruf('POST', '/code/aus', {}),
+    // Verbundene Wege als { wege: ['google', …] }
+    wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }),
     verbinde: async anbieter => (await ruf('POST', '/wege/verbinden', { anbieter })).url,
     mailVerbinden: (challenge, code) => ruf('POST', '/wege/email', { challenge, code }),
     async login() {
@@ -179,7 +177,6 @@ window.Konto = (() => {
     // Mitteilungen: öffentlicher Schlüssel des Servers als { k }, dieses Gerät an- und abmelden
     pushKey: () => ruf('GET', '/push'), pushAn: x => ruf('POST', '/push', x), pushTest: endpoint => ruf('POST', '/push/test', { endpoint }), pushAus: endpoint => ruf('DELETE', '/push', { endpoint }),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
-    neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
     // Danach geht alles hinaus, was bis dahin gewartet hat. Lag es nur hier, kommt zuerst dazu, was dem Server fehlt.
     // Was er schon hat, bleibt. Bricht es ab, ist das Gerät weiter lokal und ein neuer Versuch schadet nicht
     einwilligen: fassung => einzeln(async () => {

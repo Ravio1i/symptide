@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { hash } from '../src/anmeldung.js';
 import { FASSUNG } from '../src/fassung.js';
 import { grenzen, raeume as raeumeKauf, STANDARD, voll } from '../src/premium.js';
 import { begrenzt, raeume, stand } from '../src/grenzen.js';
 import { EINLOESBAR, erstelle, loeseEin, raeume as raeumeCodes } from '../src/geschenk.js';
 import { d1 } from './hilfe/d1.mjs';
+import { anmelden } from './hilfe/sitzung.mjs';
 
 const O = 'https://test.example', TAG = 864e5;
 async function aufbau(mehr = {}) {
@@ -14,8 +14,8 @@ async function aufbau(mehr = {}) {
   const sql = (q, ...w) => env.DB.roh.prepare(q).all(...w).map(x => ({ ...x }));
   const ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json() }; };
   const person = async (id, ja = true) => {
-    env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, 'Test', await hash(id));
-    const r = await worker.fetch(new Request(O + '/api/code', { method: 'POST', headers: { origin: O }, body: JSON.stringify({ code: id }) }), env), s = r.headers.get('set-cookie').match(/__Host-s=([\w-]*)/)[1];
+    env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, 'Test', '-');
+    const s = await anmelden(env, id);
     if (ja) { await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }, s); await ruf('PUT /doc', { path: 'meta/ki', data: { frei: true, ton: true, tipps: true } }, s); }
     return s;
   };

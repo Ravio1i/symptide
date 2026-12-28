@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { plus, verbuche, raeume, kuendige, status, voll, WIDERRUF } from '../src/premium.js';
-import { hash } from '../src/anmeldung.js';
 import { FASSUNG } from '../src/fassung.js';
 import { d1 } from './hilfe/d1.mjs';
+import { anmelden } from './hilfe/sitzung.mjs';
 
 const O = 'https://test.example', TAG = 864e5, MAIL = 'test@example.com', ANBIETER = 'Test Person\nTestweg 1\n12345 Teststadt\nladen@example.com';
 // Ein Mollie im Speicher: Kunden, Zahlungen, Abos und Erstattungen
@@ -41,14 +41,14 @@ async function aufbau(mehr = {}) {
   const ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json() }; };
   // So ruft Mollie auf: ohne Herkunft, als Formular
   const meldung = async id => (await worker.fetch(new Request(O + '/api/mollie', { method: 'POST', body: new URLSearchParams({ id }) }), env)).status;
-  const person = async (id, code) => {
-    env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, 'Test', await hash(code));
-    const r = await worker.fetch(new Request(O + '/api/code', { method: 'POST', headers: { origin: O }, body: JSON.stringify({ code }) }), env), s = r.headers.get('set-cookie').match(/__Host-s=([\w-]*)/)[1];
+  const person = async id => {
+    env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, 'Test', '-');
+    const s = await anmelden(env, id);
     await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }, s); return s;
   };
-  await ruf('GET /all'); const alt = await person('alt', 'AAAA');
+  await ruf('GET /all'); const alt = await person('alt');
   await voll(env, 'alt'); // Premium geht an, alt war schon da
-  const neu = await person('neu', 'BBBB'), kaufe = (plan, s = neu, x = {}) => ruf('POST /premium/kaufen', { plan, email: MAIL, alter: true, preis: { monat: '2.99', jahr: '24.99' }[plan], ...x }, s);
+  const neu = await person('neu'), kaufe = (plan, s = neu, x = {}) => ruf('POST /premium/kaufen', { plan, email: MAIL, alter: true, preis: { monat: '2.99', jahr: '24.99' }[plan], ...x }, s);
   // Bestellt, bezahlt und meldet. Liefert die Zeile
   const fertig = async (plan, s) => { assert.equal((await kaufe(plan, s)).st, 200); const k = sql('SELECT * FROM kaeufe ORDER BY rowid DESC')[0]; m.zahle(k.zahlung); assert.equal(await meldung(k.zahlung), 200); return sql('SELECT * FROM kaeufe WHERE id=?', k.id)[0]; };
   return { env, m, mails, z, sql, ruf, meldung, alt, neu, kaufe, fertig, ki: async s => (await ruf('POST /mahlzeit', { text: 'Pasta' }, s)).st };

@@ -5,7 +5,7 @@ import * as Oidc from './oidc.js';
 import * as Premium from './premium.js';
 import * as Grenzen from './grenzen.js';
 import * as Geschenk from './geschenk.js';
-import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne, codeAus } from './anmeldung.js';
+import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne } from './anmeldung.js';
 
 const TAG = 864e5, SITZUNG = 390 * TAG;
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
@@ -17,8 +17,8 @@ function schema(db) {
   return bereit.get(db);
 }
 const tabellen = db => db.batch([
-  // Wer die App nutzt. start ist der SHA-256 des Startcodes, unslip = 1 heißt: Einträge aus Unslip landen in diesem Konto.
-  // Von Hand trägt man Personen nur hier ein, Namen gehören nicht ins Repo. '-' als start oder als code heißt: kein Zugangscode
+  // Wer die App nutzt. unslip = 1 heißt: Einträge aus Unslip landen in diesem Konto. Namen gehören nicht ins Repo.
+  // start und die Tabelle codes stammen aus der Zeit der Zugangscodes (bis ADR-0023). Niemand liest sie mehr, sie bleiben fürs Zurückrollen
   'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, unslip INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS codes(nutzer TEXT PRIMARY KEY, code TEXT NOT NULL)',
@@ -52,12 +52,14 @@ async function sitzung(db, ich) {
   ]);
   return setzeKeks(s, SITZUNG / 1000);
 }
-const neueSitzung = async (db, ich, mehr = {}) => json({ in: true, ich, ...mehr }, 200, await sitzung(db, ich));
+const neueSitzung = async (db, ich) => json({ in: true, ich }, 200, await sitzung(db, ich));
 // Kennung der angemeldeten Person oder null
 async function angemeldet(req, env) {
   const s = keks(req);
   return s ? env.DB.prepare('SELECT p.id FROM sitzungen s JOIN personen p ON p.id=s.nutzer WHERE s.id=? AND s.bis>?').bind(await hash(s), Date.now()).first('id') : null;
 }
+// Hat die Person noch keinen Weg verbunden, obwohl es hier welche gibt? Dann sagt die App es ihr, bevor sie sich abmeldet
+const ohneWeg = async (env, ich) => (mailDa(env) || Object.values(Oidc.verfuegbar(env)).some(Boolean)) && !(await liste(env.DB, ich)).wege.length;
 async function neueFrage(db) {
   const c = zufall(32);
   await db.prepare('INSERT INTO frage VALUES(?,?)').bind(c, Date.now() + 5 * 6e4).run();
@@ -96,10 +98,6 @@ async function pruefePasskey(db, b, url) {
 const schreibe = (db, ich, pfad, daten) => db.prepare('INSERT INTO eintraege VALUES(?1,?2,?3,?4) ON CONFLICT(nutzer, path) DO UPDATE SET data=?3, t=?4').bind(ich, pfad, JSON.stringify(daten), typeof daten.t === 'string' ? daten.t : null);
 // Nur einzelne Felder ändern, null löscht das Feld
 const ergaenze = (db, ich, pfad, teil) => db.prepare("INSERT INTO eintraege VALUES(?1,?2,json_patch('{}',?3),NULL) ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(data,?3)").bind(ich, pfad, JSON.stringify(teil));
-// Der Startcode aus personen gilt nur, solange die Person keinen eigenen Code hat
-const werHat = async (db, code) => db.prepare('SELECT p.id ich, c.code IS NULL start FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)=?').bind(await hash(code)).first();
-const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen, 20 davon sind 100 Bit
-const neuerCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => ZEICHEN[b & 31]).join('');
 const istObjekt = d => !!d && typeof d === 'object' && !Array.isArray(d);
 const gueltig = (p, d) => PFAD.test(p) && istObjekt(d) && JSON.stringify(d).length < 20000;
 
@@ -376,22 +374,13 @@ async function api(req, env) {
   const body = req.method === 'GET' ? {} : await req.json().catch(() => null) || {};
 
   // Ohne Anmeldung erreichbar, darum gebremst
-  if (['POST /code', 'POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email', 'POST /kuendigen'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
-  if (weg === 'POST /code') {
-    const c = String(body.code || '').toUpperCase().replace(/[^A-Z2-9]/g, '');
-    const wer = await werHat(db, c);
-    if (!wer) return json({ fehler: 'code' }, 401);
-    if (!wer.start) return neueSitzung(db, wer.ich);
-    // Der Startcode geht genau einmal und wird sofort durch einen eigenen ersetzt
-    const neu = neuerCode(), r = await db.prepare('INSERT OR IGNORE INTO codes VALUES(?,?)').bind(wer.ich, await hash(neu)).run();
-    return r.meta.changes ? neueSitzung(db, wer.ich, { code: neu }) : json({ fehler: 'code' }, 401);
-  }
+  if (['POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email', 'POST /kuendigen'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
   if (weg === 'POST /login/start') return json({ challenge: await neueFrage(db) });
   if (weg === 'POST /login') {
     const wer = await pruefePasskey(db, body, url).catch(() => null);
     return wer ? neueSitzung(db, wer) : json({ fehler: 'passkey' }, 401);
   }
-  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt es beim Zugangscode und dem Passkey
+  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt nur der Passkey
   if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env), ...(Premium.kuendbar(env) && { kuendbar: true }) });
   if (weg === 'POST /auth/email/start') return json(await mailStart(env, body, ip));
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
@@ -413,7 +402,7 @@ async function api(req, env) {
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 5000}))`).bind(ich).all();
       const { name, unslip } = await db.prepare('SELECT name, unslip FROM personen WHERE id=?').bind(ich).first();
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
-      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip, einwilligung: await eingewilligt(db, ich), ...(Premium.an(env) && { ki: await Grenzen.stand(env, ich), ...(await Geschenk.darfSchenken(env, ich) && { betreiber: true }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip, einwilligung: await eingewilligt(db, ich), ...(await ohneWeg(env, ich) && { ohneWeg: true }), ...(Premium.an(env) && { ki: await Grenzen.stand(env, ich), ...(await Geschenk.darfSchenken(env, ich) && { betreiber: true }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     case 'PUT /doc':
       if (body.teil) {
@@ -508,16 +497,10 @@ async function api(req, env) {
         pushAufraeumen(db),
       ]);
       return json({ ok: true });
-    case 'POST /code/neu': {
-      const c = neuerCode();
-      await db.prepare('INSERT OR REPLACE INTO codes VALUES(?,?)').bind(ich, await hash(c)).run();
-      return json({ code: c });
-    }
     case 'GET /wege': return json(await liste(db, ich));
     case 'POST /wege/verbinden': { const z = await Oidc.start(env, String(body.anbieter), url, ich); return json({ url: z.url }, 200, { 'set-cookie': z.keks }); }
     case 'POST /wege/email': await verbinde(db, ich, await mailPruefe(env, body)); return json(await liste(db, ich));
     case 'DELETE /wege': return json(await trenne(db, ich, String(body.anbieter)));
-    case 'POST /code/aus': return json(await codeAus(db, ich));
     case 'POST /einwilligung':
       if (body.gesundheit !== true || body.alter !== true || body.fassung !== FASSUNG) return json({ fehler: 'daten' }, 400);
       await db.prepare('INSERT OR REPLACE INTO einwilligungen VALUES(?,?,?)').bind(ich, FASSUNG, Date.now()).run();
@@ -537,7 +520,7 @@ async function api(req, env) {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Premium.kontoWeg(db, ich), ...Grenzen.kontoWeg(db, ich), ...Geschenk.kontoWeg(db, ich), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
       return json({ ok: true }, 200, setzeKeks('', 0));
-    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
+    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Verbundene Wege gelten weiter
     case 'POST /loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       await db.batch(['eintraege', 'passkeys', 'push', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
