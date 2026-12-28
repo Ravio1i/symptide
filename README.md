@@ -30,7 +30,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - `src/premium.js` Premium (ADR-0021): once Premium is set up, the AI has limits and Premium lifts them, see "Premium". The tables are `kaeufe` (one contract per row) and `premium_frei` (Premium without a purchase, permanent or until `bis`). `src/grenzen.js` counts the use of the AI (tables `ki_nutzung`, only kind, period and number, and `ki_test`, start of the trial), `src/geschenk.js` handles gift codes (tables `geschenke` and `betreiber`). `public/bedingungen.js` holds the terms and the withdrawal policy for the app and the confirmation email, a draft without legal review. `public/kuendigen.html` is the page for cancelling and withdrawing without signing in
 - Sign-in with an access code: who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the start code, base64url>')`. This takes effect immediately, without a release. The start code works exactly once and is then replaced by a personal code, after that a passkey is enough. Code lost: delete the person's row in `codes` and enter a new `start` in `personen`. Locally this works with `npx wrangler d1 execute DB --local --command "…"`
 - Entries from the back care app Unslip arrive via `POST /api/unslip` with a key (secret `UNSLIP_KEY`, the same value as `SYMPTIDE_KEY` in Unslip). It may only write and delete `log/unslip-…` of the person with `unslip = 1` in `personen`, it cannot read anything. Pain becomes the symptom "Rückenschmerzen" (back pain), sessions get the kind `unslip`. Can be switched off in the settings (`meta/unslip` `an`): the server then accepts nothing and the app hides existing entries. To switch it off completely: delete the secret
-- `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS plus the app's start picture, no cookies, nothing counted. Its own Worker (`wrangler.website.jsonc`), see "Website"
+- `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS plus the app's start picture, no cookies. Its own Worker (`src/webseite.js`, `wrangler.website.jsonc`) counts views anonymously, see "Website"
 - Health data and codes do not belong in this repository
 
 Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`.
@@ -54,7 +54,9 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 - No statements about diagnosis, treatment or medical effect while #6 is open, and no planned feature as if it existed
 - The top shows the same picture as the app before signing in. `public/start.js` exists only once, `deploy/webseite.mjs` copies it into `website/` during the deployment, `website/seite.js` lets the moon follow the scrolling
 - The waves below are drawn with `public/wellen.js` and stand as SVG in `website/index.html`. The screenshots show the app at 390 x 844 with made-up entries
-- Preview: `cp public/start.js website/ && python3 -m http.server 4323 --directory website`
+- Anonymous count (ADR-0023): `src/webseite.js` writes one data point to Workers Analytics Engine per page view and per click on "App öffnen", which goes through `/los`. Never an IP address, user agent, cookie or id. Links from outside get `?src=<name>`, e.g. `https://get.sympti.de/?src=instagram`. If it changes, change "Anonyme Zählung" in the privacy policy in the same pull request
+- Numbers: `ANALYTICS_API_KEY=... deploy/besuche.sh [days]`, with a token of its own that only has "Account Analytics: Read"
+- Preview: `cp public/start.js website/ && npx wrangler dev --config wrangler.website.jsonc`, nothing is counted
 
 ### Sign-in secrets
 
