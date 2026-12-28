@@ -15,8 +15,8 @@ globalThis.Rueckblick = (() => {
     return [...m.values()].sort((a, b) => b.tage.size - a.tage.size || b.stark.size - a.stark.size || (a.name < b.name ? -1 : 1));
   }
   return function (log, perioden, heute, art, stimmen) {
-    // Abgehaktes sagt nichts über das Befinden
-    const alle = log.filter(e => e.kind !== 'erledigt').map(e => ({ ...e, tag: Z.tag(e.t) })), zwischen = (a, b) => alle.filter(e => e.tag >= a && e.tag <= b);
+    // Abgehaktes sagt nichts über das Befinden, und Notizen wertet die App nicht aus
+    const alle = log.filter(e => !['erledigt', 'notiz'].includes(e.kind)).map(e => ({ ...e, tag: Z.tag(e.t) })), zwischen = (a, b) => alle.filter(e => e.tag >= a && e.tag <= b);
     const start = art === 'zyklus' ? Z.starts(perioden).filter(s => s <= heute).at(-1) : Z.plus(heute, -6);
     const l = zwischen(start, heute), aktiv = x => new Set(x.map(e => e.tag)).size, n = Z.abstand(start, heute) + 1;
     const zeilen = [], hier = [], ausblick = [], hinweise = [], s = symptome(l);
