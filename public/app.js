@@ -585,10 +585,11 @@ function tuer(netz = true, hinweis = '') {
   S.da = false; S.tab = 'zeit'; merkTab(false); kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
+  const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
   // Den Namen zeichnet Startbild, hier steht er für Vorleser
-  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form>${rechtliches()}</main>${sprachWahl(true)}`;
+  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${v ? T`Melde dich an, um ${APPS[v.app]} mit Symptide zu verbinden.` : T`Was du spürst, auf einem Zeitstrahl.`}</p>${v ? '' : iosTipp()}<form></form>${rechtliches()}</main>${sprachWahl(true)}`;
   pruefeKuendbar();
-  Anmelden.zeige($('.tor form'), { hinweis, neben: `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`, fertig: drin });
+  Anmelden.zeige($('.tor form'), { hinweis, neben: nein, fertig: drin });
 }
 // Was es heißt, wenn die Einträge nur hier liegen. Safari räumt Seiten nach sieben Tagen ohne Besuch ab, Apps auf dem Home-Bildschirm nicht
 // (https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/, gelesen 2026-12-27)
@@ -600,6 +601,41 @@ function ohneKonto() {
   Startbild.aus();
   seite(`<h1 class="h1" tabindex="-1">${T`Nur auf diesem Gerät`}</h1>${lokalText()}<div class="unten"><button type="button" class="btn" data-lokalstart>${T`Loslegen`}</button><button type="button" class="btn2" data-zurtuer>${T`Zurück`}</button></div>`);
   $('h1').focus();
+}
+// „Mit Symptide verbinden“ aus einer anderen App (ADR-0025). Die Anfrage kommt hinter dem # in der Adresse an und übersteht so auch die Anmeldung über
+// Google oder Apple in diesem Tab. Nach zehn Minuten gilt sie nicht mehr. Ob sie stimmt, prüft der Server, auch vor dem Abbrechen
+const APPS = { unslip: 'Unslip' }, VERB = 'tide-verbinde';
+let verb = null;
+function verbinde() {
+  if (!verb) try { verb = JSON.parse(sessionStorage.getItem(VERB)); } catch (_) {}
+  if (verb && !(Date.now() - verb.t < 6e5)) vergissVerb();
+  return verb;
+}
+function vergissVerb() { verb = null; try { sessionStorage.removeItem(VERB); } catch (_) {} }
+// Liest die Anfrage aus der Adresse. Liefert einen Hinweis, wenn sie nicht stimmt
+function liesVerb() {
+  if (!location.hash.startsWith('#verbinden=')) return '';
+  const p = new URLSearchParams(location.hash.slice(1)), app = p.get('verbinden'); history.replaceState(null, '', '/');
+  if (!Object.hasOwn(APPS, app)) { vergissVerb(); return T`Das Verbinden hat nicht geklappt. Starte es in der anderen App noch einmal.`; }
+  verb = { app, state: p.get('state'), challenge: p.get('challenge'), t: Date.now() }; try { sessionStorage.setItem(VERB, JSON.stringify(verb)); } catch (_) {}
+  return '';
+}
+function verbindeSeite() {
+  const name = APPS[verb.app], art = db.lokal() ? 'lokal' : 'ja', schon = db.ich().unslipSeit, stand = [art, db.ich().name, schon].join(); if ($('#verbinden')?.dataset.stand === stand) return;
+  zu(); himmel();
+  seite(`<h1 class="h1" id="verbinden" data-stand="${E(stand)}" tabindex="-1">${T`${name} mit Symptide verbinden?`}</h1><p class="body">${T`${name} trägt dann deine Rückenschmerzen und Übungseinheiten hier ein und darf nur diese eigenen Einträge ändern und löschen.`}</p>
+  <p class="body">${T`Aus deinem Tagebuch lesen kann ${name} nichts. Es erfährt nur, dass du Symptide nutzt.`}</p>${art === 'lokal' ? `<p class="body"><b>${T`Dafür müssen deine Einträge über Geräte hinweg gespeichert sein. Bisher liegen sie nur auf diesem Gerät.`}</b></p>` : `<p class="cap">${T`Trennen kannst du jederzeit in den Einstellungen unter Verbindungen.`}${schon ? ' ' + T`${name} ist schon verbunden. Die neue Verbindung ersetzt die bisherige.` : ''}</p>${db.ich().name ? `<p class="cap">${T`Du bist angemeldet als ${E(db.ich().name)}.`}</p>` : ''}`}
+  <div class="unten">${art === 'lokal' ? `<button type="button" class="btn" data-abgleich>${T`Über Geräte hinweg speichern`}</button>` : `<button type="button" class="btn" data-verbja>${T`Verbinden`}</button>`}<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button></div>`);
+  $('#verbinden').focus();
+}
+async function antworteVerb(ja) {
+  const { app: a, state, challenge } = verbinde() || {};
+  if (!a) { app.innerHTML = ''; toast(T`Das hat zu lange gedauert. Starte es in der anderen App noch einmal.`); return S.da ? male() : tuer(); }
+  let url; try { url = await db.antworte({ app: a, state, challenge }, ja); } catch (e) {
+    if (e.message !== 'daten') throw e; // eine verfälschte Anfrage: Dafür gibt es keinen Weg zurück
+    vergissVerb(); app.innerHTML = ''; toast(T`Das Verbinden hat nicht geklappt. Starte es in der anderen App noch einmal.`); return S.da ? male() : tuer();
+  }
+  vergissVerb(); Schloss.gleichWieder(); location.href = url;
 }
 const codeText = c => c.match(/.{5}/g).join('-');
 // Muss zu FASSUNG in src/fassung.js passen, ein Test prüft das
@@ -642,6 +678,8 @@ function male() {
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
   if (S.will || !db.lokal() && db.ich().einwilligung === false) return einwilligung();
   if ($('#einwilligung')) app.innerHTML = '';
+  if (verbinde()) return verbindeSeite();
+  if ($('#verbinden')) app.innerHTML = '';
   if (!('an' in meta('zyklus'))) return frage();
   merkTab();
   if (S.tab === 'kal') return kalender(!$('.kal'));
@@ -1598,7 +1636,7 @@ function kontoBlatt(seite = '') {
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
-  if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
+  if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p>${db.ich().unslipSeit ? `<p class="body">${T`Die Verbindung zu Unslip wird dabei getrennt.`}</p>` : ''}<p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
   if (seite === 'abgleich') {
     oeffne(T`Über Geräte hinweg speichern`, '', `<p class="body">${T`Dafür brauchst du ein Konto. Melde dich an, danach fragt Symptide nach deiner Einwilligung. Vorher wird nichts übertragen.`}</p><form class="gr"></form>`, '', zurueck);
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async () => { S.will = true; zu(); await drin(); } });
@@ -1631,7 +1669,7 @@ function kontoBlatt(seite = '') {
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're'))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
-  ${kat(T`Verbindungen`, db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '')}
+  ${kat(T`Verbindungen`, db.lokal() ? '' : (db.ich().unslip || !mitUnslip() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + (db.ich().unslipSeit ? ez('data-trenneapp="unslip"', T`Unslip trennen`, T`Verbunden seit ${premTag(db.ich().unslipSeit)}`) : ''))}
   ${kat(T`Sicherheit und Daten`, schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (konto ? schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
   ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
@@ -1841,6 +1879,8 @@ addEventListener('click', async ev => {
     try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) throw e; S.will = false; male(); kontoBlatt('abgleich'); return $('#titel').focus(); }
     S.will = false; male();
   }, T`Das hat nicht geklappt.`);
+  else if ('verbja' in d || 'verbnein' in d) versuch(k, () => antworteVerb('verbja' in d), T`Das hat nicht geklappt.`);
+  else if (d.trenneapp) { const n = APPS[d.trenneapp]; if (sicher(k, T`${n} trennen? Nochmal tippen`)) versuch(k, async () => { await db.trenneApp(d.trenneapp); kontoBlatt(); $('#titel').focus(); toast(T`Getrennt. Was schon da ist, bleibt.`); }, T`Das hat nicht geklappt.`); }
   else if ('willnicht' in d) { S.will = false; male(); }
   else if ('ohnekonto' in d) ohneKonto();
   else if ('zurtuer' in d) los();
@@ -1935,7 +1975,7 @@ async function neuAngemeldet() {
 }
 // Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
 async function anfang() {
-  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.has('premium'); let hinweis = '';
+  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.has('premium'); let hinweis = liesVerb();
   if (gekauft) history.replaceState(null, '', '/');
   if (grund) {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';

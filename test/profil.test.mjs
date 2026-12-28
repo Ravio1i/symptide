@@ -8,7 +8,7 @@ test('Das Profil ist in Kategorien geordnet, leere fallen weg', () => {
   const soll = {
     'Zyklus und Schwangerschaft': ['data-zyklus-um', 'data-zyklus', 'data-schwanger'],
     'Eintragen': ['data-konto="erinnern"', 'data-konto="auswahl"', 'data-konto="vorlagen"', 'data-freium'],
-    'Verbindungen': ['data-unslip'],
+    'Verbindungen': ['data-unslip', 'data-trenneapp'],
     'Sicherheit und Daten': ['data-abgleich', 'data-privat', 'data-konto="zugang"', 'data-konto="daten"'],
     'Darstellung': ['data-konto="seiten"', 'sprachWahl()'],
   };

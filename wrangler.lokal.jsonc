@@ -8,5 +8,5 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "symptide-lokal", "database_id": "00000000-0000-0000-0000-000000000000" }],
-  "vars": { "MAIL_MODE": "log", "KONTEN_OFFEN": "1", "AUTH_SECRET": "nur-lokal-nur-lokal-nur-lokal-nur-lokal" }
+  "vars": { "MAIL_MODE": "log", "KONTEN_OFFEN": "1", "UNSLIP_ZIEL": "http://localhost:8788/api/symptide/callback", "AUTH_SECRET": "nur-lokal-nur-lokal-nur-lokal-nur-lokal" }
 }

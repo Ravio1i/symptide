@@ -5,6 +5,7 @@ import * as Oidc from './oidc.js';
 import * as Premium from './premium.js';
 import * as Grenzen from './grenzen.js';
 import * as Geschenk from './geschenk.js';
+import * as Verbindung from './verbindung.js';
 import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne } from './anmeldung.js';
 
 const TAG = 864e5, SITZUNG = 390 * TAG;
@@ -19,7 +20,8 @@ async function schema(db) {
   await tabellen(db); bereit.add(db);
 }
 const tabellen = db => db.batch([
-  // Wer die App nutzt. unslip = 1 heißt: Einträge aus Unslip landen in diesem Konto. Namen gehören nicht ins Repo.
+  // Wer die App nutzt. unslip = 1 heißt: Was mit dem gemeinsamen Schlüssel UNSLIP_KEY kommt, landet in diesem Konto. Neue Verbindungen
+  // stehen in verbindungen (ADR-0025). Namen gehören nicht ins Repo.
   // start (Prüfwert des Startcodes) und die Tabelle codes stammen aus der Zeit der Zugangscodes. Sie melden noch an, bis alle einen Weg verbunden haben (ADR-0024)
   'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, unslip INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
@@ -35,6 +37,7 @@ const tabellen = db => db.batch([
   ...Premium.TABELLEN,
   ...Grenzen.TABELLEN,
   ...Geschenk.TABELLEN,
+  ...Verbindung.TABELLEN,
   // Ausdrückliche Einwilligung in die Verarbeitung der Gesundheitsdaten, mit Fassung des Textes und Zeitpunkt (ADR-0018)
   'CREATE TABLE IF NOT EXISTS einwilligungen(nutzer TEXT PRIMARY KEY, fassung INTEGER NOT NULL, t INTEGER NOT NULL)',
 ].map(s => db.prepare(s)));
@@ -106,7 +109,8 @@ const gibtCodes = async db => !!await db.prepare("SELECT 1 da FROM personen p LE
 const istObjekt = d => !!d && typeof d === 'object' && !Array.isArray(d);
 const gueltig = (p, d) => PFAD.test(p) && istObjekt(d) && JSON.stringify(d).length < 20000;
 
-// Einträge aus der Rücken-App Unslip. Der Schlüssel (Secret UNSLIP_KEY) darf nur log/unslip-… einer einzigen Person schreiben und löschen, nichts lesen.
+// Einträge aus der Rücken-App Unslip. Ein Schlüssel darf nur log/unslip-… einer einzigen Person schreiben und löschen, nichts lesen. Jede Person hat ihren
+// eigenen (src/verbindung.js). Daneben gilt der gemeinsame von früher (Secret UNSLIP_KEY), bis Unslip umgestellt ist
 // Der Server baut den Eintrag selbst zusammen, unbekannte Felder fallen weg
 function ausUnslip(d) {
   const text = (x, n) => typeof x === 'string' && !!x.trim() && x.length <= n, zeit = typeof d?.t === 'string' && Date.parse(d.t);
@@ -116,8 +120,9 @@ function ausUnslip(d) {
   return d.kind === 'symptom' && [1, 2, 3].includes(d.level) ? { kind: 'symptom', side: 'k', level: d.level, ...basis } : null;
 }
 async function vonUnslip(req, env, body) {
-  const wer = await env.DB.prepare('SELECT id FROM personen WHERE unslip=1').first('id'), soll = env.UNSLIP_KEY, ist = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
-  if (!soll || soll.length < 32 || !wer || await hash(ist) !== await hash(soll)) {
+  const soll = env.UNSLIP_KEY, ist = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const wer = await Verbindung.wem(env.DB, 'unslip', ist) || (soll?.length >= 32 && await hash(ist) === await hash(soll) ? await env.DB.prepare('SELECT id FROM personen WHERE unslip=1').first('id') : null);
+  if (!wer) {
     if (env.BREMSE && !(await env.BREMSE.limit({ key: 'unslip-' + (req.headers.get('cf-connecting-ip') || '-') })).success) return json({ fehler: 'zu oft' }, 429);
     return json({ fehler: 'schluessel' }, 401);
   }
@@ -347,7 +352,7 @@ async function empfiehl(ai, zeilen, en) {
 
 const eingewilligt = async (db, ich) => !!await db.prepare('SELECT 1 da FROM einwilligungen WHERE nutzer=? AND fassung=?').bind(ich, FASSUNG).first('da');
 // Was Gesundheitsdaten speichert oder weitergibt, geht nur mit Einwilligung. Lesen, Herunterladen und Löschen gehen immer
-const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push', 'POST /push/test'];
+const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push', 'POST /push/test', 'POST /oauth/antwort'];
 
 // Fragt die KI, soweit die Person noch etwas übrig hat (src/grenzen.js). Kein Text ins Protokoll
 const frageKi = async (env, ich, was, f, leer) => json(await Grenzen.begrenzt(env, ich, was, () => f().catch(() => { throw new Fehler(503, 'ki'); }), leer));
@@ -356,6 +361,15 @@ async function api(req, env) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
   // Kommt von einem Server, nicht aus einem Browser: Schlüssel statt Herkunft und Sitzung
   if (weg === 'POST /unslip') { await schema(db); return vonUnslip(req, env, await req.json().catch(() => null) || {}); }
+  // Eine andere App verbinden (ADR-0025). authorize ruft der Browser auf, token und revoke der Server der anderen App
+  if (weg === 'GET /oauth/authorize') return new Response(null, { status: 302, headers: { location: Verbindung.anfrage(env, url), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  if (weg === 'POST /oauth/token') {
+    await schema(db); const [status, o] = await Verbindung.tausche(env, new URLSearchParams(await req.text()));
+    // Gebremst wird nur, was scheitert: Alle Worker bei Cloudflare teilen sich eine Adresse, Fremde sollen das Verbinden nicht aufhalten
+    if (status !== 200 && env.BREMSE && !(await env.BREMSE.limit({ key: 'oauth-' + (req.headers.get('cf-connecting-ip') || '-') })).success) return json({ error: 'temporarily_unavailable' }, 429);
+    return json(o, status);
+  }
+  if (weg === 'POST /oauth/revoke') { await schema(db); await Verbindung.widerrufe(db, new URLSearchParams(await req.text()).get('token')); return json({}); }
   // Mollie nennt nur die Kennung einer Zahlung. Unbekanntes wird genauso beantwortet, damit niemand etwas ausprobieren kann
   if (weg === 'POST /mollie') {
     if (!env.MOLLIE_KEY) return json({ fehler: 'weg' }, 404);
@@ -397,6 +411,8 @@ async function api(req, env) {
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
   // Kündigen und widerrufen muss ohne Anmeldung gehen (§§ 312k, 356a BGB)
   if (weg === 'POST /kuendigen') return json(await Premium.kuendige(env, body, ip));
+  // Verbinden abbrechen geht auch, ohne sich anzumelden
+  if (weg === 'POST /oauth/antwort' && body.ja !== true) return json(Verbindung.lehneAb(env, body));
   const ich = await angemeldet(req, env);
   if (!ich) return json({ fehler: 'anmelden' }, 401);
   // Nach dem Rückweg von Google oder Apple: Wer ist jetzt angemeldet, und ist das gerade erst passiert?
@@ -411,9 +427,9 @@ async function api(req, env) {
     case 'GET /all': {
       const alle = url.searchParams.has('alles');
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 5000}))`).bind(ich).all();
-      const { name, unslip } = await db.prepare('SELECT name, unslip FROM personen WHERE id=?').bind(ich).first();
+      const { name, unslip } = await db.prepare('SELECT name, unslip FROM personen WHERE id=?').bind(ich).first(), unslipSeit = await Verbindung.seit(db, ich, 'unslip');
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
-      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip, einwilligung: await eingewilligt(db, ich), ...(await ohneWeg(env, ich) && { ohneWeg: true }), ...(Premium.an(env) && { ki: await Grenzen.stand(env, ich), ...(await Geschenk.darfSchenken(env, ich) && { betreiber: true }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!unslipSeit || !!env.UNSLIP_KEY && !!unslip, ...(unslipSeit && { unslipSeit }), einwilligung: await eingewilligt(db, ich), ...(await ohneWeg(env, ich) && { ohneWeg: true }), ...(Premium.an(env) && { ki: await Grenzen.stand(env, ich), ...(await Geschenk.darfSchenken(env, ich) && { betreiber: true }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     case 'PUT /doc':
       if (body.teil) {
@@ -508,6 +524,8 @@ async function api(req, env) {
         pushAufraeumen(db),
       ]);
       return json({ ok: true });
+    case 'POST /oauth/antwort': return json(await Verbindung.stimmeZu(env, ich, body));
+    case 'DELETE /verbindung': await Verbindung.trenne(db, ich, String(body.app)); return json({ ok: true });
     case 'GET /wege': return json(await liste(db, ich));
     case 'POST /wege/verbinden': { const z = await Oidc.start(env, String(body.anbieter), url, ich); return json({ url: z.url }, 200, { 'set-cookie': z.keks }); }
     case 'POST /wege/email': await verbinde(db, ich, await mailPruefe(env, body)); return json(await liste(db, ich));
@@ -516,10 +534,10 @@ async function api(req, env) {
       if (body.gesundheit !== true || body.alter !== true || body.fassung !== FASSUNG) return json({ fehler: 'daten' }, 400);
       await db.prepare('INSERT OR REPLACE INTO einwilligungen VALUES(?,?,?)').bind(ich, FASSUNG, Date.now()).run();
       return json({ ok: true });
-    // Widerruf ohne das Konto zu löschen (ADR-0020). Ab hier nimmt der Server nichts mehr an, auch keine Mitteilungen
+    // Widerruf ohne das Konto zu löschen (ADR-0020). Ab hier nimmt der Server nichts mehr an, auch keine Mitteilungen, und andere Apps sind getrennt
     case 'DELETE /einwilligung':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.batch(['einwilligungen', 'push'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
+      await db.batch([...['einwilligungen', 'push'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Verbindung.kontoWeg(db, ich)]);
       return json({ ok: true });
     // Danach holt das Gerät alles zu sich und ruft dies hier. Gilt inzwischen wieder ein Ja, etwa von einem anderen Gerät, wird nichts gelöscht
     case 'DELETE /eintraege':
@@ -529,7 +547,7 @@ async function api(req, env) {
     // Widerruft die Einwilligung und löscht das Konto mit allem, was dazugehört. personen zuletzt, daran hängt jede Anmeldung
     case 'POST /konto/loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Premium.kontoWeg(db, ich), ...Grenzen.kontoWeg(db, ich), ...Geschenk.kontoWeg(db, ich), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
+      await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Premium.kontoWeg(db, ich), ...Grenzen.kontoWeg(db, ich), ...Geschenk.kontoWeg(db, ich), ...Verbindung.kontoWeg(db, ich), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
       return json({ ok: true }, 200, setzeKeks('', 0));
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Verbundene Wege gelten weiter.
     // Ohne verbundenen Weg bleiben Anmeldung und Passkeys, sonst käme niemand mehr in das Konto, das ja bleiben soll
