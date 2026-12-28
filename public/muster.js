@@ -30,9 +30,9 @@ globalThis.Muster = (() => {
   // Vor, in und nach einer Schwangerschaft ist vieles anders, gemischt ergäbe das falsche Funde
   const beginn = (heute, zeiten = []) => zeiten.map(v => v.ende ? Z.plus(v.ende, 1) : v.beginn).filter(s => s <= heute).concat(Z.plus(heute, 1 - TAGE)).sort().at(-1);
   // Ab wann gezählt wird, null heißt: das volle halbe Jahr
-  const seit = (log, heute, zeiten) => { const b = beginn(heute, zeiten), t = log.map(e => Z.tag(e.t)).filter(t => t >= b).sort()[0] || b; return Z.abstand(t, heute) >= TAGE - 7 ? null : t; };
-  return Object.assign(function (log, heute, { perioden = {}, zeiten = [], teile = e => e.teile || [e.name], stimmen = [] } = {}) {
-    const start = beginn(heute, zeiten);
+  const seit = (log, heute, zeiten) => { const b = beginn(heute, zeiten), t = log.filter(e => e.kind !== 'erledigt').map(e => Z.tag(e.t)).filter(t => t >= b).sort()[0] || b; return Z.abstand(t, heute) >= TAGE - 7 ? null : t; };
+  return Object.assign(function (roh, heute, { perioden = {}, zeiten = [], teile = e => e.teile || [e.name], stimmen = [] } = {}) {
+    const start = beginn(heute, zeiten), log = roh.filter(e => e.kind !== 'erledigt'); // Abgehaktes sagt nichts über das Befinden
     const alle = log.map(e => ({ ...e, ms: +new Date(e.t), tag: Z.tag(e.t) })).filter(e => e.tag >= start && e.tag <= heute);
     const tage = [...new Set(alle.map(e => e.tag))].sort(), aktiv = new Set(tage);
     if (tage.length < 14) return [];
