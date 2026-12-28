@@ -35,6 +35,12 @@ test('Abmelden fragt in einem eigenen Blatt nach, mit Weg zum Verbinden und getr
   const raus = js.match(/else if \('raus' in d\) \{[\s\S]*?\n  \}/)[0], vorher = raus.slice(0, raus.indexOf('db.abmelden()'));
   assert.match(vorher, /if \(ohneWeg\(\) && !\('rausja' in d\)\) return rueckfrage\(/); // ohne Bestätigung nie abmelden
   assert.match(vorher, /wegeBlock\(/); assert.match(vorher, /data-behalten/); assert.match(vorher, /data-raus data-rausja/);
-  assert.match(js, /else if \('andere' in d\) rueckfrage\(/);
-  assert.match(js, /else if \('andereja' in d\) \{ nachfrage\.close\(\); versuch\([^\n]*db\.andereAbmelden\(\)/);
+});
+test('Trennen, Löschen und andere Geräte abmelden laufen erst nach dem Ja im Blatt', () => {
+  for (const f of ['trenne', 'trenneApp', 'schenkeZurueck', 'andereAbmelden', 'allesLoeschen', 'kontoLoeschen']) {
+    const zeilen = js.split('\n').filter(z => z.includes(`await db.${f}(`));
+    assert.equal(zeilen.length, 1, f); assert.match(zeilen[0], new RegExp(`erstFragen\\(.*, \\(\\) => (wegeV|v)ersuch\\(k, async \\(\\) => \\{.*await db\\.${f}\\(`), f);
+  }
+  for (const f of ['allesLoeschen', 'kontoLoeschen']) assert.match(js, new RegExp(`db\\.${f}\\(\\).*\\), true\\);`), f); // endgültig: Der auffällige Knopf bricht ab
+  assert.match(js, /else if \('ja' in d\) \{ nachfrage\.close\(\); jaTun\(\); \}/);
 });

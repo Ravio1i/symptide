@@ -1541,7 +1541,7 @@ function merkFelder() {
 let kWege = null, kAnbieter = {};
 async function ladeWege() {
   try { [kWege, kAnbieter] = await Promise.all([db.wege(), Anmelden.anbieter().then(x => x || {})]); } catch (_) { return; }
-  if (blatt.open && !B && kSeite === 'zugang' && !blatt.querySelector('[data-sicher]')) { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
+  if (blatt.open && !B && kSeite === 'zugang') { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
 }
 // Ohne verbundenen Weg führt nach dem Abmelden bald höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
 // Ob es hier überhaupt Wege gibt, sagt auch der Server: kAnbieter ist leer, wenn die Abfrage scheiterte
@@ -1550,6 +1550,7 @@ const wegeBlock = block => {
   const l = kWege ? ['google', 'apple', 'email'].filter(n => kAnbieter[n] || kWege.wege.includes(n)) : [];
   return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
 };
+const kontoWeg = () => !ki() ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`;
 const wegeVersuch = async (k, f) => {
   k.disabled = true;
   try { await f(); } catch (e) { toast(e.message === 'letzter' ? T`Das ist dein letzter Weg ins Konto. Verbinde erst einen anderen.` : Anmelden.fehlerText(e)); if (blatt.open && kSeite === 'zugang') kontoBlatt('zugang'); } finally { k.disabled = false; }
@@ -1662,7 +1663,7 @@ function kontoBlatt(seite = '') {
   if (seite === 'vorlage') return oeffne(V.id ? T`Vorlage ändern` : T`Neue Vorlage`, V.id ? `<button type="button" class="link" data-vorweg>${T`Löschen`}</button>` : '', `<div class="gr"><label class="lab" for="vorname">${T`Name`}</label><input id="vorname" class="card feld" name="vorname" maxlength="40" placeholder="${T`Zum Beispiel Abend`}" autocomplete="off" value="${E(V.name)}"></div>
   <div class="gr"><label class="lab" for="vortext">${T`Text`}</label><textarea id="vortext" class="card feld" name="vortext" maxlength="2000" placeholder="${T`Was war heute gut?&#10;Was war schwer?`}">${E(V.text)}</textarea></div>`,
   `<button type="button" class="btn" data-vorok${vorGeht() ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="vorlagen"'));
-  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, !ki() ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
+  if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, kontoWeg(), '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
   // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
   const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, weg = Object.keys(meta('aus')).filter(versteckt).length, rolle = kRoll;
@@ -1707,7 +1708,6 @@ blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck'
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
 const drin = async () => { S.da = true; await db.sync(); frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
-const sicher = (k, text) => { if (k.dataset.sicher) return true; k.dataset.sicher = 1; k.querySelector('.name').textContent = text; setTimeout(() => { if (k.isConnected) kontoBlatt(kSeite); }, 5000); return false; };
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
   if (lief && ev.detail && ev.target.closest('[data-e],[data-eig],#nachfrage')) { lief = false; return ev.preventDefault(); } // Loslassen nach langem Druck
@@ -1759,6 +1759,7 @@ addEventListener('click', async ev => {
   else if ('raum' in d || d.pm || d.pt) pickerKlick(d);
   else if ('zu' in d) { if (performance.now() > warnBis) zu(); }
   else if ('behalten' in d) nachfrage.close();
+  else if ('ja' in d) { nachfrage.close(); jaTun(); }
   else if (d.eigweg) { nachfrage.close(); loescheEigenes(d.eigweg); }
   else if ('ok' in d) speichere();
   else if ('zeit' in d) { if (B.kind === 'frei') { liesRaeder(); B.dran = null; } B.zeit = !B.zeit; zeigeBlatt('[data-zeit]'); if (B.zeit && !B.id) $('.binnen').scrollTop = 0; }
@@ -1856,7 +1857,7 @@ addEventListener('click', async ev => {
   }
   else if ('gneu' in d) versuch(k, async () => { gCode = (await db.schenke(gTage)).code; if (kSeite === 'geschenke') { kontoBlatt('geschenke'); $('.codebox').scrollIntoView({ block: 'center' }); } }, T`Das hat nicht geklappt.`);
   else if ('gkopier' in d) navigator.clipboard.writeText(codeText(gCode)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
-  else if ('gzurueck' in d) { if (sicher(k, T`Wirklich zurückziehen? Nochmal tippen`)) versuch(k, async () => { await db.schenkeZurueck(); gCode = null; kontoBlatt('geschenke'); toast(T`Offene Codes gelten nicht mehr`); }, T`Das hat nicht geklappt.`); }
+  else if ('gzurueck' in d) { erstFragen(T`Offene Codes zurückziehen?`, T`Sie lassen sich dann nicht mehr einlösen. Eingelöste gelten weiter.`, T`Zurückziehen`, () => versuch(k, async () => { await db.schenkeZurueck(); gCode = null; kontoBlatt('geschenke'); toast(T`Offene Codes gelten nicht mehr`); }, T`Das hat nicht geklappt.`)); }
   else if ('nachsehen' in d) { k.disabled = true; await nachKauf(); }
   else if ('bestellen' in d) { W = { email: '', alter: false, ...W, plan: blatt.querySelector('[name=plan]:checked').value }; kontoBlatt('bestellen'); $('#titel').focus(); }
   else if ('kaufen' in d) { k.disabled = true; try { await bestelle(); } catch (e) { toast(kaufFehler(e)); if (['preis', 'schon da'].includes(e.message)) premiumBlatt(); else k.disabled = false; } }
@@ -1865,24 +1866,23 @@ addEventListener('click', async ev => {
   else if (d.anbieter) {
     nachfrage.close();
     const name = T(Anmelden.NAMEN[d.anbieter]);
-    if (kWege.wege.includes(d.anbieter)) { if (sicher(k, T`${name} trennen? Nochmal tippen`)) wegeVersuch(k, async () => { kWege = await db.trenne(d.anbieter); kontoBlatt('zugang'); toast(T`Getrennt`); }); }
+    if (kWege.wege.includes(d.anbieter)) erstFragen(T`${name} trennen?`, T`Danach kannst du dich damit nicht mehr anmelden.`, T`Trennen`, () => wegeVersuch(k, async () => { kWege = await db.trenne(d.anbieter); kontoBlatt('zugang'); toast(T`Getrennt`); }));
     else if (d.anbieter === 'email') { kontoBlatt('mail'); $('#titel').focus(); }
     else wegeVersuch(k, async () => { const url = await db.verbinde(d.anbieter); Schloss.gleichWieder(); location.href = url; });
   }
   else if ('nochmal' in d) los();
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
-  else if ('andere' in d) rueckfrage(T`Andere Geräte abmelden?`, T`Du musst dich dort neu anmelden. Auch alle Passkeys werden entfernt.`, `<button type="button" class="btn" data-andereja>${T`Andere Geräte abmelden`}</button><button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
-  else if ('andereja' in d) { nachfrage.close(); versuch($('[data-andere]') || k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
+  else if ('andere' in d) erstFragen(T`Andere Geräte abmelden?`, T`Du musst dich dort neu anmelden. Auch alle Passkeys werden entfernt.`, T`Andere Geräte abmelden`, () => versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`));
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
-  else if ('alles' in d) { if (sicher(k, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen. Nochmal tippen` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen. Nochmal tippen`)) versuch(k, async () => { if (await db.allesLoeschen()) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
-  else if ('kontoweg' in d) { if (sicher(k, T`Konto wirklich löschen? Nochmal tippen`)) versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`); }
+  else if ('alles' in d) erstFragen(T`Alle Einträge löschen?`, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen.` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen.`, T`Alle Einträge löschen`, () => versuch(k, async () => { if (await db.allesLoeschen()) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`), true);
+  else if ('kontoweg' in d) erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true);
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein
     try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) throw e; S.will = false; male(); kontoBlatt('abgleich'); return $('#titel').focus(); }
     S.will = false; male();
   }, T`Das hat nicht geklappt.`);
   else if ('verbja' in d || 'verbnein' in d) versuch(k, () => antworteVerb('verbja' in d), T`Das hat nicht geklappt.`);
-  else if (d.trenneapp) { const n = APPS[d.trenneapp]; if (sicher(k, T`${n} trennen? Nochmal tippen`)) versuch(k, async () => { await db.trenneApp(d.trenneapp); kontoBlatt(); $('#titel').focus(); toast(T`Getrennt. Was schon da ist, bleibt.`); }, T`Das hat nicht geklappt.`); }
+  else if (d.trenneapp) { const n = APPS[d.trenneapp]; erstFragen(T`${n} trennen?`, T`Was schon da ist, bleibt.`, T`Trennen`, () => versuch(k, async () => { await db.trenneApp(d.trenneapp); kontoBlatt(); $('#titel').focus(); toast(T`Getrennt. Was schon da ist, bleibt.`); }, T`Das hat nicht geklappt.`)); }
   else if ('willnicht' in d) { S.will = false; male(); }
   else if ('ohnekonto' in d) ohneKonto();
   else if ('zurtuer' in d) los();
@@ -1918,6 +1918,12 @@ nachfrage.addEventListener('pointerdown', () => { lief = false; });
 function rueckfrage(titel, text, knoepfe) {
   nachfrage.innerHTML = `<h2 class="h2" id="fragetitel" tabindex="-1">${titel}</h2><p class="cap">${text}</p>${knoepfe}`;
   nachfrage.showModal(); $('#fragetitel').focus();
+}
+// Vor dem Trennen und Löschen: tun läuft erst nach dem Ja. endgueltig: Was weg ist, kommt nicht wieder, der auffällige Knopf ist dann der sichere
+let jaTun = null;
+function erstFragen(titel, text, ja, tun, endgueltig) {
+  jaTun = tun;
+  rueckfrage(titel, text, endgueltig ? `<button type="button" class="btn" data-behalten>${T`Abbrechen`}</button><button type="button" class="btn2 warn" data-ja>${ja}</button>` : `<button type="button" class="btn" data-ja>${ja}</button><button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
 }
 function frageNach(eig) {
   rueckfrage(T`„${E(nenne(eig.slice(1)))}“ löschen?`, T`Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.`, `<button type="button" class="btn" data-eigweg="${E(eig)}">${T`Löschen`}</button><button type="button" class="btn2" data-behalten>${T`Behalten`}</button>`);
