@@ -1,6 +1,6 @@
 /* Look of the app (trashures/symptide, public/app.css): night sky, every day a wave in the colour of its mood. */
 @font-face{font-family:Inter;src:url(assets/inter.woff2) format("woff2");font-weight:500 600;font-display:swap}
-:root{--bg:#14113A;--tief:#0E0B2C;--ac:#B3A6FF;--mute:#D5D1EC;--rand:rgba(255,255,255,.16);--gut:#B8E986;color-scheme:dark}
+:root{--bg:#14113A;--tief:color-mix(in srgb,var(--bg) 72%,#000);--ac:#B3A6FF;--mute:#D5D1EC;--rand:rgba(255,255,255,.16);--gut:#B8E986;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:#fff;font:500 17px/1.6 Inter,system-ui,sans-serif;hyphens:auto;overflow-wrap:break-word}
@@ -18,17 +18,23 @@ img{display:block;max-width:100%;height:auto}
 .kopf{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px}
 .marke{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:600;font-size:19px;letter-spacing:-.02em}
 .marke img{border-radius:9px}
+.sprache{display:flex;gap:4px;margin-left:auto}
+.sprache a{display:flex;align-items:center;min-height:44px;padding:0 10px;color:var(--mute);text-decoration:none}
+.sprache a[aria-current]{color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:var(--ac);text-decoration-thickness:2px;text-underline-offset:6px}
+.kopf{white-space:nowrap}.marke{flex:none}
 .kopf>a:last-child{display:flex;align-items:center;min-height:44px}
 
 /* Wellen: gezeichnet mit public/wellen.js der App, jede ein Tag. Eine Welle deckt zu, was hinter ihr liegt.
-   breiter als das Fenster, damit sie sich wiegen kann */
-.welle{position:absolute;left:50%;width:max(108%,1300px);height:220px;margin-left:calc(max(108%,1300px)/-2);--wasser:color-mix(in srgb,var(--farbe) var(--stark,17%),var(--bg));animation:wiegen 11s ease-in-out infinite alternate;pointer-events:none}
+   breiter als das Fenster, damit sie sich wiegen kann. Dazu hebt und senkt sie sich langsam, beides ungleich lang, so wiederholt es sich nicht sichtbar */
+.welle{position:absolute;left:50%;width:max(108%,1300px);height:220px;margin-left:calc(max(108%,1300px)/-2);--wasser:color-mix(in srgb,var(--farbe) var(--stark,17%),var(--bg));transform-origin:bottom;animation:wiegen 9s ease-in-out infinite alternate,heben 6.5s ease-in-out infinite alternate;pointer-events:none}
+.h1>.welle,.h4>.welle{animation-delay:-4s,-2.5s}.h2>.welle,.daten>.welle{animation-delay:-7s,-5s}.h3>.welle{animation-delay:-11s,-8s}
 .wasser{fill:var(--wasser)}
 .kamm{fill:none;stroke:var(--farbe);stroke-width:2.5;vector-effect:non-scaling-stroke}
-@keyframes wiegen{from{transform:translateX(-1.6%)}to{transform:translateX(1.6%)}}
+@keyframes wiegen{from{translate:-2.6%}to{translate:2.6%}}
+@keyframes heben{from{scale:1 .84}to{scale:1 1}}
 
 /* Oben steht das Startbild der App (start.js, dort der Bildschirm vor der Anmeldung). Der Text liegt wie dort unten über dem Wasser */
-.held{position:relative;height:max(100svh,700px);display:flex;flex-direction:column;overflow:hidden;background:
+.held{position:relative;height:max(100svh,760px);display:flex;flex-direction:column;overflow:hidden;background:
   radial-gradient(1.5px 1.5px at 12% 22%,#fff,transparent),radial-gradient(1px 1px at 27% 44%,#fff,transparent),
   radial-gradient(1px 1px at 38% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 58% 26%,#fff,transparent),
   radial-gradient(1px 1px at 63% 8%,#fff,transparent),radial-gradient(1px 1px at 71% 41%,#fff,transparent),
@@ -38,18 +44,31 @@ img{display:block;max-width:100%;height:auto}
 #start[hidden]{display:none}
 #start canvas{display:block;width:100%;height:100%;touch-action:pan-y}
 .mitbild .marke span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.worte{position:relative;z-index:1;margin-top:auto;padding-bottom:112px;display:grid;gap:14px;justify-items:center;text-align:center;pointer-events:none}
+.worte{position:relative;z-index:1;margin-top:auto;padding-bottom:92px;display:grid;gap:14px;justify-items:center;text-align:center;pointer-events:none}
 .worte a{pointer-events:auto}
 .worte h1{font-size:clamp(28px,4vw,46px)}
 .h0>.welle{height:100px}
 .worte p{hyphens:manual;text-wrap:balance}
 .worte .vor{font-size:clamp(17px,1.6vw,19px)}
+
+/* Regler für den Zyklus: eine Linie in den Farben der vier Phasen, der Griff ist ein kleiner Mond. Tag n von 28 sitzt bei (n - 1) / 27 */
+.zyklus{pointer-events:auto;width:min(340px,100%);display:grid;justify-items:center;font-size:15px;line-height:1.4;color:var(--ac)}
+.zyklus[hidden]{display:none}
+.zyklus input{appearance:none;width:100%;height:44px;margin:0;background:none;cursor:grab;touch-action:pan-y}
+.zyklus input:active{cursor:grabbing}
+.zyklus input:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:22px}
+.zyklus input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--linie)}
+.zyklus input::-moz-range-track{height:4px;border-radius:2px;background:var(--linie)}
+.zyklus input::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--ac) 35%,transparent),0 0 22px var(--ac)}
+.zyklus input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 5px color-mix(in srgb,var(--ac) 35%,transparent),0 0 22px var(--ac)}
+.zyklus{--linie:linear-gradient(90deg,#FF9DB0 15%,#7FE9CC 19%,#7FE9CC 44%,#FFD77A 48%,#FFD77A 55%,#B3A6FF 59%)}
+
 .vor{font-size:clamp(18px,2vw,21px);line-height:1.5;color:var(--mute);max-width:29em}
 .knopf{display:inline-flex;align-items:center;min-height:54px;padding:0 28px;border-radius:27px;background:var(--ac);color:var(--bg);font-weight:600;text-decoration:none}
-.knopf:hover{background:#c6bcff}
+.knopf:hover{background:color-mix(in srgb,var(--ac) 75%,#fff)}
 .klein{font-size:15px;line-height:1.5;color:var(--mute);max-width:34em}
 
-.telefon{border-radius:38px;border:7px solid #2c2760;background:var(--bg);overflow:hidden;box-shadow:0 30px 80px -20px #000}
+.telefon{border-radius:38px;border:7px solid color-mix(in srgb,var(--ac) 16%,var(--bg));background:var(--bg);overflow:hidden;box-shadow:0 30px 80px -20px #000}
 .telefon img{width:100%}
 
 /* Jeder Abschnitt ist ein Tag: oben sein Kamm, darunter sein Wasser. Die erste Welle schlägt über das Meer im Startbild */
@@ -106,4 +125,6 @@ img{display:block;max-width:100%;height:auto}
   .daten{padding-block:24px 72px}
   .daten .breit{grid-template-columns:1fr;gap:32px}
 }
+@media (max-width:480px){.marke span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (max-width:359px){.held{height:max(100svh,820px)}.kopf{gap:8px;font-size:15px}.sprache{gap:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.welle{animation:none}}

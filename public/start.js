@@ -2,9 +2,11 @@
 // An der Linie hängt der Mond, so wie er heute steht. Wischen und Mausrad schieben ihn: Steigt er, kommt die Flut, sinkt er, drückt er bei Ebbe die Wellen weg.
 // Reines Bild ohne Angaben zur Person. Der Text dazu und das Formular stehen in app.js und anmelden.js. Auch die Webseite zeigt es (website/seite.js)
 globalThis.Startbild = (() => {
-  const TAU = Math.PI * 2, LILA = '#B3A6FF', LICHT = '#DCD5FF', NACHT = '#14113A', RUHE = .8;
+  const TAU = Math.PI * 2, RUHE = .8;
+  let LILA = '#B3A6FF', LICHT = '#DCD5FF', NACHT = '#14113A', MOND = ['#C9BFFF', '#2C2660', '#7060BA']; // Mond: Rand, Schatten, Krater. Die Webseite färbt alles um, siehe farben()
   const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))},${a})`;
+  const misch = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   // 0 ist Neumond, .5 Vollmond
   const mondalter = ms => { const a = (ms - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853; return a - Math.floor(a); };
 
@@ -29,7 +31,7 @@ globalThis.Startbild = (() => {
       // Wellen laufen vom Mond weg, wenn er sinkt, und zu ihm hin, wenn er steigt
       + s * 15 * m.woge * Math.sin(d / 24 - m.lauf) * Math.exp(-d / 330) * Math.min(1, d / 45);
   }
-  if (!globalThis.document) return { mondalter, anfang, schritt, zug };
+  if (!globalThis.document) return { misch, mondalter, anfang, schritt, zug };
 
   const wurzel = document.documentElement, still = matchMedia('(prefers-reduced-motion:reduce)');
   const box = Object.assign(document.createElement('div'), { id: 'start', hidden: true }), c = document.createElement('canvas'), g = c.getContext('2d');
@@ -67,11 +69,11 @@ globalThis.Startbild = (() => {
   function mondMalen(k, x, y, r) {
     const alter = mondalter(Date.now()), sch = k.createRadialGradient(x, y, r * .6, x, y, r * 4.6);
     sch.addColorStop(0, rgba(LILA, .42)); sch.addColorStop(.35, rgba(LILA, .12)); sch.addColorStop(.65, rgba(LILA, .03)); sch.addColorStop(1, rgba(LILA, 0)); k.fillStyle = sch; k.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
-    k.save(); k.beginPath(); k.arc(x, y, r, 0, TAU); k.clip(); k.fillStyle = '#2C2660'; k.fillRect(x - r, y - r, 2 * r, 2 * r);
-    const l = k.createLinearGradient(x - r, y - r, x + r, y + r); l.addColorStop(0, '#fff'); l.addColorStop(1, '#C9BFFF'); k.fillStyle = l;
+    k.save(); k.beginPath(); k.arc(x, y, r, 0, TAU); k.clip(); k.fillStyle = MOND[1]; k.fillRect(x - r, y - r, 2 * r, 2 * r);
+    const l = k.createLinearGradient(x - r, y - r, x + r, y + r); l.addColorStop(0, '#fff'); l.addColorStop(1, MOND[0]); k.fillStyle = l;
     const zu = alter < .5, w = Math.cos(alter * TAU); // zunehmend ist rechts hell
     k.beginPath(); k.arc(x, y, r, -Math.PI / 2, Math.PI / 2, !zu); k.ellipse(x, y, Math.abs(w) * r, r, 0, Math.PI / 2, -Math.PI / 2, zu ? w > 0 : w < 0); k.fill();
-    for (const [a, b, q] of [[-.34, -.28, .5], [.2, -.45, .3], [.1, .22, .48], [-.45, .38, .28], [.55, .05, .26]]) { const X = x + a * r, Y = y + b * r, f = k.createRadialGradient(X, Y, 0, X, Y, q * r); f.addColorStop(0, 'rgba(112,96,186,.34)'); f.addColorStop(.6, 'rgba(112,96,186,.2)'); f.addColorStop(1, 'rgba(112,96,186,0)'); k.fillStyle = f; k.fillRect(X - r, Y - r, 2 * r, 2 * r); }
+    for (const [a, b, q] of [[-.34, -.28, .5], [.2, -.45, .3], [.1, .22, .48], [-.45, .38, .28], [.55, .05, .26]]) { const X = x + a * r, Y = y + b * r, f = k.createRadialGradient(X, Y, 0, X, Y, q * r); f.addColorStop(0, rgba(MOND[2], .34)); f.addColorStop(.6, rgba(MOND[2], .2)); f.addColorStop(1, rgba(MOND[2], 0)); k.fillStyle = f; k.fillRect(X - r, Y - r, 2 * r, 2 * r); }
     k.restore();
   }
   function mond(x, y, r, a) { // einmal gezeichnet, danach nur noch verschoben
@@ -136,10 +138,13 @@ globalThis.Startbild = (() => {
   // Für die Webseite: Dort folgt der Mond dem Scrollen, und das Bild steht still, solange es niemand sieht
   const stelle = o => { m.ziel = Math.max(0, Math.min(1, o)); }, pause = ja => { pausiert = ja; if (!ja && offen()) los(); };
 
+  // Die Webseite färbt das Bild wie die App den Himmel je Zyklusphase: Grundfarbe und Akzent, beide als #RRGGBB
+  function farben(nacht, akzent) { NACHT = wasser = nacht; LILA = akzent; LICHT = misch(akzent, '#FFFFFF', .55); MOND = [misch(akzent, '#FFFFFF', .3), misch(nacht, akzent, .15), misch(nacht, akzent, .58)]; scheibe = null; if (still.matches && offen()) los(); }
+
   const schiebe = d => { m.ziel = Math.max(0, Math.min(1, m.ziel - d / (mondUnten() - mondOben()))); if (still.matches) los(); };
   addEventListener('wheel', ev => { if (offen() && !ev.ctrlKey && !document.querySelector('dialog[open]')) schiebe(Math.max(-90, Math.min(90, ev.deltaY * (ev.deltaMode ? 24 : 1))) * .55); }, { passive: true });
-  c.addEventListener('pointerdown', ev => { if (ev.isPrimary && !ev.button && offen()) { c.setPointerCapture(ev.pointerId); finger = { y: ev.clientY, von: ev.clientY, weit: false }; } });
-  c.addEventListener('pointermove', ev => { if (!finger || !ev.isPrimary) return; if (Math.abs(ev.clientY - finger.von) > 6) finger.weit = true; if (finger.weit) schiebe(ev.clientY - finger.y); finger.y = ev.clientY; });
+  c.addEventListener('pointerdown', ev => { if (ev.isPrimary && !ev.button && offen()) { c.setPointerCapture(ev.pointerId); finger = { y: ev.clientY, von: ev.clientY, x: ev.clientX, weit: false }; } });
+  c.addEventListener('pointermove', ev => { if (!finger || !ev.isPrimary) return; if (Math.hypot(ev.clientX - finger.x, ev.clientY - finger.von) > 6) finger.weit = true; if (finger.weit) schiebe(ev.clientY - finger.y); finger.y = ev.clientY; });
   // Angetippt: im Wasser ein Ring, darüber fällt eine Perle
   c.addEventListener('pointerup', ev => {
     if (finger && !finger.weit && !still.matches) {
@@ -152,5 +157,5 @@ globalThis.Startbild = (() => {
   // Die Bildschirmtastatur verkleinert manche Fenster, davon soll das Bild nicht springen
   addEventListener('resize', () => { if (offen() && (innerWidth !== W || !wurzel.classList.contains('tippt'))) { mass(); los(); } });
   document.fonts?.load('600 80px Inter', 'Symptide').then(() => { if (offen()) los(); }, () => {});
-  return { an, weg, aus, offen, stelle, pause, RUHE, mondalter, anfang, schritt, zug };
+  return { an, weg, aus, offen, stelle, pause, farben, misch, RUHE, mondalter, anfang, schritt, zug };
 })();

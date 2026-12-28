@@ -2,7 +2,7 @@
 // Je Aufruf ein Datenpunkt in Workers Analytics Engine: Art (seite, app), Pfad, die Domain, von der jemand kommt (nie die ganze Adresse),
 // die Kampagne aus ?src=, das Land, und ob der Aufruf nach einem Suchroboter aussieht. Nie IP-Adresse, Browserkennung, Cookie oder
 // Kennung: Zwei Aufrufe derselben Person lassen sich nicht verbinden. Im Browser läuft dafür nichts.
-// Ändert sich etwas daran, ändert derselbe Pull Request den Abschnitt „Anonyme Zählung“ in website/datenschutz/index.html.
+// Ändert sich etwas daran, ändert derselbe Pull Request den Abschnitt „Anonyme Zählung“ in website/datenschutz/index.html und website/en/privacy/index.html.
 const APP = 'https://app.sympti.de/';
 const ROBOTER = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|monitor|uptime|pingdom|lighthouse|headless|curl|wget|python|go-http|java\/|okhttp|axios|node-fetch|scrapy|httpclient/i;
 
