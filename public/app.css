@@ -642,3 +642,27 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #vollwarn .reihe{display:flex;flex-wrap:wrap;gap:8px}
 /* Auswahl anpassen */
 .bubbles .feld{flex:1 1 100%}
+
+/* Rückblick zum Mitnehmen: im Blatt als Vorschau, gedruckt schwarz auf weiß mit der Welle als Zeichen */
+.termin .tkopf{display:flex;align-items:center;gap:8px;font-size:14px}
+.twelle{width:60px;height:12px;flex:none}
+.twelle path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.termin h2{font-size:20px;line-height:1.2;margin:14px 0 4px}
+.termin h3{font-size:14px;font-weight:600;margin:18px 0 4px}
+.termin p{margin:0;font-size:14px;line-height:1.45}
+.termin table{width:100%;border-collapse:collapse;font-size:14px}
+.termin th{text-align:left;font-weight:500;padding:6px 8px 6px 0;overflow-wrap:anywhere}
+.termin td{text-align:right;padding:6px 0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.termin tr+tr th,.termin tr+tr td{border-top:1px solid var(--rand)}
+.termin .tfuss{margin-top:18px;font-size:12px;opacity:.75}
+.tblatt{padding:18px}
+#druck{display:none}
+@media print{
+  @page{margin:18mm}
+  html,body{background:#fff!important;height:auto}
+  body>:not(#druck){display:none!important}
+  #druck{display:block;color:#000;background:#fff;font:400 12pt/1.4 Inter,system-ui,sans-serif}
+  #druck .termin tr+tr th,#druck .termin tr+tr td{border-top:.5pt solid #000}
+  #druck .termin tr{break-inside:avoid}
+  #druck .termin .tfuss{opacity:1}
+}
