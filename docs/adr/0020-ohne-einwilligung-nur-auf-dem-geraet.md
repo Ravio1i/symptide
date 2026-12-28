@@ -8,7 +8,7 @@ Nach ADR-0018 sperrt die App alles, bis die Person einwilligt, und widerrufen ka
 
 ## Entscheidung
 
-Ohne Einwilligung ist die App nutzbar, auch ohne Konto. Dann geht kein Eintrag an den Server oder eine KI. Der Schalter „Über Geräte hinweg speichern“ führt über Anmeldung und Einwilligung. Ausschalten ist der Widerruf: Das Gerät holt alles zu sich, danach löscht der Server die Einträge, das Konto bleibt. Das ersetzt den Satz „Widerrufen heißt Konto löschen“ aus ADR-0018, Konto löschen gibt es weiter.
+Ohne Einwilligung ist die App nutzbar, auch ohne Konto. Dann geht kein Eintrag an den Server oder eine KI. Angemeldet wird über „Anmelden“ oben im Profil, das überträgt noch nichts. Danach fragt die App nach der Einwilligung, wer ablehnt, bleibt angemeldet und lokal. Den Schalter „Über Geräte hinweg speichern“ gibt es nur mit Konto. Ausschalten ist der Widerruf: Das Gerät holt alles zu sich, danach löscht der Server die Einträge, das Konto bleibt. Das ersetzt den Satz „Widerrufen heißt Konto löschen“ aus ADR-0018, Konto löschen gibt es weiter.
 
 ## Konsequenzen
 

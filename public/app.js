@@ -621,11 +621,11 @@ function liesVerb() {
   return '';
 }
 function verbindeSeite() {
-  const name = APPS[verb.app], art = db.lokal() ? 'lokal' : 'ja', schon = db.ich().unslipSeit, stand = [art, db.ich().name, schon].join(); if ($('#verbinden')?.dataset.stand === stand) return;
+  const name = APPS[verb.app], art = !db.lokal() ? 'ja' : db.ich().id ? 'lokal' : 'fremd', schon = db.ich().unslipSeit, stand = [art, db.ich().name, schon].join(); if ($('#verbinden')?.dataset.stand === stand) return;
   zu(); himmel();
   seite(`<h1 class="h1" id="verbinden" data-stand="${E(stand)}" tabindex="-1">${T`${name} mit Symptide verbinden?`}</h1><p class="body">${T`${name} trägt dann deine Rückenschmerzen und Übungseinheiten hier ein und darf nur diese eigenen Einträge ändern und löschen.`}</p>
-  <p class="body">${T`Aus deinem Tagebuch lesen kann ${name} nichts. Es erfährt nur, dass du Symptide nutzt.`}</p>${art === 'lokal' ? `<p class="body"><b>${T`Dafür müssen deine Einträge über Geräte hinweg gespeichert sein. Bisher liegen sie nur auf diesem Gerät.`}</b></p>` : `<p class="cap">${T`Trennen kannst du jederzeit in den Einstellungen unter Verbindungen.`}${schon ? ' ' + T`${name} ist schon verbunden. Die neue Verbindung ersetzt die bisherige.` : ''}</p>${db.ich().name ? `<p class="cap">${T`Du bist angemeldet als ${E(db.ich().name)}.`}</p>` : ''}`}
-  <div class="unten">${art === 'lokal' ? `<button type="button" class="btn" data-abgleich>${T`Über Geräte hinweg speichern`}</button>` : `<button type="button" class="btn" data-verbja>${T`Verbinden`}</button>`}<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button></div>`);
+  <p class="body">${T`Aus deinem Tagebuch lesen kann ${name} nichts. Es erfährt nur, dass du Symptide nutzt.`}</p>${art !== 'ja' ? `<p class="body"><b>${art === 'fremd' ? T`Dafür musst du dich anmelden und deine Einträge über Geräte hinweg speichern. Bisher liegen sie nur auf diesem Gerät.` : T`Dafür müssen deine Einträge über Geräte hinweg gespeichert sein. Bisher liegen sie nur auf diesem Gerät.`}</b></p>` : `<p class="cap">${T`Trennen kannst du jederzeit in den Einstellungen unter Verbindungen.`}${schon ? ' ' + T`${name} ist schon verbunden. Die neue Verbindung ersetzt die bisherige.` : ''}</p>${db.ich().name ? `<p class="cap">${T`Du bist angemeldet als ${E(db.ich().name)}.`}</p>` : ''}`}
+  <div class="unten">${art === 'fremd' ? `<button type="button" class="btn" data-konto="anmelden">${T`Anmelden`}</button>` : art === 'lokal' ? `<button type="button" class="btn" data-abgleich>${T`Über Geräte hinweg speichern`}</button>` : `<button type="button" class="btn" data-verbja>${T`Verbinden`}</button>`}<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button></div>`);
   $('#verbinden').focus();
 }
 async function antworteVerb(ja) {
@@ -646,16 +646,16 @@ const vertragLinks = () => kuendbar ? `<br><a href="/kuendigen" target="_blank" 
 const pruefeKuendbar = () => Anmelden.anbieter().then(x => { if (!kuendbar && x?.kuendbar) { kuendbar = true; document.querySelectorAll('.recht').forEach(p => p.insertAdjacentHTML('beforeend', vertragLinks())); } });
 const rechtliches = () => `<p class="cap recht"><a href="${SEITEN}datenschutz/" target="_blank" rel="noopener">${T`Datenschutzerklärung`}</a> · <a href="${SEITEN}impressum/" target="_blank" rel="noopener">${T`Impressum`}</a>${vertragLinks()}</p>`;
 // Ohne Ja kommt nichts auf den Server. Wer nicht will, behält alles auf dem Gerät und kommt immer an die eigenen Daten und an das Löschen.
-// S.will: Die Person hat das Speichern über Geräte hinweg selbst eingeschaltet und kann hier noch zurück
+// S.will: Hier liegt alles nur auf dem Gerät, und die Person kann dabei bleiben. 'neu' gleich nach dem Anmelden, true vom Schalter in den Einstellungen
 function einwilligung() {
   if ($('#einwilligung')) return;
   blatt.close(); himmel();
   const haken = (id, text) => `<label class="haken"><input type="checkbox" id="${id}"><span>${text}</span></label>`;
-  seite(`<h1 class="h1" id="einwilligung">${S.will ? T`Über Geräte hinweg speichern` : T`Bevor du etwas einträgst`}</h1><p class="body">${T`Damit deine Einträge auf allen deinen Geräten da sind, speichert Symptide sie: Symptome, Gefühle, Medikamente, Verdauung, Essen, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
+  seite(`<h1 class="h1" id="einwilligung">${S.will ? T`Über Geräte hinweg speichern` : T`Bevor du etwas einträgst`}</h1>${S.will === 'neu' ? `<p class="body"><b>${T`Du bist angemeldet. Deine Einträge liegen weiter nur auf diesem Gerät.`}</b></p>` : ''}<p class="body">${T`Damit deine Einträge auf allen deinen Geräten da sind, speichert Symptide sie: Symptome, Gefühle, Medikamente, Verdauung, Essen, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
   <p class="body">${T`Die Einträge liegen in einer Datenbank in der EU bei Cloudflare und als Kopie auf diesem Gerät. Den Text einer Mahlzeit zerlegt eine KI bei Cloudflare. Sprechen, Empfehlungen und Mitteilungen schaltest du selbst ein.`}</p>
   <p class="body">${T`Du kannst jederzeit widerrufen: Schalte in den Einstellungen „Über Geräte hinweg speichern“ aus. Dann löscht Symptide die Einträge vom Server, und sie bleiben auf deinem Gerät. Was bis dahin passiert ist, bleibt erlaubt.`}</p>
   <div class="unten">${haken('ja-daten', T`Ich willige ein, dass Symptide die Daten über meine Gesundheit und mein Sexualleben so verarbeitet, wie es hier und in der Datenschutzerklärung steht.`)}${haken('ja-alter', T`Ich bin mindestens 16 Jahre alt.`)}
-  <button type="button" class="btn" data-einwilligen disabled>${T`Einwilligen und weiter`}</button>${S.will ? `<button type="button" class="btn2" data-willnicht>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-konto="lokal">${T`Nur auf diesem Gerät speichern`}</button><button type="button" class="link" data-konto="daten">${T`Daten herunterladen oder Konto löschen`}</button>`}</div>${rechtliches()}`);
+  <button type="button" class="btn" data-einwilligen disabled>${T`Einwilligen und weiter`}</button>${S.will ? `<button type="button" class="btn2" data-willnicht>${T`Nur auf diesem Gerät speichern`}</button>` : `<button type="button" class="btn2" data-konto="lokal">${T`Nur auf diesem Gerät speichern`}</button><button type="button" class="link" data-konto="daten">${T`Daten herunterladen oder Konto löschen`}</button>`}</div>${rechtliches()}`);
 }
 app.addEventListener('change', ev => { if (ev.target.closest('.haken')) $('[data-einwilligen]').disabled = !($('#ja-daten').checked && $('#ja-alter').checked); });
 function frage() {
@@ -1658,9 +1658,10 @@ function kontoBlatt(seite = '') {
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
   if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p>${db.ich().unslipSeit ? `<p class="body">${T`Die Verbindung zu Unslip wird dabei getrennt.`}</p>` : ''}<p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
-  if (seite === 'abgleich') {
-    oeffne(T`Über Geräte hinweg speichern`, '', `<p class="body">${T`Dafür brauchst du ein Konto. Melde dich an, danach fragt Symptide nach deiner Einwilligung. Vorher wird nichts übertragen.`}</p><form class="gr"></form>`, '', zurueck);
-    return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async () => { S.will = true; zu(); await drin(); } });
+  if (seite === 'anmelden') {
+    oeffne(T`Anmelden`, '', `<p class="body">${T`Mit einem Konto kannst du deine Einträge über Geräte hinweg speichern. Beim Anmelden wird noch keiner übertragen, danach fragt Symptide dich erst.`}</p><p class="cap" id="kontenzu" hidden>${T`Neue Konten sind zurzeit noch nicht offen. Ohne Konto trägst du einfach weiter auf diesem Gerät ein.`}</p><form class="gr"></form>`, '', zurueck);
+    Anmelden.anbieter().then(x => { const p = $('#kontenzu'); if (p) p.hidden = !x?.kontenZu; });
+    return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async () => { S.will = 'neu'; zu(); await drin(); } });
   }
   if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, musst du dich neu anmelden. Sieh vorher nach, dass du dafür einen Weg hast.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
@@ -1687,11 +1688,11 @@ function kontoBlatt(seite = '') {
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
   // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
   const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, weg = Object.keys(meta('aus')).filter(versteckt).length, rolle = kRoll;
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${konto ? '' : block(ez('data-konto="anmelden"', T`Anmelden`, T`Um über Geräte hinweg zu speichern`, 're'))}${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're'))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
   ${kat(T`Verbindungen`, db.lokal() ? '' : (db.ich().unslip || !mitUnslip() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + (db.ich().unslipSeit ? ez('data-trenneapp="unslip"', T`Unslip trennen`, T`Verbunden seit ${premTag(db.ich().unslipSeit)}`) : ''))}
-  ${kat(T`Sicherheit und Daten`, schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (konto ? schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
+  ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
   ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
@@ -1900,18 +1901,18 @@ addEventListener('click', async ev => {
   else if ('kontoweg' in d) erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true);
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein
-    try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) throw e; S.will = false; male(); kontoBlatt('abgleich'); return $('#titel').focus(); }
+    try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) throw e; S.will = false; male(); kontoBlatt('anmelden'); return $('#titel').focus(); }
     S.will = false; male();
   }, T`Das hat nicht geklappt.`);
   else if ('verbja' in d || 'verbnein' in d) versuch(k, () => antworteVerb('verbja' in d), T`Das hat nicht geklappt.`);
   else if (d.trenneapp) { const n = APPS[d.trenneapp]; erstFragen(T`${n} trennen?`, T`Was schon da ist, bleibt.`, T`Trennen`, () => versuch(k, async () => { await db.trenneApp(d.trenneapp); kontoBlatt(); $('#titel').focus(); toast(T`Getrennt. Was schon da ist, bleibt.`); }, T`Das hat nicht geklappt.`)); }
-  else if ('willnicht' in d) { S.will = false; male(); }
+  else if ('willnicht' in d) { S.will = false; male(); toast(T`Deine Einträge bleiben auf diesem Gerät`); }
   else if ('ohnekonto' in d) ohneKonto();
   else if ('zurtuer' in d) los();
   else if ('lokalstart' in d) versuch(k, async () => { db.ohneKonto(); await los(); if (S.sprache) { db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; } }, T`Das hat nicht geklappt.`);
   else if ('lokalan' in d) versuch(k, async () => { await db.nurLokal(); S.wahl = null; zu(); app.innerHTML = ''; male(); toast(T`Deine Einträge liegen nur noch auf diesem Gerät`); }, T`Das hat nicht geklappt. Deine Einträge sind noch da.`);
-  // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über Anmeldung und Einwilligung
-  else if ('abgleich' in d) { if (!db.lokal() || !db.ich().id) { kontoBlatt(db.lokal() ? 'abgleich' : 'lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
+  // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über die Einwilligung. Den Schalter gibt es nur mit Konto
+  else if ('abgleich' in d) { if (!db.lokal()) { kontoBlatt('lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
     // Wer sich aussperren würde, kann gleich hier einen Weg verbinden
     if (ohneWeg() && !('rausja' in d)) return rueckfrage(T`Ohne Weg zurück abmelden?`, T`Verbinde erst einen Weg. Den Zugangscode gibt es bald nicht mehr, dann kommst du sonst nicht mehr in dein Konto.`, `${wegeBlock(h => `<div class="card block">${h}</div>`)}<button type="button" class="btn" data-behalten>${T`Angemeldet bleiben`}</button><button type="button" class="btn2 warn" data-raus data-rausja>${T`Trotzdem abmelden`}</button>`);
@@ -2015,7 +2016,7 @@ async function anfang() {
   if (gekauft) history.replaceState(null, '', '/');
   if (grund) {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
-    if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis; }
+    if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis && 'neu'; }
   }
   Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausMitteilung(); ladeNeu(); }, neu: neuAngemeldet });
   db.beobachte(male); await los(hinweis);

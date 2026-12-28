@@ -125,7 +125,8 @@ test('Gefälschte oder fremde Antworten melden nicht an', async () => {
   assert.equal(sql('SELECT * FROM personen').length, 0);
 });
 test('Solange Konten geschlossen sind, kommt nur hinein, wer schon eines hat', async () => {
-  const { alt, perMail, ueber, wer, sql } = await aufbau({ offen: false }), s = await alt();
+  const { alt, perMail, ueber, wer, sql, ruf } = await aufbau({ offen: false }), s = await alt();
+  assert.equal((await ruf('GET /auth/providers')).o.kontenZu, true); // die App sagt es schon vor dem Versuch
   assert.equal((await perMail(MAIL)).st, 403); assert.equal((await ueber('google')).ort, '/?login=kein-konto');
   assert.equal((await ueber('google', {}, { s })).ort, '/?login=verbunden');
   // Verbunden ist Google, damit gehört auch der Code an dieselbe Adresse zum Konto
