@@ -304,6 +304,8 @@ function ausMitteilung() {
   // Uhrzeit und derselbe Tag. Passt es nicht mehr, etwa weil inzwischen die nächste Uhrzeit dran ist, stehen die Karten da
   const x = haken && dran(haken.id);
   if (x && x.um === haken.um && Z.tag(x.wann) === haken.tag && !Erinnern.istEintrag(x)) return beantworte(x.id, 'genommen');
+  // Nach einem Haken, der nicht mehr passt, bleibt es bei den Karten: kein Blatt, um das niemand gebeten hat
+  if (haken) return;
   const l = Erinnern.faellig(meta('erinnern'), log()); if (l.length === 1 && Erinnern.istEintrag(l[0])) oeffneMahn(l[0].id);
 }
 // Voller Speicher ohne Konto: Das Neueste ginge beim Schließen verloren. Das steht über dem Zeitstrahl, solange es so ist, mit den zwei Wegen heraus

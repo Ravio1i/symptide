@@ -115,6 +115,7 @@ test('Tipp auf die Mitteilung: offene App bekommt Bescheid, sonst öffnet sie si
   assert.match(app, /haken = d\?\.art === 'erledigt' && typeof d\.id === 'string' && typeof d\.um === 'string' && typeof d\.tag === 'string'/);
   assert.match(app, /if \(x && x\.um === haken\.um && Z\.tag\(x\.wann\) === haken\.tag && !Erinnern\.istEintrag\(x\)\) return beantworte\(x\.id, 'genommen'\);/);
   assert.match(app, /\{ if \(!haken\) S\.push = false; return; \}/, 'der Haken wartet, bis das Blatt zu ist');
+  assert.match(app, /return beantworte\(x\.id, 'genommen'\);\n[^\n]*\n  if \(haken\) return;\n  const l = Erinnern\.faellig/);
   // Auch nach Sprechen und Drift kommt ein wartender Haken dran, und der bloße Wunsch nach den Karten verdrängt ihn nicht
   assert.match(app, /zeigeRede\(\); if \(S\.push\) setTimeout\(ausMitteilung\); \}/); assert.match(app, /\$\('#fahrtein'\)\?\.focus\(\{ preventScroll: true \}\); if \(S\.push\) setTimeout\(ausMitteilung\); \}/);
   assert.match(app, /if \(haken\) S\.push = \{ id: d\.id, um: d\.um, tag: d\.tag \}; else if \(typeof S\.push !== 'object'\) S\.push = true; ausMitteilung\(\);/);
