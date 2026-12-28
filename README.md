@@ -53,7 +53,9 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 - Name, address and contact are only placeholders here (`{{NAME}}`, `{{STRASSE}}`, `{{ORT}}`, `{{MAIL}}`). `deploy/webseite.mjs` fills them in during the deployment from the repository secret `IMPRESSUM` and stops if anything is missing. Never deploy the site by hand
 - No statements about diagnosis, treatment or medical effect while #6 is open, and no planned feature as if it existed
 - The top shows the same picture as the app before signing in. `public/start.js` exists only once, `deploy/webseite.mjs` copies it into `website/` during the deployment, `website/seite.js` lets the moon follow the scrolling
-- The waves below are drawn with `public/wellen.js` and stand as SVG in `website/index.html`. The screenshots show the app at 390 x 844 with made-up entries
+- `website/seite.js` also colours the page like the sky in the app: the slider, the left and right arrow keys or a sideways swipe go through a sample cycle of 28 days. The colours are copied from `public/daten.js` into `website/farben.js`, a test compares them
+- English pages live in `website/en/`, one for each German page. The language is only in the address, nothing is stored in the browser. Change both languages in the same pull request, a test compares their structure. In legal texts the German version applies
+- The waves below are drawn with `public/wellen.js` and stand as SVG in `website/index.html`. The screenshots show the app at 390 x 844 with made-up entries, `*-en.webp` in English
 - Preview: `cp public/start.js website/ && python3 -m http.server 4323 --directory website`
 
 ### Sign-in secrets

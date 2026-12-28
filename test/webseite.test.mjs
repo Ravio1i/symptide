@@ -13,7 +13,7 @@ const TEST = 'Test Person\nTestweg 1\n12345 Teststadt\ntest@example.com\n';
 const kopie = () => { const z = mkdtempSync(join(tmpdir(), 'webseite-')); cpSync(ordner, z, { recursive: true }); return z; };
 
 test('Im Repo stehen Name und Anschrift nur als Platzhalter', () => {
-  for (const n of ['impressum/index.html', 'datenschutz/index.html'])
+  for (const n of ['impressum/index.html', 'datenschutz/index.html', 'en/legal-notice/index.html', 'en/privacy/index.html'])
     for (const f of ['NAME', 'STRASSE', 'ORT', 'MAIL']) assert.ok(lies(ordner, n).includes(`{{${f}}}`), `${n}: ${f}`);
   for (const n of seiten) {
     assert.doesNotMatch(lies(ordner, n), /[\w.+-]+@[\w-]+\.\w/, `${n}: E-Mail-Adresse`);
@@ -36,8 +36,42 @@ test('Oben läuft dasselbe Startbild wie in der App, in denselben Farben', async
   assert.equal(lies(z, 'start.js'), lies(wurzel, 'public/start.js'));
   await import('../public/daten.js');
   const farben = [...lies(ordner, 'farben.js').matchAll(/#[0-9A-F]{6}/g)].map(x => x[0]);
-  assert.deepEqual(farben, DATEN.stimmen.map(x => x[1]));
+  assert.deepEqual(farben, [...DATEN.stimmen.map(x => x[1]), ...Object.values(DATEN.phasen).flatMap(x => x.slice(0, 2))]);
   assert.doesNotMatch(seite + lies(ordner, 'farben.js'), /fetch\(|cookie|localStorage|sendBeacon|https?:/);
+});
+
+test('Der Regler geht durch dieselben Phasen und Namen wie die App', async () => {
+  for (const n of ['daten', 'englisch', 'zyklus']) await import(`../public/${n}.js`);
+  await import('../website/seite.js');
+  const { TAGE, phase, rund, weiter } = Seite, start = '2026-12-01';
+  assert.equal(TAGE, Zyklus.laenge({}));
+  for (let t = 1; t <= TAGE; t++) assert.equal(phase(t), Zyklus.phase({ [start]: {} }, Zyklus.plus(start, t - 1)).art, `Tag ${t}`);
+  assert.deepEqual([0, 1, 28, 29, -1].map(rund), [28, 1, 28, 1, 27]);
+  // Jeder Druck auf eine Pfeiltaste führt in die nächste Phase, von jedem Tag aus und im Kreis
+  const folge = ['m', 'f', 'o', 'l'];
+  for (let t = 1; t <= TAGE; t++) for (const r of [1, -1]) assert.equal(phase(weiter(t, r)), folge[(folge.indexOf(phase(t)) + r + 4) % 4], `Tag ${t}, ${r}`);
+  for (const [n, name] of [['index.html', x => x], ['en/index.html', x => ENGLISCH.texte[x]]]) {
+    const t = lies(ordner, n), p = DATEN.phasen;
+    for (const k of folge) assert.ok(t.includes(`data-${k}="${name(k === 'm' ? p.m[3] : p[k][2])}"`), `${n}: ${k}`);
+  }
+});
+
+test('Jede Seite gibt es auf Deutsch und Englisch, gleich aufgebaut und miteinander verlinkt', () => {
+  const paare = [['', 'en/'], ['impressum/', 'en/legal-notice/'], ['datenschutz/', 'en/privacy/']];
+  assert.deepEqual(seiten.toSorted(), paare.flat().map(p => p + 'index.html').toSorted());
+  // Verglichen werden die Elemente in ihrer Reihenfolge und die Links nach draußen. So fällt auf, wenn ein Absatz nur in einer Sprache dazukommt
+  const bau = t => [...t.matchAll(/<(\w+)|href="(https:\/\/(?!get\.sympti)[^"]+|mailto:[^"]+)"/g)].map(x => x[1] || x[2]);
+  for (const [de, en] of paare) {
+    const a = lies(ordner, de, 'index.html'), b = lies(ordner, en, 'index.html');
+    assert.match(a, /<html lang="de">/); assert.match(b, /<html lang="en">/);
+    assert.deepEqual(bau(b), bau(a), en);
+    for (const [t, eigen] of [[a, de], [b, en]]) {
+      assert.ok(t.includes(`rel="canonical" href="https://get.sympti.de/${eigen}"`));
+      for (const [l, p] of [['de', de], ['en', en]]) assert.ok(t.includes(`rel="alternate" hreflang="${l}" href="https://get.sympti.de/${p}"`), `${eigen}: ${l}`);
+    }
+    const zu = (t, l) => new URL(t.match(new RegExp(`<a href="([^"]+)" lang="${l}"`))[1], `https://x/${t === a ? de : en}`).pathname;
+    assert.equal(zu(a, 'en'), '/' + en); assert.equal(zu(b, 'de'), '/' + de);
+  }
 });
 
 test('Die Webseite gibt es nur auf Prod und nur unter sympti.de, dort prüft sie der Deploy', () => {
@@ -69,12 +103,12 @@ test('Nur die eigenen Skripte, nichts von fremden Servern, keine Gedankenstriche
     const t = lies(ordner, n);
     assert.doesNotMatch(t, /\sstyle="|\son\w+="/, n);
     const skripte = t.toLowerCase().split('<script').slice(1).map(x => x.split('\n')[0]);
-    assert.deepEqual(skripte, n === 'index.html' ? ['farben', 'start', 'seite'].map(x => ` src="${x}.js" defer></script>`) : [], n);
+    assert.deepEqual(skripte, ['index.html', 'en/index.html'].includes(n) ? ['farben', 'start', 'seite'].map(x => ` src="${n === 'index.html' ? '' : '../'}${x}.js" defer></script>`) : [], n);
     assert.doesNotMatch(t, /[–—]/, n);
     assert.doesNotMatch(t, /<(img|iframe|source|audio|video|embed)[^>]*src="(https?:)?\/\/|<link[^>]*rel="(stylesheet|preload|icon|apple-touch-icon)"[^>]*href="(https?:)?\/\//, n);
     for (const [, ziel] of t.matchAll(/(?:src|href)="([^"#:?{]+)"/g)) {
       const datei = join(ordner, n, '..', ziel);
-      assert.ok(ziel === 'start.js' || existsSync(ziel.endsWith('/') ? join(datei, 'index.html') : datei), `${n}: ${ziel}`);
+      assert.ok(/^(\.\.\/)?start\.js$/.test(ziel) || existsSync(ziel.endsWith('/') ? join(datei, 'index.html') : datei), `${n}: ${ziel}`);
     }
   }
   assert.doesNotMatch(lies(ordner, 'styles.css'), /@import|url\(["']?(https?:)?\/\//);
