@@ -1,6 +1,7 @@
 // Erinnerungen an Mittel und an alles andere. Gespeichert in meta/erinnern, je Kennung
 // { name, dose, art, um, zeiten: ['08:00', …] oder stunden: { alle, von, bis }, tage, am, ab, heute: { tag, um, aus, fertig, bis } }
-// art 'frei' ist kein Mittel und wird nur abgehakt. um ist die erste Uhrzeit, ältere Einträge haben nur sie.
+// art 'frei' ist kein Mittel. eintrag sagt, ob dazu ein Eintrag gehört (dann ist sie erst mit ihm erledigt) oder ob abhaken reicht.
+// Fehlt es, entscheidet der Name, denn ältere Erinnerungen haben es nicht. um ist die erste Uhrzeit, ältere Einträge haben nur sie.
 // tage: nur an diesen Wochentagen (0 ist Sonntag). am: nur einmal an diesem Tag, danach bleibt sie stehen, bis sie beantwortet ist.
 // ab: seit wann es sie so gibt, damit eine um 15 Uhr angelegte für 8 Uhr erst morgen kommt.
 // heute gilt nur für diesen Tag: aus für die ganze Erinnerung, fertig (abgehakt) und bis (Später) nur für die Uhrzeit um
@@ -40,9 +41,11 @@ globalThis.Erinnern = (() => {
       return h.fertig || h.bis && new Date(h.bis) > jetzt ? [] : [{ ...x, seit: h.bis ? new Date(h.bis) : x.wann }];
     }).sort((a, b) => a.wann - b.wann);
   }
+  const EINTRAG = /wie geht|wie fühl|gefühl|stimmung|befinden|eintrag|how are|how (do|am) i|feeling|mood|\blog\b|check.?in/i;
+  const istEintrag = x => x.art !== 'med' && (x.eintrag ?? EINTRAG.test(x.name || ''));
   // Was in meta/erinnern steht, sobald x aus faellig abgehakt ist. null löscht eine einmalige, sonst gilt es nur für diese Uhrzeit
   const abgehakt = (x, jetzt = new Date()) => x.am ? null : { heute: { tag: Z.tag(jetzt), um: x.um, fertig: true, aus: null, bis: null } };
   // „Später“ heißt in einer Stunde, aber noch heute
   const spaeter = (jetzt = new Date()) => new Date(Math.min(+jetzt + 36e5, am(Z.tag(jetzt), '23:59')));
-  return { liste, zeiten, schon, faellig, abgehakt, spaeter };
+  return { liste, zeiten, schon, faellig, istEintrag, abgehakt, spaeter };
 })();
