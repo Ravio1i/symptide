@@ -86,3 +86,19 @@ test('Abgehakt gilt bis zur nächsten Uhrzeit, auch für ein Mittel, eine einmal
   }
   assert.equal(R.abgehakt({ am: '2026-12-27', um: '09:00' }, um(10)), null);
 });
+test('Gehört ein Eintrag dazu? Festgelegt, sonst am Namen erkannt, nie bei einem Mittel', () => {
+  for (const name of ['Wie geht es dir?', 'Tag eintragen', 'Stimmung', 'How are you?', 'Log your day']) assert.equal(R.istEintrag({ name, art: 'frei' }), true, name);
+  for (const name of ['Wasser trinken', 'Rezept abholen', 'Dehnen', 'Blog lesen', 'Drink water', undefined]) assert.equal(R.istEintrag({ name, art: 'frei' }), false, String(name));
+  assert.equal(R.istEintrag({ name: 'Wie geht es dir?', art: 'frei', eintrag: false }), false); assert.equal(R.istEintrag({ name: 'Abendrunde', art: 'frei', eintrag: true }), true);
+  assert.equal(R.istEintrag({ name: 'Wie geht es dir?', art: 'med', eintrag: null }), false);
+});
+test('Tipp auf die Mitteilung: offene App bekommt Bescheid, sonst öffnet sie sich mit dem Wunsch', async () => {
+  const { readFileSync } = await import('node:fs'), vm = await import('node:vm'), q = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const tippe = async fenster => {
+    const da = {}, tat = []; let fertig;
+    const self = { addEventListener: (n, f) => { da[n] = f; } };
+    vm.runInNewContext(q, { self, clients: { matchAll: async () => fenster ? [{ postMessage: x => tat.push(x), focus: () => tat.push('vorn') }] : [], openWindow: x => tat.push(x) } });
+    da.notificationclick({ notification: { close: () => tat.push('zu') }, waitUntil: p => { fertig = p; } }); await fertig; return tat;
+  };
+  assert.deepEqual(await tippe(true), ['zu', 'erinnerung', 'vorn']); assert.deepEqual(await tippe(false), ['zu', '/#erinnerung']);
+});
