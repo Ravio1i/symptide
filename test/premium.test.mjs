@@ -5,6 +5,7 @@ import { plus, verbuche, raeume, kuendige, status, voll, WIDERRUF } from '../src
 import { FASSUNG } from '../src/fassung.js';
 import { d1 } from './hilfe/d1.mjs';
 import { anmelden } from './hilfe/sitzung.mjs';
+import { mistral } from './hilfe/ki.mjs';
 
 const O = 'https://test.example', TAG = 864e5, MAIL = 'test@example.com', ANBIETER = 'Test Person\nTestweg 1\n12345 Teststadt\nladen@example.com';
 // Ein Mollie im Speicher: Kunden, Zahlungen, Abos und Erstattungen
@@ -35,8 +36,9 @@ function mollie() {
 }
 async function aufbau(mehr = {}) {
   const m = mollie(), mails = [], z = { mailOk: true };
-  const env = { DB: d1(), PREMIUM: '1', PREMIUM_MONAT: '2.99', PREMIUM_JAHR: '24.99', MOLLIE_KEY: 'test_schluessel', ANBIETER, KI_GRENZEN: '{"tage":0,"mahlzeit":0}', AUTH_SECRET: 'x'.repeat(40), SCW_SECRET_KEY: 's', SCW_PROJECT_ID: 'p', MAIL_FROM: 'code@example.com', AI: { run: async () => ({ response: 'Pasta' }) },
+  const env = { DB: d1(), PREMIUM: '1', PREMIUM_MONAT: '2.99', PREMIUM_JAHR: '24.99', MOLLIE_KEY: 'test_schluessel', ANBIETER, KI_GRENZEN: '{"tage":0,"mahlzeit":0}', AUTH_SECRET: 'x'.repeat(40), SCW_SECRET_KEY: 's', SCW_PROJECT_ID: 'p', MAIL_FROM: 'code@example.com',
     HOLE: async (u, o) => { if (u.includes('scaleway')) { if (z.mailOk) mails.push(JSON.parse(o.body)); return new Response('{}', { status: z.mailOk ? 200 : 500 }); } return m.hol(u, o); }, ...mehr };
+  mistral(env, () => 'Pasta');
   const sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
   const ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json() }; };
   // So ruft Mollie auf: ohne Herkunft, als Formular

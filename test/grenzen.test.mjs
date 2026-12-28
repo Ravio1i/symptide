@@ -7,10 +7,12 @@ import { begrenzt, raeume, stand } from '../src/grenzen.js';
 import { EINLOESBAR, erstelle, loeseEin, raeume as raeumeCodes } from '../src/geschenk.js';
 import { d1 } from './hilfe/d1.mjs';
 import { anmelden } from './hilfe/sitzung.mjs';
+import { mistral } from './hilfe/ki.mjs';
 
 const O = 'https://test.example', TAG = 864e5;
 async function aufbau(mehr = {}) {
-  const env = { DB: d1(), PREMIUM: '1', PREMIUM_MONAT: '2.99', PREMIUM_JAHR: '24.99', MOLLIE_KEY: 'test_schluessel', ANBIETER: 'Test Person\nTestweg 1\n12345 Teststadt\nladen@example.com', AUTH_SECRET: 'x'.repeat(40), SCW_SECRET_KEY: 's', SCW_PROJECT_ID: 'p', MAIL_FROM: 'code@example.com', antwort: 'Pasta', AI: { run: async () => { if (!env.antwort) throw new Error('aus'); return { response: env.antwort }; } }, ...mehr };
+  const env = { DB: d1(), PREMIUM: '1', PREMIUM_MONAT: '2.99', PREMIUM_JAHR: '24.99', MOLLIE_KEY: 'test_schluessel', ANBIETER: 'Test Person\nTestweg 1\n12345 Teststadt\nladen@example.com', AUTH_SECRET: 'x'.repeat(40), SCW_SECRET_KEY: 's', SCW_PROJECT_ID: 'p', MAIL_FROM: 'code@example.com', antwort: 'Pasta', ...mehr };
+  mistral(env, () => { if (!env.antwort) throw new Error('aus'); return env.antwort; });
   const sql = (q, ...w) => env.DB.roh.prepare(q).all(...w).map(x => ({ ...x }));
   const ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json() }; };
   const person = async (id, ja = true) => {

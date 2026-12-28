@@ -57,3 +57,9 @@ test('Konto löschen entfernt alles dieser Person aus jeder Tabelle und lässt a
 test('Die App zeigt die Fassung, die der Server verlangt', () => {
   assert.equal(+readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').match(/FASSUNG = (\d+)/)[1], FASSUNG);
 });
+test('Die Einwilligung nennt die KI für Mahlzeiten und den Ort, aber keinen Anbieter', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), text = js.match(/^function einwilligung\(\)[\s\S]*?^}/m)[0];
+  assert.match(text, /Datenbank in der EU/); assert.match(text, /KI in Europa teilt den Text einer Mahlzeit/); assert.doesNotMatch(text, /Cloudflare|Mistral/);
+  // Wer Sprechen oder Empfehlungen schon anhat, erfährt beim neuen Ja, dass es auch dafür gilt
+  assert.match(text, /meta\('ki'\)\.frei \|\| meta\('ki'\)\.ton \|\| meta\('ki'\)\.tipps/);
+});

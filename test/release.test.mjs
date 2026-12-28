@@ -51,6 +51,6 @@ test('Dev hat eine eigene Datenbank und dieselben Bindungen wie Prod', () => {
   const ziel = n => ({ UNSLIP_ZIEL: `https://${n}.unslip.workers.dev/api/symptide/callback` });
   assert.deepEqual(prod.vars, ziel('app')); assert.deepEqual(dev.vars, { KONTEN_OFFEN: '1', ...ziel('dev') });
   assert.equal(dev.d1_databases[0].jurisdiction, 'eu');
-  const namen = u => [...u.d1_databases.map(d => d.binding), ...u.ratelimits.map(r => r.name), u.ai.binding].sort();
+  const namen = u => [...u.d1_databases.map(d => d.binding), ...u.ratelimits.map(r => r.name), ...(u.ai ? [u.ai.binding] : [])].sort();
   assert.deepEqual(namen(dev), namen(prod));
 });
