@@ -31,3 +31,10 @@ test('Auswahl anpassen: Eigenes nutzt dieselbe Liste wie das Eintragen und läss
   assert.match(f, /db\.ergaenze\('meta\/eigene', \{ \[n\]: s \}\)/); assert.match(f, /db\.ergaenze\('meta\/aus', \{ \[s \+ n\]: null \}\)/);
   assert.match(js, /\.\.\.eigene\(s\)\]\.filter\(n => !versteckt\(s \+ n\)/);
 });
+test('Abmelden fragt in einem eigenen Blatt nach, mit Weg zum Verbinden und getrennten Knöpfen', () => {
+  const raus = js.match(/else if \('raus' in d\) \{[\s\S]*?\n  \}/)[0], vorher = raus.slice(0, raus.indexOf('db.abmelden()'));
+  assert.match(vorher, /if \(ohneWeg\(\) && !\('rausja' in d\)\) return rueckfrage\(/); // ohne Bestätigung nie abmelden
+  assert.match(vorher, /wegeBlock\(/); assert.match(vorher, /data-behalten/); assert.match(vorher, /data-raus data-rausja/);
+  assert.match(js, /else if \('andere' in d\) rueckfrage\(/);
+  assert.match(js, /else if \('andereja' in d\) \{ nachfrage\.close\(\); versuch\([^\n]*db\.andereAbmelden\(\)/);
+});

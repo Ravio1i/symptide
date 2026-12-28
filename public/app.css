@@ -378,7 +378,9 @@ dialog[open]::backdrop{opacity:1}
 @starting-style{dialog[open]::backdrop{opacity:0}}
 #nachfrage{padding:22px 24px calc(10px + env(safe-area-inset-bottom))}
 #nachfrage .h2{overflow-wrap:anywhere}
-#nachfrage .cap{margin:6px 0 18px}
+#nachfrage>.cap{margin:6px 0 18px}
+#nachfrage .block{margin-bottom:18px}
+.btn2.warn{color:#FFB4B4}
 .griff{flex:none;height:24px;display:grid;place-items:center;touch-action:none;cursor:grab}
 .griff:before{content:"";width:32px;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
 .bkopf{flex:none;display:flex;align-items:center;gap:8px;padding:0 14px 8px 24px}

@@ -1863,6 +1863,7 @@ addEventListener('click', async ev => {
   else if ('konto' in d) { gCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
   else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); Anmelden.merkePasskey?.(); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Deine anderen Wege gehen weiterhin.`);
   else if (d.anbieter) {
+    nachfrage.close();
     const name = T(Anmelden.NAMEN[d.anbieter]);
     if (kWege.wege.includes(d.anbieter)) { if (sicher(k, T`${name} trennen? Nochmal tippen`)) wegeVersuch(k, async () => { kWege = await db.trenne(d.anbieter); kontoBlatt('zugang'); toast(T`Getrennt`); }); }
     else if (d.anbieter === 'email') { kontoBlatt('mail'); $('#titel').focus(); }
@@ -1870,7 +1871,8 @@ addEventListener('click', async ev => {
   }
   else if ('nochmal' in d) los();
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
-  else if ('andere' in d) { if (sicher(k, T`Wirklich abmelden? Nochmal tippen`)) versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
+  else if ('andere' in d) rueckfrage(T`Andere Geräte abmelden?`, T`Du musst dich dort neu anmelden. Auch alle Passkeys werden entfernt.`, `<button type="button" class="btn" data-andereja>${T`Andere Geräte abmelden`}</button><button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
+  else if ('andereja' in d) { nachfrage.close(); versuch($('[data-andere]') || k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
   else if ('alles' in d) { if (sicher(k, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen. Nochmal tippen` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen. Nochmal tippen`)) versuch(k, async () => { if (await db.allesLoeschen()) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
   else if ('kontoweg' in d) { if (sicher(k, T`Konto wirklich löschen? Nochmal tippen`)) versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`); }
@@ -1889,7 +1891,9 @@ addEventListener('click', async ev => {
   // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über Anmeldung und Einwilligung
   else if ('abgleich' in d) { if (!db.lokal() || !db.ich().id) { kontoBlatt(db.lokal() ? 'abgleich' : 'lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
-    if (ohneWeg() && !sicher(k, T`Ohne verbundenen Weg kommst du bald nicht mehr zurück. Trotzdem abmelden?`)) return;
+    // Wer sich aussperren würde, kann gleich hier einen Weg verbinden
+    if (ohneWeg() && !('rausja' in d)) return rueckfrage(T`Ohne Weg zurück abmelden?`, T`Verbinde erst einen Weg. Den Zugangscode gibt es bald nicht mehr, dann kommst du sonst nicht mehr in dein Konto.`, `${wegeBlock(h => `<div class="card block">${h}</div>`)}<button type="button" class="btn" data-behalten>${T`Angemeldet bleiben`}</button><button type="button" class="btn2 warn" data-raus data-rausja>${T`Trotzdem abmelden`}</button>`);
+    nachfrage.close();
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
     versuch(k, async () => { await db.abmelden(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
@@ -1910,9 +1914,13 @@ blatt.addEventListener('pointerdown', ev => {
   halten = setTimeout(() => { lief = true; navigator.vibrate?.(12); los_(); frageNach(e.dataset.eig); }, 550);
 });
 nachfrage.addEventListener('pointerdown', () => { lief = false; });
-function frageNach(eig) {
-  nachfrage.innerHTML = `<h2 class="h2" id="fragetitel" tabindex="-1">${T`„${E(nenne(eig.slice(1)))}“ löschen?`}</h2><p class="cap">${T`Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.`}</p><button type="button" class="btn" data-eigweg="${E(eig)}">${T`Löschen`}</button><button type="button" class="btn2" data-behalten>${T`Behalten`}</button>`;
+// Kurze Rückfrage als kleines Blatt über dem, was gerade offen ist
+function rueckfrage(titel, text, knoepfe) {
+  nachfrage.innerHTML = `<h2 class="h2" id="fragetitel" tabindex="-1">${titel}</h2><p class="cap">${text}</p>${knoepfe}`;
   nachfrage.showModal(); $('#fragetitel').focus();
+}
+function frageNach(eig) {
+  rueckfrage(T`„${E(nenne(eig.slice(1)))}“ löschen?`, T`Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.`, `<button type="button" class="btn" data-eigweg="${E(eig)}">${T`Löschen`}</button><button type="button" class="btn2" data-behalten>${T`Behalten`}</button>`);
 }
 function loescheEigenes(eig) {
   const side = eig[0], name = eig.slice(1), aus = !!meta('aus')[eig], neu = () => { if (blatt.open && B?.kind === 'symptom') zeigeBlatt(); else if (blatt.open && !B && kSeite === 'auswahl') kontoBlatt('auswahl'); };
