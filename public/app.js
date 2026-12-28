@@ -527,7 +527,7 @@ const wAbschnitt = (t, innen) => `<div class="gr"><h3 class="lab">${t}</h3>${inn
 const stimmen = () => D.stimmen.map(x => T(x[0]));
 const uebersetzt = () => Sprachen.ist() === 'de' ? '' : ' ' + T`Eigene Übersetzung aus dem Deutschen, nicht ärztlich geprüft.`;
 function wissenBlatt(n) {
-  B = null;
+  B = null; stufe = lauf() ? schwangerBlatt : kontoBlatt;
   if (n === ARZT) {
     // Gleiche Hinweise stehen nur einmal da, mit allen Namen davor
     const teil = k => { const m = new Map(); for (const name of Object.keys(TEXTE)) { const x = wtext(name); if (x[k] && !x.nur) m.set(x[k], [...(m.get(x[k]) || []), nenne(name)]); } return punkte([...m].map(([text, namen]) => `${namen.join(', ')}: ${text}`)); };
@@ -683,15 +683,22 @@ if (history.state?.blatt) history.replaceState(null, '', location.href);
 let B = null, nachher = null, entwurf = null; // B: der Eintrag, der gerade entsteht oder bearbeitet wird
 // Die Sicherheitsregel der Seite (style-src 'self') verwirft style="" im HTML, gesetzt über das Element gilt es. Darum data-stil
 const stile = el => el.querySelectorAll('[data-stil]').forEach(x => { x.style.cssText = x.dataset.stil; });
+// Das Profil füllt den Bildschirm, mit einem Pfeil oben links, der immer genau eine Stufe zurückführt. profil: Es ist offen, stufe: wohin der Pfeil
+// auf Zyklus, Schwangerschaft und Wissen führt, wenn man von dort kommt, kRoll: wie weit die Übersicht gerollt war. Rückfragen bleiben ein Blatt (B)
+let profil = false, stufe = null, kRoll = 0, rueckwaerts = false;
 function oeffne(titel, rechts, innen, fuss, vorn = '') {
+  const seite = profil && !B, name = () => $('#titel')?.firstChild?.textContent, war = blatt.open && seite && name();
+  if ($('#kstand')) kRoll = $('.binnen').scrollTop;
+  if (seite && !vorn) vorn = `<button type="button" class="rund zurueck" data-stufe aria-label="${T`Zurück`}">${icon('li')}</button>`;
   if (rede) redeFertig(); // wer etwas anderes öffnet, ist fertig mit Reden
-  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz');
+  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz', 'konto'); if (seite) blatt.classList.add('ganz', 'konto');
   blatt.innerHTML = `<div class="griff" aria-hidden="true"></div><form method="dialog" class="vh"></form><div class="bkopf">${vorn}<h2 class="h2" id="titel" tabindex="-1">${titel}</h2>${rechts || ''}<button type="button" class="rund" data-zu aria-label="${T`Schließen`}">${icon('zu')}</button></div><div class="binnen">${innen}</div>${fuss ? `<div class="bfuss">${fuss}</div>` : '<div class="bfuss"></div>'}`;
   stile(blatt); blatt.append(t); // sonst ginge die Meldung mit dem alten Inhalt verloren
   if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); blattRein(); $('#titel').focus(); }
+  else if (war && war !== name()) { $('.binnen').classList.add(rueckwaerts ? 'zurueckrein' : 'rein'); $('#titel').focus({ preventScroll: true }); }
 }
-const zu = () => blatt.open && blatt.close();
-blatt.addEventListener('close', () => { blattRaus(); nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
+const zu = () => { profil = false; if (blatt.open) blatt.close(); };
+blatt.addEventListener('close', () => { blattRaus(); profil = false; kRoll = 0; nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
 
 const radio = (name, wert, an, text = wert, kl = 'c') => `<label class="${kl}"><input type="radio" name="${name}" value="${E(wert)}"${an ? ' checked' : ''}>${text}</label>`;
 const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend class="lab">${titel}</legend><div class="${kl}">${innen}</div></fieldset>`;
@@ -1267,17 +1274,19 @@ const neuerTermin = () => N.art === 'termin' ? N.termin : N.periode && G.termin(
 function anBlatt(fokus) {
   B = null; const h = heute(), wert = N[N.art], t = neuerTermin(), per = N.art === 'periode', L = per && N.periode === N.eigen ? Z.laenge(perioden(), zeiten()) : 28;
   if (N.offen) tagPicker(wert, per ? Z.plus(h, -280) : Z.plus(h, -14), per ? h : Z.plus(h, 280), x => { N[N.art] = x; N.offen = false; anBlatt('[data-sdat]'); });
+  stufe = N.an ? schwangerBlatt : kontoBlatt;
   oeffne(N.an ? T`Termin ändern` : T`Ich bin schwanger`, '', `${N.an ? '' : `<p class="body">${mitZyklus() ? T`Dann zählt Symptide die Wochen und pausiert die Vorhersage deiner Periode.` : T`Dann zählt Symptide die Wochen.`}</p>`}
   <div class="seg">${[['termin', T`Termin`], ['periode', T`Letzte Periode`]].map(([k, x]) => `<button type="button" data-sart="${k}" aria-pressed="${N.art === k}"${N.art === k ? ' class="on"' : ''}>${x}</button>`).join('')}</div>
   ${N.offen ? `<section class="card picker"><div class="lab">${per ? T`Erster Tag der letzten Periode` : T`Errechneter Termin, zum Beispiel aus dem Mutterpass`}</div><div id="picker" class="gr">${picker()}</div></section>`
     : `<button type="button" class="card rc" data-sdat><span><b>${lang(Z.datum(wert))}</b>${per ? (N.periode === N.eigen ? T`Erster Tag, aus deinen Einträgen` : T`Erster Tag`) : T`Errechneter Termin`}</span><span class="ac">${T`Ändern`}</span></button>`}
   ${t && !N.offen ? `<div class="card infos" role="status"><span class="lab">${per ? T`Errechneter Termin` : T`Heute`}</span><b>${per ? lang(Z.datum(t)) : wocheText(t)}</b><span class="cap">${per ? `${T`Heute ist die ${wocheText(t)}.`} ${L !== 28 ? T`Gerechnet mit deinem Zyklus von ${L} Tagen.` + ' ' : ''}${T`Steht im Mutterpass ein anderer Termin, nimm den.`}` : T`Der Termin aus dem Mutterpass gilt. Du kannst ihn jederzeit ändern.`}</span></div>` : ''}
   ${N.an ? '' : `<p class="cap">${T`KI-Empfehlungen sind in dieser Zeit aus, und Woche und Termin gehen nie an die KI. Du kannst den Modus jederzeit beenden.`}</p>`}${N.an || mitZyklus() ? '' : fruehere()}`,
-  `<button type="button" class="btn" data-san${t && !N.offen ? '' : ' disabled'}>${N.an ? T`Speichern` : T`Einschalten`}</button><button type="button" class="btn2" data-zu>${T`Abbrechen`}</button>`);
+  `<button type="button" class="btn" data-san${t && !N.offen ? '' : ' disabled'}>${N.an ? T`Speichern` : T`Einschalten`}</button>${profil ? '' : `<button type="button" class="btn2" data-zu>${T`Abbrechen`}</button>`}`);
   if (fokus) blatt.querySelector(fokus)?.focus();
 }
 function schwangerBlatt() {
   B = null; const l = lauf(); if (!l) return schwangerAn();
+  stufe = kontoBlatt;
   oeffne(T`Schwangerschaft`, '', `<div class="card infos"><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${wocheText(l) || T`Der Termin ist vorbei. Wenn du magst, beende den Modus hier.`}</span></div><button type="button" class="btn2 ac" data-saendern>${T`Termin ändern`}</button>
   <div class="liste">${wReihe(G.ZEICHEN)}${wReihe(G.THEMA)}</div>
   <div class="gr"><div class="lab">${T`Modus beenden`}</div><div class="liste">${sReihe('data-sende="da"', T`Das Baby ist da`, T`Die Vorhersage wartet auf deine nächste Periode`)}${sReihe('data-sende="ende"', T`Die Schwangerschaft ist zu Ende`, T`Ohne Angabe von Gründen`)}${sReihe('data-sende="keine"', T`War doch keine`, T`Alles ist wieder wie vorher`)}</div></div>
@@ -1294,10 +1303,12 @@ function beende(ende) {
 // Ohne b: Tag der Geburt, beendet den Modus. Mit b: Datum einer beendeten Schwangerschaft nachtragen
 function endeTag(b) {
   B = null; tagPicker(b ? meta('schwanger').vorbei[b].ende : heute(), b || G.beginn(lauf()), heute());
+  stufe = b ? () => endeBlatt(b) : schwangerBlatt;
   oeffne(b ? T`Datum festhalten` : T`Das Baby ist da`, '', `<p class="body">${b ? T`Wann war die Schwangerschaft zu Ende? Ungefähr reicht.` : T`Wann war die Geburt? Danach wartet die Vorhersage auf deine nächste Periode. Der Wochenfluss zählt nicht dazu.`}</p><section class="card picker"><div id="picker" class="gr">${picker()}</div></section>`, `<button type="button" class="btn" data-stag="${b || ''}">${b ? T`Speichern` : T`Modus beenden`}</button>`);
 }
 function endeBlatt(b) {
   B = null; const x = meta('schwanger').vorbei?.[b]; if (!x) return zu();
+  stufe = kontoBlatt;
   oeffne(T`Der Modus ist aus`, '', `<p class="body">${T`Du musst hier nichts erklären. Woche und Termin sind weg, deine Einträge sind noch da.`}</p>
   <div class="liste">${sReihe(`data-sdatum="${b}"`, T`Datum festhalten`, x.ende === heute() ? T`Freiwillig` : lang(Z.datum(x.ende)))}${sReihe(`data-saus="${b}"`, x.aus ? T`Im Kalender wieder zeigen` : T`Im Kalender ausblenden`, x.aus ? T`Ist gerade ausgeblendet` : T`Die Tage bekommen dann keine Farbe`)}</div>
   <div class="gr"><div class="lab">${T`Wenn du jemanden brauchst`}</div><div class="liste"><a class="card rc" href="https://gesund.bund.de/wege-im-gesundheitswesen/schwangerschaft-und-geburt/schwangerschaft/fehlgeburt" target="_blank" rel="noopener noreferrer"><span><b>${T`Hebamme`}</b>${T`Steht dir auch nach einer Fehlgeburt zu`}</span>${icon('re')}</a><a class="card rc" href="https://www.familienplanung.de/beratung/beratungsstelle-finden/" target="_blank" rel="noopener noreferrer"><span><b>${T`Beratungsstelle in der Nähe`}</b>${T`Suche auf familienplanung.de`}</span>${icon('re')}</a><a class="card rc" href="tel:08001110111"><span><b>${T`Telefonseelsorge 0800 1110111`}</b>${T`Kostenlos, rund um die Uhr`}</span>${icon('re')}</a></div></div>
@@ -1321,10 +1332,11 @@ function zyklusBlatt() {
   if (lauf()) return schwangerBlatt();
   B = null; neuerPicker();
   const p = perioden(), an = mitZyklus();
+  stufe = kontoBlatt;
   oeffne(T`Dein Zyklus`, '', an ? `${naechste()}<section class="card picker"><div class="lab">${T`Periode eintragen oder berichtigen`}</div><div id="picker" class="gr">${picker()}</div><button type="button" class="btn" data-psave data-pok disabled>${T`Speichern`}</button></section>
   ${Z.starts(p).length ? `<div class="gr"><div class="lab">${T`Eingetragen`}</div><div class="liste">${Z.starts(p).reverse().slice(0, 12).map(s => `<div class="card rc"><b>${p[s].ende && p[s].ende !== s ? vonBis(s, p[s].ende) : lang(Z.datum(s))}</b><button type="button" class="link" data-pweg="${s}" aria-label="${T`Periode vom ${lang(Z.datum(s))} löschen`}">${T`Löschen`}</button></div>`).join('')}</div></div>` : ''}
   ${fruehere()}<p class="cap">${T`Gerechnet mit ${Z.laenge(p, zeiten())} Tagen Zyklus und ${Z.blutung(p)} Tagen Periode, aus deinen Einträgen oder üblichen Werten.`} ${T`Die Phasen sind geschätzt und taugen nicht zur Verhütung.`}</p>
-  ${sReihe('data-schwanger', T`Ich bin schwanger`, T`Wochen zählen, Vorhersage pausieren`)}
+  ${profil ? '' : sReihe('data-schwanger', T`Ich bin schwanger`, T`Wochen zählen, Vorhersage pausieren`)}
   <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus nicht mehr mittracken`}</button>` : `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus mittracken`}</button>`);
 }
 /* ---------- Rückblick ---------- */
@@ -1433,7 +1445,7 @@ let kCode = null, kSeite = '', M = null; // M: die Erinnerung, die gerade entste
 // Trägt deploy/stand.sh beim Deploy ein, auf main leer
 const VERSION = $('meta[name=version]')?.content || '';
 const ez = (attr, text, cap = '', ic = '', kl = '') => `<button type="button" class="ez${kl}" ${attr}><span class="name">${text}${cap ? `<span class="cap">${cap}</span>` : ''}</span>${ic && icon(ic)}</button>`;
-const schalter = (attr, text, an, mehr = '') => `<div class="ez">${mehr ? `<button type="button" class="oeffnet" ${mehr}><span class="name">${text}</span>${icon('re')}</button>` : `<span class="name">${text}</span>`}<button type="button" class="schalter" role="switch" ${attr} aria-checked="${an}" aria-label="${text}"></button></div>`;
+const schalter = (attr, text, an) => `<div class="ez"><span class="name">${text}</span><button type="button" class="schalter" role="switch" ${attr} aria-checked="${an}" aria-label="${text}"></button></div>`;
 const kStand = () => { if (db.lokal()) return T`Nur auf diesem Gerät`; const n = db.offen(), da = navigator.onLine; return !n ? T`Alles gespeichert` : n === 1 ? da ? T`1 Änderung wird noch gespeichert` : T`1 Änderung wartet auf Netz` : da ? T`${n} Änderungen werden noch gespeichert` : T`${n} Änderungen warten auf Netz`; };
 // Mitteilungen gelten je Gerät. Was auf dem Sperrbildschirm steht, zeigt der Satz darunter
 function meldeTeil(l) {
@@ -1543,8 +1555,8 @@ async function nachKauf() {
   if (kPrem.vertrag) await db.sync();
 }
 function kontoBlatt(seite = '') {
-  B = null; kSeite = seite;
-  const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`;
+  B = null; kSeite = seite; profil = true;
+  const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
   if (seite === 'mail') {
     oeffne(T`E-Mail verbinden`, '', `<p class="body">${T`Danach kannst du dich mit einem Code anmelden, den wir dir schicken. Gespeichert wird von der Adresse nur ein Prüfwert.`}</p><form class="gr"></form>`, '', zurueck.replace('data-konto', 'data-konto="zugang"'));
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { verbinden: true, fertig: async () => { kontoBlatt('zugang'); $('#titel').focus(); toast(T`Verbunden`); await ladeWege(); } });
@@ -1559,7 +1571,7 @@ function kontoBlatt(seite = '') {
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
-  if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? '' : zurueck);
+  if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
   if (seite === 'abgleich') {
     oeffne(T`Über Geräte hinweg speichern`, '', `<p class="body">${T`Dafür brauchst du ein Konto. Melde dich an, danach fragt Symptide nach deiner Einwilligung. Vorher wird nichts übertragen.`}</p><form class="gr"></form>`, '', zurueck);
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async code => { S.code = code || null; S.will = true; zu(); await drin(); } });
@@ -1575,9 +1587,17 @@ function kontoBlatt(seite = '') {
     `<button type="button" class="btn" data-merkok${merkGeht() ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="erinnern"'));
   }
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, !ki() ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
-  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? '' : zurueck);
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, '', `${block(schalter('data-zyklus-um', T`Zyklus`, mitZyklus(), mitZyklus() ? 'data-zyklus' : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're') + ez('data-konto="erinnern"', T`Erinnerungen`, (n => n ? T`${n} aktiv` : '')(Erinnern.liste(meta('erinnern')).length), 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())) + (db.ich().id ? schalter('data-privat', T`Privatmodus`, Schloss.an()) : '') + (db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
-  ${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}${block(schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (einbau ? ez('data-einbau', T`Als App installieren`) : '') + (db.ich().id ? ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', `<span class="ich" aria-hidden="true">${ichInnen()}</span>`);
+  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
+  // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
+  const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, rolle = kRoll;
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
+  ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're'))}
+  ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
+  ${kat(T`Verbindungen`, db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '')}
+  ${kat(T`Sicherheit und Daten`, schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (konto ? schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
+  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
+  $('.binnen').scrollTop = rolle;
 }
 db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); zeigeVoll(); if (db.voll() && !$('#vollwarn')) toast(T`Der Speicher ist voll. Das Neueste geht verloren, sobald du Symptide schließt.`); });
 // Beim Ändern bleibt die Antwort von heute nur stehen, wenn Zeit und Name gleich bleiben
@@ -1595,7 +1615,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); kCode = null; kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); rueckwaerts = true; kCode = null; if ($('[data-stufe]')) return stufe(); kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -1606,9 +1626,10 @@ addEventListener('click', async ev => {
   if (lief && ev.detail && ev.target.closest('[data-e],[data-eig],#nachfrage')) { lief = false; return ev.preventDefault(); } // Loslassen nach langem Druck
   if (performance.now() - drehZeit < 350 && ev.detail && ev.target.closest('#strahl')) return ev.preventDefault(); // Loslassen nach dem Drehen
   if (ev.target === nachfrage) return nachfrage.close();
-  if (ev.target === blatt) return zu(); // Fläche neben dem Blatt
+  if (ev.target === blatt && !blatt.classList.contains('konto')) return zu(); // Fläche neben dem Blatt
   const reihe = ev.target.closest('.rad > div'); if (reihe) return reihe.parentElement.scrollTo({ top: [...reihe.parentElement.children].indexOf(reihe) * REIHE, behavior: 'smooth' });
   const k = ev.target.closest('button'); if (!k) { if (S.wahl && !blatt.open && ev.target.closest('#strahl')) klappe(S.wahl); return; }
+  rueckwaerts = k.classList.contains('zurueck');
   const d = k.dataset;
   if (d.sprache) { const im = blatt.open; waehleSprache(d.sprache); if (im) kontoBlatt(); $(`[data-sprache=${d.sprache}]`).focus(); }
   else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); zeigeTab(d.tab); }
@@ -1694,6 +1715,7 @@ addEventListener('click', async ev => {
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
   else if ('zyklus' in d) zyklusBlatt();
+  else if ('stufe' in d) stufe();
   else if ('schwanger' in d) schwangerBlatt();
   else if ('saendern' in d) schwangerAn();
   else if (d.sart) { N.art = d.sart; N.offen = !N[N.art]; anBlatt(`[data-sart=${d.sart}]`); }
@@ -1706,7 +1728,7 @@ addEventListener('click', async ev => {
   else if (d.sdatum) endeTag(d.sdatum);
   else if (d.saus) { const im = $('#titel').textContent === T`Der Modus ist aus`, x = meta('schwanger').vorbei[d.saus]; db.ergaenze('meta/schwanger', { vorbei: { [d.saus]: { aus: x.aus ? null : true } } }); if (im) endeBlatt(d.saus); else frueherNeu(); }
   else if (d.sweg) { const x = meta('schwanger').vorbei[d.sweg]; db.ergaenze('meta/schwanger', { vorbei: { [d.sweg]: null } }); frueherNeu(); toast(T`Gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/schwanger', { vorbei: { [d.sweg]: x } }); if (blatt.open) frueherNeu(); }); }
-  else if (d.zyklusAn) { db.ergaenze('meta/zyklus', { an: d.zyklusAn === '1' }); if (d.zyklusAn === '1') zyklusBlatt(); else zu(); }
+  else if (d.zyklusAn) { db.ergaenze('meta/zyklus', { an: d.zyklusAn === '1' }); if (d.zyklusAn === '1') zyklusBlatt(); else if (profil) kontoBlatt(); else zu(); }
   else if ('psave' in d) { merkePeriode(P.von, P.raum ? P.bis : null); zyklusBlatt(); toast(T`Gespeichert`); }
   else if (d.pweg) { const alt = perioden()[d.pweg]; db.ergaenze('meta/perioden', { [d.pweg]: null }); zyklusBlatt(); toast(T`Gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/perioden', { [d.pweg]: alt }); if (blatt.open) zyklusBlatt(); }); }
   else if ('ja' in d) { merkePeriode(P.von, P.raum ? P.bis : null); P = null; db.ergaenze('meta/zyklus', { an: true }); }
