@@ -32,11 +32,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Namen, Zugangscodes, Adressen. Dieselbe Prüfung läuft schon vor dem Push (.githooks)
+      # Personen, Zugangscodes, Adressen. Dieselbe Prüfung läuft schon vor dem Push (.githooks)
       - name: Persönliche Daten
         if: github.event_name == 'pull_request'
         env:
-          PRIVATE_NAMEN: ${{ secrets.PRIVATE_NAMEN }}
           PR_TEXT: |
             ${{ github.event.pull_request.title }}
             ${{ github.head_ref }}
