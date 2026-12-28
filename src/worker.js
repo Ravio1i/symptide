@@ -11,10 +11,12 @@ const TAG = 864e5, SITZUNG = 390 * TAG;
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 const PFAD = /^(log|meta)\/[\w-]{1,60}$/;
 
-const bereit = new WeakMap(); // je Datenbank einmal
-function schema(db) {
-  if (!bereit.has(db)) bereit.set(db, tabellen(db).catch(e => { bereit.delete(db); throw e; }));
-  return bereit.get(db);
+// Je Datenbank einmal. Gemerkt wird nur, dass die Tabellen stehen, nie das Promise: Es gehört zu einer Anfrage, und endet die vorher,
+// scheitern alle, die darauf warten
+const bereit = new WeakSet();
+async function schema(db) {
+  if (bereit.has(db)) return;
+  await tabellen(db); bereit.add(db);
 }
 const tabellen = db => db.batch([
   // Wer die App nutzt. unslip = 1 heißt: Einträge aus Unslip landen in diesem Konto. Namen gehören nicht ins Repo.
