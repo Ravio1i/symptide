@@ -92,5 +92,7 @@ test('Ein neuer Zusammenhang fällt einmal auf, gemerkt sind nur Kennzahlen', ()
   assert.match(app, /if \(r\.neu\) \{ musterNeu = \{ fund: r\.neu, stand \}; if \(S\.tab === 'zeit' && !blatt\.open\) zeitstrahl\(\); \} else merkeMuster\(stand\);/);
   assert.match(app, /if \(musterOffen\(\)\) merkeMuster\(musterNeu\.stand\); musterNeu = null; zeitstrahl\(\);\n    if \(auf\) \{ R = null; rueckBlatt\('woche'\); \}/);
   assert.match(app, /musterNeu\.stand\.wer !== \(db\.ich\(\)\.id \|\| ''\) \|\| musterNeu\.stand\.sprache !== Sprachen\.ist\(\)/, 'andere Person oder Sprache: der wartende Fund verfällt');
+  // Abmelden vergisst den Stand, eine verzögerte Prüfung gilt nur für die Person, für die sie begann, und eine abgeglichene Sprache prüft neu
+  assert.match(app, /await db\.abmelden\(\); vergissMuster\(\);/); assert.match(app, /musterOffen\(\) \|\| \(db\.ich\(\)\.id \|\| ''\) !== wer\) return;/); assert.match(app, /Sprachen\.setze\(s\); app\.innerHTML = ''; pruefeMuster\(\); \}/);
   assert.match(app, /await db\.allesLoeschen\(\); vergissMuster\(\);/); assert.match(app, /await db\.kontoLoeschen\(\); vergissMuster\(\);/);
 });

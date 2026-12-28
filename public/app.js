@@ -244,7 +244,8 @@ function pruefeMuster() {
   if (!S.da || Schloss.zu() || musterOffen() || g?.tag === heute() && g.wer === wer && g.sprache === Sprachen.ist()) return;
   setTimeout(() => {
     // Ist gerade ein Blatt offen, kommt die Prüfung nach dessen Schließen wieder
-    if (!S.da || Schloss.zu() || blatt.open || musterOffen()) return;
+    // Wer inzwischen jemand anders ist (abgemeldet, anderes Konto), bekommt keinen Stand unter der alten Kennung
+    if (!S.da || Schloss.zu() || blatt.open || musterOffen() || (db.ich().id || '') !== wer) return;
     const k = musterKey(); if (!gleich(musterStand, k)) { musterListe = Muster(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); musterStand = k; }
     const alt = musterGemerkt(), r = Muster.neu(musterListe, alt?.wer === wer ? alt : null, Sprachen.ist()), stand = { ...r.kennt, tag: heute(), wer };
     // Bis zum Tipp auf die Karte ist nichts gemerkt: Nach einem Neuladen steht sie wieder da
@@ -439,7 +440,7 @@ function drift() {
     // Ein Licht kann für mehrere gleiche Einträge des Tages stehen: dann die Uhrzeiten und die Notizen dazu
     karte: es => { const e = es[0], kopf = `<b>${E(einzeln(es.map(wort)).join(', '))}${es.length > 1 ? ' ×' + es.length : e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>`; return es.length < 2 ? kopf + mehr(e) : kopf + `<span class="wie num">${es.map(x => uhr(new Date(x.t))).join(' · ')}</span>${es.filter(x => x.note).map(x => `<span class="text">${E(x.note)}</span>`).join('')}`; },
     // Zurück in der Timeline steht man an dem Tag, bis zu dem man gefahren ist
-    zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); },
+    zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); if (S.push) setTimeout(ausMitteilung); },
   });
 }
 
@@ -706,7 +707,7 @@ function male() {
   if (!S.da) return;
   Startbild.weg();
   S.wer = db.ich().id;
-  const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
+  const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; pruefeMuster(); }
   if (S.will || !db.lokal() && db.ich().einwilligung === false) return einwilligung();
   if ($('#einwilligung')) app.innerHTML = '';
   if (verbinde()) return verbindeSeite();
@@ -1243,7 +1244,7 @@ function zeigeRede() {
   el.innerHTML = `<div class="bzeile">${rede.phase === 'hoert' ? `<i aria-hidden="true"></i><span class="num" id="bzeit" aria-hidden="true">${redeDauer()}</span>` : ''}<b role="status">${{ oeffnet: T`Einen Moment …`, hoert: T`Ich höre zu`, schreibt: T`Schreibe mit …`, fuellt: T`Fülle aus …` }[rede.phase]}</b>${rede.haelt ? '' : `<button type="button" class="rund" data-redeweg aria-label="${T`Verwerfen`}">${icon('zu')}</button>`}</div>${an ? `<span class="cap">${rede.haelt ? T`Loslassen, wenn du fertig bist. Wegziehen verwirft es.` : T`Tippe nochmal aufs Mikrofon, wenn du fertig bist.`}</span>${rede.haelt ? '' : `<button type="button" class="link" data-redetipp>${T`Lieber tippen`}</button>`}` : ''}`;
   if (!da) knopf.parentNode.append(el);
 }
-function redeWeg() { const r = rede; rede = null; clearInterval(r?.uhr); stoppe(r?.rec); zeigeRede(); }
+function redeWeg() { const r = rede; rede = null; clearInterval(r?.uhr); stoppe(r?.rec); zeigeRede(); if (S.push) setTimeout(ausMitteilung); }
 function redeFertig() { if (rede?.phase === 'hoert') stoppe(rede.rec); else if (rede?.phase === 'oeffnet') redeWeg(); }
 async function redeAn(haelt) {
   const r = rede = { phase: 'oeffnet', haelt, t: new Date().toISOString() }; zeigeRede(); $('#strahl')?.scrollTo({ top: 1e9, behavior: 'smooth' });
@@ -1970,7 +1971,7 @@ addEventListener('click', async ev => {
     nachfrage.close();
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
-    versuch(k, async () => { await db.abmelden(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
+    versuch(k, async () => { await db.abmelden(); vergissMuster(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
   }
 });
 addEventListener('submit', ev => ev.preventDefault());
@@ -2084,7 +2085,8 @@ if (location.hash === '#eintragen') { S.kurz = true; history.replaceState(null, 
 S.tab = tabAusAnker();
 navigator.serviceWorker?.addEventListener('message', e => {
   const d = e.data, haken = d?.art === 'erledigt' && typeof d.id === 'string' && typeof d.um === 'string' && typeof d.tag === 'string';
-  if (d === 'erinnerung' || haken) { S.push = haken ? { id: d.id, um: d.um, tag: d.tag } : true; ausMitteilung(); }
+  // Ein wartender Haken geht nicht verloren, wenn danach nur der Wunsch kommt, die Karten zu sehen
+  if (d === 'erinnerung' || haken) { if (haken) S.push = { id: d.id, um: d.um, tag: d.tag }; else if (typeof S.push !== 'object') S.push = true; ausMitteilung(); }
 });
 anfang();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
