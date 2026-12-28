@@ -14,6 +14,6 @@ test('Voller Speicher steht als Karte über dem Zeitstrahl, solange er voll ist'
   assert.match(css, /#vollwarn\[hidden\]\{display:none\}/);
 });
 test('Die Frage vor „Alle Einträge löschen“ sagt, was geht und dass es endgültig ist', () => {
-  assert.doesNotMatch(js, /Wirklich alles löschen\? Nochmal tippen/);
-  assert.match(js, /sicher\(k, db\.ich\(\)\.id \? T`Alle Einträge gehen, hier und auf dem Server\. Das lässt sich nicht zurückholen\. Nochmal tippen` : T`Alle Einträge auf diesem Gerät gehen\. Das lässt sich nicht zurückholen\. Nochmal tippen`\)/);
+  assert.doesNotMatch(js, /Nochmal tippen/);
+  assert.match(js, /erstFragen\(T`Alle Einträge löschen\?`, db\.ich\(\)\.id \? T`Alle Einträge gehen, hier und auf dem Server\. Das lässt sich nicht zurückholen\.` : T`Alle Einträge auf diesem Gerät gehen\. Das lässt sich nicht zurückholen\.`,/);
 });
