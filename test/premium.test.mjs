@@ -87,7 +87,7 @@ test('12 Monate: Erst die bezahlte Zahlung schaltet frei, einmal, ohne Abo', asy
   a.m.zahle(k.zahlung); await a.meldung(k.zahlung); const bis = a.sql('SELECT bis FROM kaeufe')[0].bis;
   assert.equal(await a.ki(a.neu), 200); assert.ok(Math.abs(bis - plus(Date.now(), 12)) < 6e4);
   await a.meldung(k.zahlung); assert.deepEqual([a.sql('SELECT bis FROM kaeufe')[0].bis, a.mails.length, Object.keys(a.m.abos).length], [bis, 1, 0]);
-  const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL);
+  const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL); assert.ok(!('html' in mail)); // bleibt reiner Text
   for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x), x);
   assert.equal(a.sql('SELECT mail FROM kaeufe')[0].mail, null);
   assert.equal(await voll(a.env, 'neu', bis + 1), false); assert.equal((await a.kaufe('jahr')).st, 409);

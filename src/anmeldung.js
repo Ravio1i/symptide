@@ -1,6 +1,7 @@
 // Anmeldung mit einem Code per E-Mail und die Wege, die an einem Konto hängen (E-Mail, Google, Apple), siehe ADR-0017.
 // Adressen und Kennungen stehen nie im Klartext in der Datenbank, nur als HMAC mit dem Secret AUTH_SECRET.
 // Ändert sich AUTH_SECRET, findet kein verbundener Weg mehr zu seinem Konto.
+import { codeMail } from './mail.js';
 const te = new TextEncoder(), STUNDE = 36e5, TAG = 864e5;
 export const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -48,17 +49,22 @@ export const zahl = (db, was, seit) => db.prepare('SELECT count(*) n FROM zaehle
 /* ---------- Code per E-Mail ---------- */
 // Der Betreff verrät nichts über die App, er steht oft auf dem Sperrbildschirm
 const MAIL = {
-  de: c => [`Dein Code: ${c}`, `Dein Code zum Anmelden bei Symptide: ${c}\n\nEr gilt ${CODE_MINUTEN} Minuten. Wenn du dich nicht anmelden wolltest, kannst du diese Mail ignorieren.`],
-  en: c => [`Your code: ${c}`, `Your code to sign in to Symptide: ${c}\n\nIt is valid for ${CODE_MINUTEN} minutes. If you did not want to sign in, you can ignore this email.`],
+  de: { betreff: 'Dein Code', satz: 'Dein Code zum Anmelden bei Symptide:', hinweis: `Er gilt ${CODE_MINUTEN} Minuten. Wenn du dich nicht anmelden wolltest, kannst du diese Mail ignorieren.` },
+  en: { betreff: 'Your code', satz: 'Your code to sign in to Symptide:', hinweis: `It is valid for ${CODE_MINUTEN} minutes. If you did not want to sign in, you can ignore this email.` },
 };
-// Versand über Scaleway in Paris. MAIL_MODE=log (nur lokal) schreibt den Code stattdessen ins Protokoll
-export async function sende(env, an, subject, text) {
+// Betreff, Text und dieselben Worte als HTML
+export function codeInhalt(sprache, code) {
+  const s = sprache === 'en' ? 'en' : 'de', { betreff, satz, hinweis } = MAIL[s];
+  return [`${betreff}: ${code}`, `${satz} ${code}\n\n${hinweis}`, codeMail(s, { satz, code, hinweis })];
+}
+// Versand über Scaleway in Paris. MAIL_MODE=log (nur lokal) schreibt den Code stattdessen ins Protokoll. Ohne html geht die Mail als reiner Text hinaus
+export async function sende(env, an, subject, text, html) {
   if (env.MAIL_MODE === 'log') return console.log(`Mail: ${subject}\n${text}`);
   let r;
   try {
     r = await (env.HOLE || fetch)('https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails', {
       method: 'POST', headers: { 'X-Auth-Token': env.SCW_SECRET_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: { email: env.MAIL_FROM, name: 'Symptide' }, to: [{ email: an }], subject, text, project_id: env.SCW_PROJECT_ID }),
+      body: JSON.stringify({ from: { email: env.MAIL_FROM, name: 'Symptide' }, to: [{ email: an }], subject, text, html, project_id: env.SCW_PROJECT_ID }),
     });
   } catch (_) {}
   if (!r?.ok) { console.error('Mailversand:', r?.status ?? 'nicht erreichbar'); throw new Fehler(503, 'mail'); } // nur der Status, nie Adresse oder Inhalt
@@ -80,7 +86,7 @@ export async function mailStart(env, body, ip, jetzt = Date.now()) {
     db.prepare('INSERT INTO mailcodes(id, adresse, code, bis) VALUES(?,?,?,?)').bind(id, wer, await hmac(env, `code|${id}|${code}`), jetzt + CODE_MINUTEN * 6e4),
     ...['e|' + wer, 'i|' + ipHash, 'mail'].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt)),
   ]);
-  try { await sende(env, email, ...MAIL[body.sprache === 'en' ? 'en' : 'de'](code)); }
+  try { await sende(env, email, ...codeInhalt(body.sprache, code)); }
   catch (e) { await db.prepare('DELETE FROM mailcodes WHERE id=?').bind(id).run(); throw e; }
   return { challenge: id };
 }
