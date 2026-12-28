@@ -7,7 +7,7 @@ const kat = titel => js.match(new RegExp('\\$\\{kat\\(T`' + titel + '`, (.*)\\)\
 test('Das Profil ist in Kategorien geordnet, leere fallen weg', () => {
   const soll = {
     'Zyklus und Schwangerschaft': ['data-zyklus-um', 'data-zyklus', 'data-schwanger'],
-    'Eintragen': ['data-konto="erinnern"', 'data-freium'],
+    'Eintragen': ['data-konto="erinnern"', 'data-konto="auswahl"', 'data-freium'],
     'Verbindungen': ['data-unslip'],
     'Sicherheit und Daten': ['data-abgleich', 'data-privat', 'data-konto="zugang"', 'data-konto="daten"'],
     'Darstellung': ['data-konto="seiten"', 'sprachWahl()'],

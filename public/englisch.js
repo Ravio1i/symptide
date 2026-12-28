@@ -72,6 +72,7 @@ globalThis.ENGLISCH = {
     '{0} heute schon genommen: {1}': '{0} already taken today: {1}', '{0} an dem Tag schon genommen: {1}': '{0} already taken that day: {1}',
     // Erinnerungen
     'Erinnerung {0}': 'Reminder {0}', 'Hab ich genommen': 'I took it', 'Später': 'Later', 'Heute nicht': 'Not today', 'Wieder ab {0}': 'Back from {0}', 'Heute nicht mehr': 'Not again today',
+    'Auswahl anpassen': 'Choose what you track', 'Bereiche': 'Areas', '{0} ausgeblendet': '{0} hidden', 'Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.': 'What you switch off is no longer offered when you add an entry. What you have already added stays.', 'Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.': 'Symptoms that Symptide warns about in pregnancy are always offered.',
     'Erinnerungen': 'Reminders', '{0} aktiv': '{0} active', 'Neue Erinnerung': 'New reminder', 'Erinnerung ändern': 'Change reminder',
     'Tagebuch': 'Diary', 'Dazu ist noch nichts eingetragen.': 'Nothing has been logged for this yet.', 'Jetzt nachtragen': 'Log it now', 'Wie geht es dir?': 'How are you?', 'Mahlzeit eintragen': 'Log a meal',
     'Öffnet das Eintragen und ist erst erledigt, wenn du etwas eingetragen hast.': 'Opens a new entry and is only done once you have logged something.', 'Du hakst sie nur ab.': 'You only tick it off.',

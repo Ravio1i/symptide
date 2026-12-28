@@ -869,6 +869,9 @@ const staerke = () => stufen(T`Wie stark?`, 'level', B.level);
 // Ein Entwurf für alles: Die Startseite (kind 'symptom') sammelt Stimmung und Symptome, jede andere Art hat eine eigene Seite.
 // Beim Verlassen legt packe() ihre Angaben in B.dazu, lade() holt sie zurück. So geht beim Wechseln nichts verloren
 const ANDERE = ['essen', 'med', 'stuhl', 'sex'];
+// Was im Profil ausgeblendet ist, steht nicht mehr zur Auswahl. Schon Angetipptes, Einträge und frei Gesprochenes bleiben
+const warntBei = name => !!G.warnung({ kind: 'symptom', name, level: 3 });
+const versteckt = k => D.versteckt(k, meta('aus'), lauf() && warntBei);
 const LEER = () => ({ name: '', dose: '', typ: null, art: null, artFest: false, artAuf: false, teile: null, extra: null, stand: '', neuTeil: false, neuMed: false, schutz: null, lust: null, weh: null, ohne: false, gekuerzt: false });
 const felder = () => Object.fromEntries(Object.keys(LEER()).map(k => [k, B[k]]));
 const sexAngabe = () => !!B.ohne || Object.keys(D.sex).some(k => B[k]);
@@ -903,22 +906,22 @@ const schonDa = () => schonText((B.kind === 'med' ? B : B.dazu?.med)?.name, B.t)
 const zeigeSchon = () => { const x = $('#schonda'), h = x && schonDa(); if (x && x.innerHTML !== h) x.innerHTML = h; };
 const stelleFuss = () => { const o = $('[data-ok]'); if (!o) return; zeigeSchon(); B.geaendert = true; if (B.kind === 'frei') return stelleFrei(o); o.disabled = !fertig(); o.textContent = okText(); const n = $('#notelab'); if (n) n.textContent = notizText(); };
 function haeufige() {
-  const da = [...[...D.koerper, ...eigene('k'), ...(lauf() ? G.SYMPTOME : [])].map(x => 'k' + x), ...[...D.gefuehl, ...eigene('g')].map(x => 'g' + x)], warn = warnNamen().map(n => 'k' + n);
+  const da = [...[...D.koerper, ...eigene('k'), ...(lauf() ? G.SYMPTOME : [])].map(x => 'k' + x), ...[...D.gefuehl, ...eigene('g')].map(x => 'g' + x)].filter(k => !versteckt(k)), warn = warnNamen().map(n => 'k' + n);
   return D.haeufig(log().filter(e => e.kind === 'symptom').map(e => [e.side + e.name, Z.tag(e.t)]), heute(), da.filter(k => !warn.includes(k)), !lauf() ? 8 : innerHeight < 700 ? 3 : 5);
 }
 // Was in der Schwangerschaft einen Anruf wert sein kann, steht immer vorn und nie hinter „Alle“
-const warnNamen = () => lauf() ? G.SYMPTOME.filter(name => G.warnung({ kind: 'symptom', name, level: 3 })) : [];
+const warnNamen = () => lauf() ? G.SYMPTOME.filter(warntBei) : [];
 const symChip = k => { const n = k.slice(1), an = B.mehr.some(x => x.name === n && x.side === k[0]); return `<button type="button" class="c${an ? ' on' : ''}" data-sym="${E(k)}"${eigene(k[0]).includes(n) ? ` data-eig="${E(k)}"` : ''} aria-pressed="${an}">${E(nenne(n))}</button>`; };
 const alleKopf = titel => `<div class="feldkopf"><span class="lab" id="symlab">${titel}</span><button type="button" class="link" data-alle aria-expanded="${!!B.alle}">${B.alle ? T`Weniger` : T`Alle`}</button></div>`;
 const perChip = () => `<span id="perchip">${zyklusChips()}</span>`;
 function startSeite() {
-  const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k));
+  const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k)), arten = ANDERE.filter(k => !versteckt(k) || B.dazu?.[k]);
   const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
   return stimmReihe(true) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
-    + `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${ANDERE.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}</div></div>`;
+    + (arten.length ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}</div></div>` : '');
 }
 function auswahl() {
-  const alle = s => [...new Set([...D[s === 'k' ? 'koerper' : 'gefuehl'], ...eigene(s), ...(B.name && B.side === s ? [B.name] : [])])];
+  const alle = s => [...new Set([...D[s === 'k' ? 'koerper' : 'gefuehl'].filter(n => !versteckt(s + n) || B.mehr?.some(x => x.name === n && x.side === s)), ...eigene(s), ...(B.name && B.side === s ? [B.name] : [])])];
   const extra = lauf() ? G.SYMPTOME : [], chips = (s, l = alle(s).filter(n => s === 'g' || !extra.includes(n))) => l.map(n => {
     const eig = eigene(s).includes(n) ? ` data-eig="${E(s + n)}"` : '';
     if (B.id) return radio('sym', s + n, B.name === n && B.side === s, E(nenne(n))).replace('<label', '<label' + eig);
@@ -1574,6 +1577,12 @@ function kontoBlatt(seite = '') {
   }
   if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, musst du dich neu anmelden. Sieh vorher nach, dass du dafür einen Weg hast.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
+  if (seite === 'auswahl') {
+    const aus = meta('aus'), teil = (titel, l) => `<section class="kat"><h3 class="lab">${titel}</h3>${block(l.map(([k, n]) => schalter(`data-aus="${E(k)}"`, E(n), aus[k] !== true)).join(''))}</section>`;
+    // In der Schwangerschaft fehlen hier die Beschwerden mit Warnhinweis, denn sie stehen dann immer zur Auswahl
+    const namen = s => D[s === 'k' ? 'koerper' : 'gefuehl'].filter(n => !lauf() || !warntBei(n)).map(n => [s + n, nenne(n)]);
+    return oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, ANDERE.map(k => [k, T(TITEL[k])]))}${teil(T`Körper`, namen('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, namen('g'))}`, '', zurueck);
+  }
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
     return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, E(mittel(x)), `<span class="num">${E(Wann.text(x))}</span>`, 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${meldeTeil(l)}`, '', zurueck);
@@ -1585,10 +1594,10 @@ function kontoBlatt(seite = '') {
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, !ki() ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`, '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral bei Cloudflare. Sie bekommt nur den Text der Mahlzeit.`}</p><p class="cap">${T`Beim freien Sprechen geht die Aufnahme an Mistral, das sie bis zu 30 Tage aufbewahren kann, und der Text an eine KI bei Cloudflare. Beides nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
   // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
-  const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, rolle = kRoll;
+  const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, weg = Object.keys(meta('aus')).filter(versteckt).length, rolle = kRoll;
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're'))}
-  ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
+  ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
   ${kat(T`Verbindungen`, db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '')}
   ${kat(T`Sicherheit und Daten`, schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (konto ? schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
   ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
@@ -1707,6 +1716,7 @@ addEventListener('click', async ev => {
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
   else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
+  else if (d.aus) { const an = meta('aus')[d.aus] === true; db.ergaenze('meta/aus', { [d.aus]: an ? null : true }); k.setAttribute('aria-checked', an); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
