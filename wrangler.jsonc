@@ -14,6 +14,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "symptide", "database_id": "223974b0-7020-4dff-9467-3507809763f4", "jurisdiction": "eu" }],
   // Höchstens 20 Anmeldeversuche pro Minute und Adresse
   "ratelimits": [{ "name": "BREMSE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  // Wohin es nach „Mit Symptide verbinden“ zurückgeht, genau diese Adresse (ADR-0025). Jede Umgebung kennt nur ihr Gegenstück
+  "vars": { "UNSLIP_ZIEL": "https://app.unslip.workers.dev/api/symptide/callback" },
   // Mistral für die Mahlzeiten, im kostenlosen Tarif mit Tageskontingent
   "ai": { "binding": "AI" },
   // Spracherkennung beim freien Sprechen: Secret MISTRAL_KEY, je Umgebung eigens im Dashboard hinterlegt. Ohne geht nur Tippen
@@ -21,14 +23,14 @@
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   // Dev: dev.sympti.de, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
-  // Umgebung nicht, darum stehen sie hier noch einmal. Ohne UNSLIP_KEY nimmt Dev nichts aus Unslip an
+  // Umgebung nicht, darum stehen sie hier noch einmal. Ohne UNSLIP_KEY nimmt Dev aus Unslip nur an, was über „Verbinden“ kommt
   "env": {
     "dev": {
       "name": "dev",
       // Nur dev.sympti.de. Ohne diese Zeile gälte der Wert von oben, und der nächste Deploy schaltete workers.dev wieder ein
       "workers_dev": false,
       // Auf dev darf jeder ein Konto anlegen. Auf Prod bleibt das aus, bis es dort freigegeben ist (#4)
-      "vars": { "KONTEN_OFFEN": "1" },
+      "vars": { "KONTEN_OFFEN": "1", "UNSLIP_ZIEL": "https://dev.unslip.workers.dev/api/symptide/callback" },
       "d1_databases": [{ "binding": "DB", "database_name": "symptide-dev", "database_id": "52d7ab8c-a214-4a6f-9063-38c7ea931b8a", "jurisdiction": "eu" }],
       "ratelimits": [{ "name": "BREMSE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
       "ai": { "binding": "AI" },

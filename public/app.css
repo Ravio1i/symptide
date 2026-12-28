@@ -537,6 +537,7 @@ details[open] summary{margin-bottom:6px}
 #schloss[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
 #schloss img{width:72px;height:72px;border-radius:18px}
 #schloss h1{outline:0}
+#verbinden{outline:0}
 #schloss form{width:100%;max-width:320px;margin:16px 0 0;display:flex;flex-direction:column;gap:8px}
 #schloss .btn{display:flex;align-items:center;justify-content:center;gap:8px}
 #toast{position:fixed;z-index:9;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;visibility:hidden;transition:.25s;background:#fff;color:#14113A;border-radius:20px;min-height:40px;padding:0 16px;display:flex;align-items:center;gap:14px;font-weight:600;width:max-content;max-width:calc(100% - 32px)}

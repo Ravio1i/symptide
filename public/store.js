@@ -130,6 +130,9 @@ window.Konto = (() => {
     async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); ich ??= { id: r.ich }; return r.eben; },
     // Verbundene Wege als { wege: ['google', …] }
     wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }),
+    // Andere Apps verbinden (ADR-0025): Antwort auf die Frage, liefert die Adresse, zu der es zurückgeht
+    antworte: async (x, ja) => (await ruf('POST', '/oauth/antwort', { ...x, ja })).url,
+    async trenneApp(app) { await ruf('DELETE', '/verbindung', { app }); ich = { ...ich, unslip: false, unslipSeit: 0 }; merke(ICH, ich); melde(); },
     verbinde: async anbieter => (await ruf('POST', '/wege/verbinden', { anbieter })).url,
     mailVerbinden: (challenge, code) => ruf('POST', '/wege/email', { challenge, code }),
     async login() {

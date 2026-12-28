@@ -47,8 +47,9 @@ test('Dev hat eine eigene Datenbank und dieselben Bindungen wie Prod', () => {
   const prod = JSON.parse(readFileSync(join(wurzel, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')), { dev } = prod.env;
   assert.notEqual(dev.name, prod.name);
   assert.notEqual(dev.d1_databases[0].database_id, prod.d1_databases[0].database_id);
-  // Nichts weiter erlaubt: Personen stehen nur in der Datenbank. Neue Konten sind nur auf dev offen
-  assert.equal(prod.vars, undefined); assert.deepEqual(dev.vars, { KONTEN_OFFEN: '1' });
+  // Nichts weiter erlaubt: Personen stehen nur in der Datenbank. Neue Konten sind nur auf dev offen, und Prod und Dev verbinden sich je nur mit ihrem Gegenstück
+  const ziel = n => ({ UNSLIP_ZIEL: `https://${n}.unslip.workers.dev/api/symptide/callback` });
+  assert.deepEqual(prod.vars, ziel('app')); assert.deepEqual(dev.vars, { KONTEN_OFFEN: '1', ...ziel('dev') });
   assert.equal(dev.d1_databases[0].jurisdiction, 'eu');
   const namen = u => [...u.d1_databases.map(d => d.binding), ...u.ratelimits.map(r => r.name), u.ai.binding].sort();
   assert.deepEqual(namen(dev), namen(prod));
