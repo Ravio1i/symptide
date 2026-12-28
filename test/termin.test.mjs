@@ -55,8 +55,30 @@ test('Die App: Knopf im Rückblick, Zeitraum, Drucken über eine eigene Kopie in
   const app = lies('app.js'), css = lies('app.css'), druck = css.slice(css.indexOf('@media print{'));
   assert.match(app, /data-termin="w4">\$\{T`Für den Termin`\}/);
   assert.match(app, /\[\['w4', T`4 Wochen`\], \['m3', T`3 Monate`\]\]/);
-  assert.match(app, /function druckeTermin\(\) \{[\s\S]*?d\.id = 'druck'; d\.innerHTML = terminSeite\(\);[\s\S]*?addEventListener\('afterprint', \(\) => d\.remove\(\), \{ once: true \}\);\s*window\.print\(\);/);
   assert.match(app, /Termin\.zaehle\(log\(\), mitZyklus\(\) \? perioden\(\) : \{\}, heute\(\), terminSpanne\)/);
-  assert.match(druck, /body>:not\(#druck\)\{display:none!important\}/); assert.match(druck, /#druck\{display:block;color:#000;background:#fff/);
+  assert.match(druck, /html\.druckt body>:not\(#druck\)\{display:none!important\}/); assert.match(druck, /#druck\{display:block;color:#000;background:#fff/);
   assert.ok(lies('index.html').includes('<script src="/termin.js"></script>') && lies('sw.js').includes("'/termin.js'"));
+});
+
+test('Eine Periode allein ist kein leerer Zeitraum', () => {
+  const nur = Termin.seite(Termin.zaehle([], P, H, 'w4'), datum), leer = Termin.seite(Termin.zaehle([], {}, H, 'w4'), datum);
+  assert.ok(nur.includes('Beginn 05.12.2026') && !nur.includes('nichts eingetragen'));
+  assert.ok(leer.includes('In diesem Zeitraum ist nichts eingetragen.'));
+});
+
+test('Gedruckt wird die Seite der Vorschau, und nur währenddessen ist der Rest der App ausgeblendet', () => {
+  const app = lies('app.js'), css = lies('app.css'), teil = app.slice(app.indexOf('function druckeTermin() {'), app.indexOf('async function holeTipps'));
+  const klassen = new Set(), nach = [], body = [];
+  let gedruckt = 0, waehrend = null;
+  const knoten = () => ({ id: '', innerHTML: '', remove() { body.splice(body.indexOf(this), 1); } });
+  const document = { createElement: knoten, body: { append: k => body.push(k) }, documentElement: { classList: { add: k => klassen.add(k), remove: k => klassen.delete(k) } } };
+  const $ = q => (q === '.tblatt' ? { innerHTML: '<article>Vorschau</article>' } : null);
+  const window = { print() { gedruckt++; waehrend = { klasse: klassen.has('druckt'), seite: body[0]?.innerHTML, id: body[0]?.id }; } };
+  new Function('document', '$', 'window', 'addEventListener', 'terminSeite', teil + ';druckeTermin()')(document, $, window, (art, f) => art === 'afterprint' && nach.push(f), () => '<article>Neu gezählt</article>');
+  assert.deepEqual([gedruckt, waehrend], [1, { klasse: true, seite: '<article>Vorschau</article>', id: 'druck' }]);
+  nach.forEach(f => f());
+  assert.equal(klassen.has('druckt'), false); assert.equal(body.length, 0);
+  // Ohne die Klasse greift keine Regel, die den Rest ausblendet: ein Druck aus dem Browser-Menü zeigt die App
+  const druck = css.slice(css.indexOf('@media print{'));
+  assert.doesNotMatch(druck, /(?<!html\.druckt )body>:not\(#druck\)/);
 });

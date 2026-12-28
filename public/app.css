@@ -659,8 +659,8 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #druck{display:none}
 @media print{
   @page{margin:18mm}
-  html,body{background:#fff!important;height:auto}
-  body>:not(#druck){display:none!important}
+  html.druckt,html.druckt body{background:#fff!important;height:auto}
+  html.druckt body>:not(#druck){display:none!important}
   #druck{display:block;color:#000;background:#fff;font:400 12pt/1.4 Inter,system-ui,sans-serif}
   #druck .termin tr+tr th,#druck .termin tr+tr td{border-top:.5pt solid #000}
   #druck .termin tr{break-inside:avoid}

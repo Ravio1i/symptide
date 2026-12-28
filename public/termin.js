@@ -19,7 +19,7 @@ globalThis.Termin = (() => {
     const zeile = (links, rechts) => `<tr><th scope="row">${links}</th><td>${rechts}</td></tr>`, tabelle = (titel, l) => l.length ? `<h3>${titel}</h3><table>${l.join('')}</table>` : '';
     return `<article class="termin"><div class="tkopf"><svg class="twelle" viewBox="0 0 120 16" aria-hidden="true"><path d="M2 8Q16 -2 30 8T58 8T86 8T118 8"/></svg><b>Symptide</b></div>
 <h2>${T`Für den Termin`}</h2><p>${T`${datum(d.von)} bis ${datum(d.bis)}`}</p><p>${T`Einträge an ${d.aktiv} von ${d.n} Tagen.`}</p>
-${d.eintraege ? '' : `<p>${T`In diesem Zeitraum ist nichts eingetragen.`}</p>`}${tabelle(T`Symptome und Gefühle`, d.symptome.map(x => zeile(E(name(x.name)), tage(x.tage) + (x.stark ? ', ' + T`${x.stark} stark` : ''))))}
+${d.eintraege || d.zyklus.length ? '' : `<p>${T`In diesem Zeitraum ist nichts eingetragen.`}</p>`}${tabelle(T`Symptome und Gefühle`, d.symptome.map(x => zeile(E(name(x.name)), tage(x.tage) + (x.stark ? ', ' + T`${x.stark} stark` : ''))))}
 ${tabelle(T`Medikamente`, d.med.map(x => zeile(E(x.name), tage(x.tage))))}${tabelle(T`Periode`, d.zyklus.map(x => zeile(T`Beginn ${datum(x.beginn)}`, x.tage ? tage(x.tage) : '')))}
 <p class="tfuss">${T`Gezählt aus den Einträgen in Symptide. Keine Bewertung.`}</p></article>`;
   }

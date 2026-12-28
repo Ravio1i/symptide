@@ -1506,12 +1506,15 @@ function terminBlatt(spanne) {
   oeffne(T`Für den Termin`, '', `<div class="rueck">${wahl}<div class="card tblatt">${terminSeite()}</div><button type="button" class="btn" data-drucken>${T`Drucken oder als PDF sichern`}</button></div>`, '', `<button type="button" class="rund" data-rueck aria-label="${T`Zurück`}">${icon('li')}</button>`);
   blatt.classList.add('ganz');
 }
-// Gedruckt wird eine eigene Kopie direkt in der Seite, schwarz auf weiß (app.css). Nach dem Drucken ist sie wieder weg
+// Gedruckt wird eine Kopie genau der Seite, die die Vorschau zeigt, schwarz auf weiß (app.css). Nur solange sie da ist,
+// blendet die Klasse druckt den Rest aus: ein Druck aus dem Menü des Browsers zeigt sonst weiter die Seite, wie sie ist
 function druckeTermin() {
   $('#druck')?.remove();
-  const d = document.createElement('div'); d.id = 'druck'; d.innerHTML = terminSeite(); document.body.append(d);
-  addEventListener('afterprint', () => d.remove(), { once: true });
-  window.print();
+  const d = document.createElement('div'); d.id = 'druck'; d.innerHTML = $('.tblatt')?.innerHTML || terminSeite(); document.body.append(d);
+  const weg = () => { d.remove(); document.documentElement.classList.remove('druckt'); };
+  document.documentElement.classList.add('druckt');
+  addEventListener('afterprint', weg, { once: true });
+  try { window.print(); } catch { weg(); }
 }
 async function holeTipps(z, neu) {
   const r = R, k = Sprachen.ist() + z.join('\n'), da = () => R === r && blatt.open && !B && !!$('#tipps');
