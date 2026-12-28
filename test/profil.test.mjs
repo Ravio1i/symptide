@@ -7,7 +7,7 @@ const kat = titel => js.match(new RegExp('\\$\\{kat\\(T`' + titel + '`, (.*)\\)\
 test('Das Profil ist in Kategorien geordnet, leere fallen weg', () => {
   const soll = {
     'Zyklus und Schwangerschaft': ['data-zyklus-um', 'data-zyklus', 'data-schwanger'],
-    'Eintragen': ['data-konto="erinnern"', 'data-konto="vorlagen"', 'data-freium'],
+    'Eintragen': ['data-konto="erinnern"', 'data-konto="auswahl"', 'data-konto="vorlagen"', 'data-freium'],
     'Verbindungen': ['data-unslip'],
     'Sicherheit und Daten': ['data-abgleich', 'data-privat', 'data-konto="zugang"', 'data-konto="daten"'],
     'Darstellung': ['data-konto="seiten"', 'sprachWahl()'],
@@ -25,4 +25,9 @@ test('Zurück geht im Profil eine Stufe zurück, auch von Zyklus und Schwangersc
   assert.match(js, /if \(\$\('\[data-stufe\]'\)\) return stufe\(\);/);
   assert.match(js, /else if \('stufe' in d\) stufe\(\);/);
   for (const t of ['Dein Zyklus', 'Schwangerschaft', 'Der Modus ist aus']) assert.match(js, new RegExp('stufe = kontoBlatt;\\n  oeffne\\(T`' + t + '`'));
+});
+test('Auswahl anpassen: Eigenes nutzt dieselbe Liste wie das Eintragen und lässt sich ebenso ausblenden', () => {
+  const f = js.match(/function nimmEigenes\(\) \{[\s\S]*?\n\}/)[0];
+  assert.match(f, /db\.ergaenze\('meta\/eigene', \{ \[n\]: s \}\)/); assert.match(f, /db\.ergaenze\('meta\/aus', \{ \[s \+ n\]: null \}\)/);
+  assert.match(js, /\.\.\.eigene\(s\)\]\.filter\(n => !versteckt\(s \+ n\)/);
 });

@@ -53,14 +53,17 @@ globalThis.DATEN = {
     const laune = l.findLast(e => e.kind === 'stimmung')?.level || null, last = 1 - Math.exp(-l.reduce((s, e) => s + DATEN.last(e, laune), 0) / 5);
     return laune ? Math.min(1, (5 - laune) / 8 + .65 * last) : last;
   },
-  // Auswahl beim Eintragen: die häufigsten der letzten 90 Tage, aufgefüllt mit den üblichen. Gezählt wird nur bis Montag,
+  // Auswahl beim Eintragen: die häufigsten der letzten 90 Tage, aufgefüllt mit den üblichen, dann mit allen anderen. Gezählt wird nur bis Montag,
   // damit sich die Reihenfolge höchstens einmal in der Woche ändert. l: [[Seite + Name, Tag]], da: was es in der Auswahl gibt
   ueblich: ['kKopfschmerzen', 'kKrämpfe', 'kMüdigkeit', 'kÜbelkeit', 'kRückenschmerzen', 'gGereizt', 'gTraurig', 'gUnruhig'],
+  // Im Profil Ausgeblendetes: aus ist meta/aus, etwa { sex: true, kWut: true }, also Arten oder Seite + Name. Betrifft nur die Auswahl,
+  // Einträge bleiben. Wobei die App in der Schwangerschaft warnt (warnt ist dann gesetzt), steht trotzdem immer da
+  versteckt: (k, aus, warnt) => aus?.[k] === true && !warnt?.(k.slice(1)),
   haeufig(l, heute, da, max) {
     const Z = globalThis.Zyklus, mo = Z.plus(heute, -((Z.datum(heute).getDay() + 6) % 7)), ab = Z.plus(mo, -90), n = new Map();
     for (const [k, t] of l) if (t >= ab && t < mo && da.includes(k)) n.set(k, (n.get(k) || 0) + 1);
     const eigen = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]);
-    return { eigen: n.size > 2, l: [...new Set([...eigen, ...DATEN.ueblich.filter(k => da.includes(k))])].slice(0, max) };
+    return { eigen: n.size > 2, l: [...new Set([...eigen, ...DATEN.ueblich.filter(k => da.includes(k)), ...da])].slice(0, max) };
   },
   // Eine Vorlage in die Notiz setzen. Geschriebenes bleibt immer stehen, nur eine andere, noch unberührte Vorlage (aus alle) wird ersetzt.
   // stelle: hinter der ersten Zeile der Vorlage, dort geht es mit dem Schreiben los

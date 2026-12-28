@@ -20,6 +20,19 @@ test('Häufige Symptome: in der laufenden Woche ändert sich nichts, Altes und G
   assert.deepEqual(D.haeufig(l, '2026-12-27', da, 8).l, D.ueblich);
   assert.equal(D.haeufig(l, '2026-12-28', da, 8).l[0], 'gWut');
 });
+test('Häufige Symptome: Fehlen übliche, rücken andere nach', () => {
+  const ohne = da.filter(k => !['kKopfschmerzen', 'gTraurig'].includes(k)), h = D.haeufig([], '2026-12-26', ohne, 8);
+  assert.equal(h.l.length, 8); assert.equal(new Set(h.l).size, 8); for (const k of h.l) assert.ok(ohne.includes(k), k);
+  assert.deepEqual(D.haeufig([], '2026-12-26', [], 8).l, []);
+});
+test('Ausgeblendetes fehlt in der Auswahl, außer es löst in der Schwangerschaft einen Warnhinweis aus', async () => {
+  await import('../public/wissen.js'); await import('../public/schwanger.js');
+  const warnt = name => !!globalThis.Schwanger.warnung({ kind: 'symptom', name, level: 3 }), alle = Object.fromEntries([...da, 'essen', 'med', 'stuhl', 'sex'].map(k => [k, true]));
+  assert.equal(D.versteckt('sex', {}), false); assert.equal(D.versteckt('sex', { sex: null }), false);
+  for (const k of Object.keys(alle)) assert.equal(D.versteckt(k, alle), true, k);
+  assert.deepEqual(D.koerper.filter(n => !D.versteckt('k' + n, alle, warnt)), ['Übelkeit', 'Kopfschmerzen', 'Krämpfe', 'Schwindel', 'Rückenschmerzen']);
+  for (const k of ['kMüdigkeit', 'gWut', 'essen', 'med', 'stuhl', 'sex']) assert.equal(D.versteckt(k, alle, warnt), true, k);
+});
 test('Name der Mahlzeit: ganze Wörter zählen, Entferntes bleibt weg', () => {
   assert.equal(D.mahlzeitName({ name: 'gebratener Reis', extra: ['Ei'] }), 'gebratener Reis, Ei');
   assert.equal(D.mahlzeitName({ name: 'Reis und Ei', extra: ['ei'] }), 'Reis und Ei');

@@ -638,3 +638,5 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #vollwarn[hidden]{display:none}
 #vollwarn p{margin:0}
 #vollwarn .reihe{display:flex;flex-wrap:wrap;gap:8px}
+/* Auswahl anpassen */
+.bubbles .feld{flex:1 1 100%}
