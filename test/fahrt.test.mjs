@@ -100,3 +100,6 @@ test('Gleiches steht am Tag nur einmal da, und Wörter bekommen je Seite nur die
 test('Die Fahrt wird geladen und für offline gemerkt', () => {
   for (const f of ['index.html', 'sw.js']) assert.ok(readFileSync(new URL('../public/' + f, import.meta.url), 'utf8').includes('/fahrt.js'), f);
 });
+test('Über der Fahrt stehen keine Spaltenköpfe wie in der Timeline', () => {
+  assert.doesNotMatch(readFileSync(new URL('../public/fahrt.js', import.meta.url), 'utf8'), /class="spalten|T`(Körper|Gefühl)`/);
+});

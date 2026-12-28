@@ -63,7 +63,7 @@ globalThis.Fahrt = (() => {
     const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches, { tage, ende } = baue(o.log, o.marken), max = Math.max(0, ende - VORN + .06);
     const el = document.createElement('div'); el.id = 'fahrt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', T`Drift`);
     el.innerHTML = `<canvas aria-hidden="true"></canvas><header><div><h1 class="h1" id="ftag"></h1><div class="lab ac" id="fphase"></div></div><button type="button" class="rund" data-fzu aria-label="${T`Drift verlassen`}">${icon('zu')}</button></header>
-    <div class="spalten lab"><span>${T`Körper`}</span><span>${T`Gefühl`}</span></div><div class="funten"><div class="card infos" id="fkarte" hidden></div><p class="cap" id="fhinweis">${T`Zieh nach unten, um in die Vergangenheit zu fahren.`}<br>${T`Ruhige Tage sind flache Wellen, heftige türmen sich auf.`}</p><button type="button" class="flauf" data-flauf aria-pressed="false" aria-label="${T`Treiben lassen`}">${icon('los')}</button></div>`;
+    <div class="funten"><div class="card infos" id="fkarte" hidden></div><p class="cap" id="fhinweis">${T`Zieh nach unten, um in die Vergangenheit zu fahren.`}<br>${T`Ruhige Tage sind flache Wellen, heftige türmen sich auf.`}</p><button type="button" class="flauf" data-flauf aria-pressed="false" aria-label="${T`Treiben lassen`}">${icon('los')}</button></div>`;
     document.body.append(el); document.body.classList.add('faehrt');
     const cv = el.querySelector('canvas'), c = cv.getContext('2d', { alpha: false }), hol = s => el.querySelector(s);
     const start = tage.find(x => x.t <= o.start) || tage[tage.length - 1];
