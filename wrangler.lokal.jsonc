@@ -1,11 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Nur für den eigenen Rechner (npm run lokal), ohne Cloudflare-Konto. Wird nie deployt.
-  // Die KI fehlt absichtlich, sie bräuchte ein Konto. Der Zugangscode ist TESTTESTTEST
+  // Die KI fehlt absichtlich, sie bräuchte ein Konto. Anmelden mit einer beliebigen E-Mail-Adresse,
+  // der Code steht dann im Terminal, verschickt wird nichts. AUTH_SECRET schützt hier nichts und gilt nirgends sonst
   "name": "symptide-lokal",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "symptide-lokal", "database_id": "00000000-0000-0000-0000-000000000000" }],
-  "vars": { "NUTZER": { "test": { "name": "Test", "code": "emRet4WG1czX_FYFX4-hOWbNzUPrJIPHviCMH8W5P7c" } } }
+  "vars": { "MAIL_MODE": "log", "KONTEN_OFFEN": "1", "AUTH_SECRET": "nur-lokal-nur-lokal-nur-lokal-nur-lokal" }
 }

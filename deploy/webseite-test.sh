@@ -13,8 +13,12 @@ seite() { local text; text=$(hole "$1") && grep -q "<h1>$2" <<<"$text" && ! grep
 start() { seite / ''; }
 impressum() { seite /impressum/ Impressum; }
 datenschutz() { seite /datenschutz/ Datenschutz; }
+# Ältere Versionen, auf die man zurückrollt, haben noch keine englischen Seiten
+englisch() { [ ! -d website/en ] || { seite /en/ '' && seite /en/legal-notice/ 'Legal notice' && seite /en/privacy/ Privacy; }; }
+# Der Umweg zur App, ohne ihn führt jeder Knopf ins Leere. Ältere Versionen haben ihn noch nicht
+los() { [ ! -f src/webseite.js ] || [ "$(curl -sS --max-time 20 -o /dev/null -w '%{redirect_url}' "$base/los")" = https://app.sympti.de/ ]; }
 
-for check in stand start impressum datenschutz; do
+for check in stand start impressum datenschutz englisch los; do
   for try in $(seq 1 "$tries"); do
     if "$check" 2>/dev/null; then echo "ok   $check"; continue 2; fi
     [ "$try" -eq "$tries" ] || sleep "$wait"

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import worker from '../src/worker.js';
 import { d1 } from './hilfe/d1.mjs';
+import { anmelden } from './hilfe/sitzung.mjs';
 
 const O = 'https://test.example', sha = c => createHash('sha256').update(c).digest('base64url');
 const env = { DB: d1() }, person = (id, name, code) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, name, sha(code)); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,1,0)').run(id); };
@@ -11,20 +12,17 @@ async function ruf(weg, body, { s, ...kopf } = {}) {
   const r = await worker.fetch(new Request(O + '/api' + p, { method: m, headers: { origin: O, ...(s ? { cookie: '__Host-s=' + s } : {}), ...kopf }, body: m === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env);
   return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] };
 }
-// Eigene Codes, sonst würde der Startcode beim ersten Mal ersetzt
 await ruf('GET /all');
 person('erste', 'A', 'AAAA'); person('zweite', 'B', 'BBBB');
-for (const [n, c] of [['erste', 'AAAA'], ['zweite', 'BBBB']]) env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run(n, sha(c));
-const rein = async c => (await ruf('POST /code', { code: c })).s;
+const rein = id => anmelden(env, id);
 
 test('Ohne Anmeldung und von fremder Herkunft geht nichts', async () => {
   assert.equal((await ruf('GET /all')).st, 401);
-  assert.equal((await ruf('POST /code', { code: 'AAAA' }, { origin: 'https://boese.example' })).st, 403);
-  assert.equal((await ruf('POST /code', { code: 'ZZZZ' })).st, 401);
-  assert.equal((await ruf('POST /code', null)).st, 401);
+  assert.equal((await ruf('POST /login/start', {}, { origin: 'https://boese.example' })).st, 403);
+  assert.equal((await ruf('POST /login', null)).st, 401);
 });
 test('Personen sind getrennt, ein altes Fenster schreibt nicht ins falsche Konto', async () => {
-  const a = await rein('AAAA'), b = await rein('BBBB');
+  const a = await rein('erste'), b = await rein('zweite');
   await ruf('PUT /doc', { path: 'log/eins', data: { kind: 'essen', t: '2026-12-23T10:00:00Z' } }, { s: a });
   assert.ok((await ruf('GET /all', null, { s: a })).o.docs['log/eins']);
   assert.deepEqual((await ruf('GET /all', null, { s: b })).o.docs, {});
@@ -33,51 +31,45 @@ test('Personen sind getrennt, ein altes Fenster schreibt nicht ins falsche Konto
   assert.ok((await ruf('GET /all', null, { s: a })).o.docs['log/eins']);
 });
 test('Einstellungen werden feldweise ergänzt, Einträge nicht', async () => {
-  const s = await rein('AAAA'), teil = (path, teil) => ruf('PUT /doc', { path, teil }, { s });
+  const s = await rein('erste'), teil = (path, teil) => ruf('PUT /doc', { path, teil }, { s });
   await teil('meta/zeiten', { bug: { mal: 8 } }); await teil('meta/zeiten', { bug: { halt: 5 }, baer: { mal: 6 } }); await teil('meta/zeiten', { baer: null });
   assert.deepEqual((await ruf('GET /all', null, { s })).o.docs['meta/zeiten'], { bug: { mal: 8, halt: 5 } });
   assert.equal((await teil('log/x', { a: 1 })).st, 400);
 });
-test('Neuer Code ersetzt den alten, andere Geräte lassen sich abmelden', async () => {
-  const a = await rein('AAAA'), b = await rein('AAAA'), f = await rein('BBBB'), { code } = (await ruf('POST /code/neu', {}, { s: a })).o;
-  assert.match(code, /^[A-Z2-9]{20}$/);
-  assert.equal((await ruf('POST /code', { code: 'AAAA' })).st, 401);
-  assert.equal((await ruf('POST /code', { code: code.toLowerCase().match(/.{5}/g).join('-') })).st, 200);
+test('Andere Geräte lassen sich abmelden', async () => {
+  const a = await rein('erste'), b = await rein('erste'), f = await rein('zweite');
   await ruf('POST /abmelden/andere', {}, { s: a });
   assert.deepEqual([(await ruf('GET /all', null, { s: a })).st, (await ruf('GET /all', null, { s: b })).st, (await ruf('GET /all', null, { s: f })).st], [200, 401, 200]);
 });
 test('Alles löschen trifft nur die eigene Person und braucht die Bestätigung', async () => {
-  const a = env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='erste'").get().n, s = await rein('BBBB');
+  const a = env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='erste'").get().n, s = await rein('zweite');
+  env.DB.roh.prepare("INSERT INTO wege VALUES('google','g','zweite',NULL)").run();
   await ruf('PUT /doc', { path: 'log/f', data: { kind: 'essen' } }, { s });
   assert.equal((await ruf('POST /loeschen', {}, { s })).st, 400);
   assert.equal((await ruf('POST /loeschen', { sicher: 'ja' }, { s })).st, 200);
   assert.equal((await ruf('GET /all', null, { s })).st, 401);
   assert.deepEqual([env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='zweite'").get().n, env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='erste'").get().n], [0, a]);
 });
-test('Wer nicht mehr in personen steht, kommt nicht mehr hinein, auch nicht mit Sitzung oder eigenem Code', async () => {
+test('Wer nicht mehr in personen steht, kommt nicht mehr hinein, auch nicht mit gültiger Sitzung', async () => {
   person('gast', 'G', 'GGGG');
-  const { s, o } = await ruf('POST /code', { code: 'GGGG' });
+  const s = await rein('gast');
   assert.deepEqual((await ruf('GET /all', null, { s })).o.ich, { id: 'gast', name: 'G', unslip: false, einwilligung: true });
   env.DB.roh.exec("DELETE FROM personen WHERE id='gast'");
   assert.equal((await ruf('GET /all', null, { s })).st, 401);
-  assert.equal((await ruf('POST /code', { code: o.code })).st, 401);
 });
 test('Zu viele Anmeldeversuche werden gebremst', async () => {
   env.BREMSE = { limit: async () => ({ success: false }) };
-  assert.equal((await ruf('POST /code', { code: 'BBBB' })).st, 429);
+  assert.equal((await ruf('POST /login/start')).st, 429);
   delete env.BREMSE;
 });
-test('Der Startcode geht genau einmal und wird durch einen eigenen ersetzt', async () => {
-  person('dritte', 'C', 'CCCC');
-  const a = await ruf('POST /code', { code: 'CCCC' });
-  assert.equal(a.st, 200); assert.match(a.o.code, /^[A-Z2-9]{20}$/);
-  assert.equal((await ruf('POST /code', { code: 'CCCC' })).st, 401);
-  const b = await ruf('POST /code', { code: a.o.code });
-  assert.equal(b.st, 200); assert.equal(b.o.code, undefined);
+test('Zugangscodes und Startcodes von früher melden niemanden mehr an, und neue gibt es nicht', async () => {
+  person('dritte', 'C', 'CCCC'); env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run('erste', sha('AAAA'));
+  for (const code of ['CCCC', 'AAAA']) { const r = await ruf('POST /code', { code }); assert.deepEqual([r.st, r.s], [401, undefined]); }
+  const s = await rein('dritte'); for (const weg of ['POST /code', 'POST /code/neu', 'POST /code/aus']) assert.equal((await ruf(weg, { code: 'CCCC' }, { s })).st, 404, weg);
 });
 test('Mahlzeit: nur angemeldet, nur Belegtes, Ausfall wird gemeldet', async () => {
   assert.equal((await ruf('POST /mahlzeit', { text: 'Pasta mit Pesto' })).st, 401);
-  const s = await rein('BBBB'), frag = text => ruf('POST /mahlzeit', { text }, { s });
+  const s = await rein('zweite'), frag = text => ruf('POST /mahlzeit', { text }, { s });
   assert.equal((await frag('Pasta mit Pesto')).st, 503); // ohne KI
   env.AI = { run: async () => ({ response: '- Pasta\nPesto\n2 Scheiben Brot\nPasta\nDas kann ich nicht.\n-' }) };
   assert.deepEqual((await frag('pasta mit pesto und zwei scheiben brot')).o, { teile: ['Pasta', 'Pesto', '2 Scheiben Brot'] });
@@ -87,7 +79,7 @@ test('Mahlzeit: nur angemeldet, nur Belegtes, Ausfall wird gemeldet', async () =
   assert.equal((await frag('Pasta mit Pesto')).st, 503);
 });
 test('Empfehlungen: erst nach eigenem Einschalten, ohne Zahlen und Medizinisches', async () => {
-  const a = await rein('BBBB'), frag = (zeilen, s = a) => ruf('POST /empfehlungen', { zeilen }, { s });
+  const a = await rein('zweite'), frag = (zeilen, s = a) => ruf('POST /empfehlungen', { zeilen }, { s });
   let bekam = ''; env.AI = { run: async (_, o) => { bekam = o.messages.at(-1).content; return { response: '1: Mach heute eine Pause.\n1: Doppelt.\n2: Nimm eine Tablette.\n3: Trink 3 Liter.\n9: Gibt es nicht.\nOhne Nummer.' }; } };
   assert.equal((await frag(['Wut: an 3 Tagen'])).st, 403);
   await ruf('PUT /doc', { path: 'meta/ki', teil: { tipps: true } }, { s: a });
@@ -104,7 +96,7 @@ test('Empfehlungen: erst nach eigenem Einschalten, ohne Zahlen und Medizinisches
   assert.equal((await frag([])).st, 400);
 });
 test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Verneintes', async () => {
-  const s = await rein('BBBB'), frag = text => ruf('POST /frei', { text }, { s }), sagt = response => { env.AI = { run: async () => ({ response }) }; };
+  const s = await rein('zweite'), frag = text => ruf('POST /frei', { text }, { s }), sagt = response => { env.AI = { run: async () => ({ response }) }; };
   assert.equal((await ruf('POST /frei', { text: 'Kopfschmerzen' })).st, 401);
   sagt('-');
   assert.equal((await frag('Kopfschmerzen')).st, 403);
@@ -168,7 +160,7 @@ test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Vernein
   assert.equal((await frag('Kopfschmerzen')).st, 403);
 });
 test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () => {
-  const s = await rein('BBBB'), key = 'k'.repeat(43), sende = (body, k = key, origin = '') => ruf('POST /unslip', body, { authorization: 'Bearer ' + k, origin });
+  const s = await rein('zweite'), key = 'k'.repeat(43), sende = (body, k = key, origin = '') => ruf('POST /unslip', body, { authorization: 'Bearer ' + k, origin });
   const alle = async () => (await ruf('GET /all', null, { s })).o.docs, t = '2026-12-25T10:00:00.000Z', einheit = { kind: 'unslip', name: 'Einheit Beweglich', t, tags: ['etwa 12 Min.'] };
   assert.equal((await sende({ id: 'a', data: einheit })).st, 401); // ohne Secret ist der Zugang zu
   env.UNSLIP_KEY = key;
@@ -196,7 +188,7 @@ test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () =
   assert.equal((await ruf('GET /all', null, { authorization: 'Bearer ' + key })).st, 401); // lesen geht damit nicht
 });
 test('Aufnahme: eigene Zustimmung nötig, geht an Mistral in der EU, Stille ergibt keinen Text', async () => {
-  const s = await rein('BBBB'), frag = ton => ruf('POST /ton', { ton }, { s }), echt = globalThis.fetch; let bekam;
+  const s = await rein('zweite'), frag = ton => ruf('POST /ton', { ton }, { s }), echt = globalThis.fetch; let bekam;
   const sagt = (text, status = 200) => { globalThis.fetch = async (url, o) => { bekam = { url, ...o }; return Response.json({ text }, { status }); }; };
   try {
     sagt(' Um 9 Uhr Kopfschmerzen. ');
@@ -216,7 +208,7 @@ test('Aufnahme: eigene Zustimmung nötig, geht an Mistral in der EU, Stille ergi
   } finally { globalThis.fetch = echt; delete env.MISTRAL_KEY; }
 });
 test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur Belegtes', async () => {
-  const s = await rein('BBBB'), frag = (weg, x) => ruf('POST ' + weg, { ...x, sprache: 'en' }, { s }); let system = '';
+  const s = await rein('zweite'), frag = (weg, x) => ruf('POST ' + weg, { ...x, sprache: 'en' }, { s }); let system = '';
   const sagt = response => { env.AI = { run: async (_, o) => { system = o.messages[0].content; return { response }; } }; };
   await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true, tipps: true } }, { s });
   const frei = async (text, antwort) => { sagt(antwort); return (await frag('/frei', { text })).o.eintraege; };
@@ -251,7 +243,7 @@ test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur B
 });
 test('Passkeys: Der Server nennt nur die eigenen, damit ein Gerät keinen zweiten anlegt', async () => {
   person('pk1', 'P', 'PPPP'); person('pk2', 'Q', 'QQQQ');
-  const s = await rein('PPPP'), fremd = await rein('QQQQ'), neu = env.DB.roh.prepare('INSERT INTO passkeys VALUES(?,?,?,?)');
+  const s = await rein('pk1'), fremd = await rein('pk2'), neu = env.DB.roh.prepare('INSERT INTO passkeys VALUES(?,?,?,?)');
   neu.run('eigener', 'pk1', 'x', -7); neu.run('fremder', 'pk2', 'x', -7);
   assert.deepEqual((await ruf('POST /passkey/start', {}, { s })).o.ids, ['eigener']);
   assert.deepEqual((await ruf('POST /passkey/start', {}, { s: fremd })).o.ids, ['fremder']);

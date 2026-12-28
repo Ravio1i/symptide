@@ -22,11 +22,11 @@ You need Node 22 or later, CI uses 26. You do not need a Cloudflare account.
 
 ```bash
 npm ci
-npm run lokal      # http://localhost:8787, access code TESTTESTTEST
+npm run lokal      # http://localhost:8787, sign in with any email address
 npm test
 ```
 
-The local version (`wrangler.lokal.jsonc`) has its own empty database and no AI, so AI features report an error there. The access code works exactly once, after that the one the app shows you applies. To start over, delete the `.wrangler` folder. Symptide has no open registration yet.
+The local version (`wrangler.lokal.jsonc`) has its own empty database and no AI, so AI features report an error there. No email is sent, the code to sign in is printed in the terminal. To start over, delete the `.wrangler` folder.
 
 ## Pull requests
 

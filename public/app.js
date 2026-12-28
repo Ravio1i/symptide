@@ -266,7 +266,7 @@ function trageNach(id) {
 // Wer auf eine Mitteilung tippt, landet beim Eintragen, wenn genau eine Erinnerung wartet und ein Eintrag dazugehört. Sonst stehen die Karten da.
 // Gesperrt oder noch nicht angemeldet bleibt der Wunsch bestehen, ein offenes Blatt geht vor
 function ausMitteilung() {
-  if (!S.push || !S.da || S.code || Schloss.zu() || !db.lokal() && db.ich().einwilligung === false) return;
+  if (!S.push || !S.da || Schloss.zu() || !db.lokal() && db.ich().einwilligung === false) return;
   S.push = false; if (blatt.open || rede || Fahrt.offen()) return;
   if (S.tab !== 'zeit') { S.tab = 'zeit'; app.innerHTML = ''; male(); }
   const l = Erinnern.faellig(meta('erinnern'), log()); if (l.length === 1 && Erinnern.istEintrag(l[0])) oeffneMahn(l[0].id);
@@ -583,9 +583,9 @@ function tuer(netz = true, hinweis = '') {
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   // Den Namen zeichnet Startbild, hier steht er für Vorleser
-  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>${sprachWahl()}${rechtliches()}</main>`;
+  app.innerHTML = `<main class="tor"><h1 class="vh">Symptide</h1><p class="body">${T`Was du spürst, auf einem Zeitstrahl.`}</p>${iosTipp()}<form></form>${rechtliches()}</main>${sprachWahl(true)}`;
   pruefeKuendbar();
-  Anmelden.zeige($('.tor form'), { hinweis, knapp: true, fertig: code => { S.code = code || null; return drin(); } });
+  Anmelden.zeige($('.tor form'), { hinweis, neben: `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`, fertig: drin });
 }
 // Was es heißt, wenn die Einträge nur hier liegen. Safari räumt Seiten nach sieben Tagen ohne Besuch ab, Apps auf dem Home-Bildschirm nicht
 // (https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/, gelesen 2026-12-27)
@@ -599,9 +599,6 @@ function ohneKonto() {
   $('h1').focus();
 }
 const codeText = c => c.match(/.{5}/g).join('-');
-function codeSeite() {
-  seite(`<h1 class="h1">${T`Dein eigener Code`}</h1><p class="body">${T`Der Startcode ist jetzt verbraucht. Speichere diesen hier, am besten im Passwort-Manager. Er wird nur dieses eine Mal gezeigt.`}</p><div class="card codebox">${codeText(S.code)}</div><button type="button" class="btn2 ac" data-kopier>${T`Kopieren`}</button><p class="body">${T`Mit einem Passkey reicht danach Gesicht oder Finger.`}</p><div class="unten"><button type="button" class="btn" data-passkey>${T`Passkey einrichten`}</button><button type="button" class="btn2" data-weiter>${T`Ich habe den Code, weiter`}</button></div>`);
-}
 // Muss zu FASSUNG in src/fassung.js passen, ein Test prüft das
 const FASSUNG = 1, SEITEN = 'https://get.sympti.de/';
 // Kündigen und widerrufen geht ohne Anmeldung (§§ 312k, 356a BGB). Die Links stehen überall, wo auch das Impressum steht, sobald es Premium zu kaufen gab
@@ -634,13 +631,12 @@ function waehleSprache(s) {
   Sprachen.setze(s); S.wahl = null; app.innerHTML = '';
   if (S.da) db.ergaenze('meta/sprache', { wert: s }); else { S.sprache = s; tuer(); }
 }
-const sprachWahl = () => `<div class="seg sprache" role="group" aria-label="${T`Sprache`}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button type="button" data-sprache="${k}" lang="${k}" aria-pressed="${Sprachen.ist() === k}"${Sprachen.ist() === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
+const sprachWahl = kurz => `<div class="seg sprache" role="group" aria-label="${T`Sprache`}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button type="button" data-sprache="${k}" lang="${k}" aria-pressed="${Sprachen.ist() === k}"${Sprachen.ist() === k ? ' class="on"' : ''}${kurz ? ` aria-label="${n}"` : ''}>${kurz ? k.toUpperCase() : n}</button>`).join('')}</div>`;
 function male() {
   if (!S.da) return;
   Startbild.weg();
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; }
-  if (S.code) return $('.codebox') || codeSeite();
   if (S.will || !db.lokal() && db.ich().einwilligung === false) return einwilligung();
   if ($('#einwilligung')) app.innerHTML = '';
   if (!('an' in meta('zyklus'))) return frage();
@@ -1441,7 +1437,7 @@ async function holeTipps(z, neu) {
   if (da()) zeigeTipps();
 }
 // Vorn stehen nur die Schalter, Seltenes und Folgenreiches liegt auf zwei Unterseiten: 'zugang' und 'daten'
-let kCode = null, kSeite = '', M = null; // M: die Erinnerung, die gerade entsteht oder geändert wird
+let kSeite = '', M = null; // M: die Erinnerung, die gerade entsteht oder geändert wird
 // Trägt deploy/stand.sh beim Deploy ein, auf main leer
 const VERSION = $('meta[name=version]')?.content || '';
 const ez = (attr, text, cap = '', ic = '', kl = '') => `<button type="button" class="ez${kl}" ${attr}><span class="name">${text}${cap ? `<span class="cap">${cap}</span>` : ''}</span>${ic && icon(ic)}</button>`;
@@ -1478,6 +1474,9 @@ async function ladeWege() {
   try { [kWege, kAnbieter] = await Promise.all([db.wege(), Anmelden.anbieter().then(x => x || {})]); } catch (_) { return; }
   if (blatt.open && !B && kSeite === 'zugang' && !blatt.querySelector('[data-sicher]')) { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
 }
+// Ohne verbundenen Weg führt nach dem Abmelden höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
+// Ob es hier überhaupt Wege gibt, sagt auch der Server: kAnbieter ist leer, wenn die Abfrage scheiterte
+const ohneWeg = () => kWege?.wege.length ? false : !!db.ich().ohneWeg || !!kWege && Object.keys(Anmelden.NAMEN).some(n => kAnbieter[n]);
 const wegeBlock = block => {
   const l = kWege ? ['google', 'apple', 'email'].filter(n => kAnbieter[n] || kWege.wege.includes(n)) : [];
   return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
@@ -1564,17 +1563,14 @@ function kontoBlatt(seite = '') {
   if (seite === 'premium') return premiumSeite(zurueck);
   if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
-  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
-    + (kWege && !kWege.code ? ez('data-codeneu', T`Zugangscode erstellen`) : ez('data-codeneu', T`Neuen Zugangscode erstellen`, T`Der alte gilt dann nicht mehr`))
-    + (kCode ? `<div class="neucode"><div class="card codebox">${codeText(kCode)}</div><p class="cap">${T`Speichere ihn jetzt, er wird nur einmal gezeigt.`}</p></div>` : '')
-    + (kWege?.code && kWege.wege.length > 1 ? ez('data-codeaus', T`Zugangscode abschalten`, T`Du hast genug andere Wege`) : '')
+  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Sonst kommst du nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
   if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
   if (seite === 'abgleich') {
     oeffne(T`Über Geräte hinweg speichern`, '', `<p class="body">${T`Dafür brauchst du ein Konto. Melde dich an, danach fragt Symptide nach deiner Einwilligung. Vorher wird nichts übertragen.`}</p><form class="gr"></form>`, '', zurueck);
-    return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async code => { S.code = code || null; S.will = true; zu(); await drin(); } });
+    return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async () => { S.will = true; zu(); await drin(); } });
   }
   if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, musst du dich neu anmelden. Sieh vorher nach, dass du dafür einen Weg hast.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
@@ -1594,7 +1590,7 @@ function kontoBlatt(seite = '') {
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're'))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
   ${kat(T`Verbindungen`, db.ich().unslip && !db.lokal() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '')}
-  ${kat(T`Sicherheit und Daten`, schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (konto ? schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
+  ${kat(T`Sicherheit und Daten`, schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + (konto ? schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
   ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
@@ -1615,7 +1611,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); rueckwaerts = true; kCode = null; if ($('[data-stufe]')) return stufe(); kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return wechsle('symptom'); rueckwaerts = true; if ($('[data-stufe]')) return stufe(); kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -1765,9 +1761,7 @@ addEventListener('click', async ev => {
   else if ('nachsehen' in d) { k.disabled = true; await nachKauf(); }
   else if ('bestellen' in d) { W = { email: '', alter: false, ...W, plan: blatt.querySelector('[name=plan]:checked').value }; kontoBlatt('bestellen'); $('#titel').focus(); }
   else if ('kaufen' in d) { k.disabled = true; try { await bestelle(); } catch (e) { toast(kaufFehler(e)); if (['preis', 'schon da'].includes(e.message)) premiumBlatt(); else k.disabled = false; } }
-  else if ('konto' in d) { kCode = gCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
-  else if ('kopier' in d) navigator.clipboard.writeText(codeText(S.code)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
-  else if ('weiter' in d) { S.code = null; app.innerHTML = ''; male(); }
+  else if ('konto' in d) { gCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
   else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Deine anderen Wege gehen weiterhin.`);
   else if (d.anbieter) {
     const name = T(Anmelden.NAMEN[d.anbieter]);
@@ -1775,13 +1769,11 @@ addEventListener('click', async ev => {
     else if (d.anbieter === 'email') { kontoBlatt('mail'); $('#titel').focus(); }
     else wegeVersuch(k, async () => { const url = await db.verbinde(d.anbieter); Schloss.gleichWieder(); location.href = url; });
   }
-  else if ('codeaus' in d) { if (sicher(k, T`Zugangscode abschalten? Nochmal tippen`)) wegeVersuch(k, async () => { kWege = await db.codeAus(); kCode = null; kontoBlatt('zugang'); toast(T`Der Zugangscode gilt nicht mehr`); }); }
   else if ('nochmal' in d) los();
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
-  else if ('codeneu' in d) { if (sicher(k, T`Alten Code ersetzen? Nochmal tippen`)) versuch(k, async () => { kCode = await db.neuerCode(); if (kWege) kWege.code = true; kontoBlatt('zugang'); $('.codebox').scrollIntoView({ block: 'center' }); }, T`Das hat nicht geklappt.`); }
   else if ('andere' in d) { if (sicher(k, T`Wirklich abmelden? Nochmal tippen`)) versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
-  else if ('alles' in d) { if (sicher(k, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen. Nochmal tippen` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen. Nochmal tippen`)) versuch(k, async () => { await db.allesLoeschen(); tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
+  else if ('alles' in d) { if (sicher(k, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen. Nochmal tippen` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen. Nochmal tippen`)) versuch(k, async () => { if (await db.allesLoeschen()) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
   else if ('kontoweg' in d) { if (sicher(k, T`Konto wirklich löschen? Nochmal tippen`)) versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`); }
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein
@@ -1796,6 +1788,7 @@ addEventListener('click', async ev => {
   // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über Anmeldung und Einwilligung
   else if ('abgleich' in d) { if (!db.lokal() || !db.ich().id) { kontoBlatt(db.lokal() ? 'abgleich' : 'lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
+    if (ohneWeg() && !sicher(k, T`Ohne verbundenen Weg kommst du nicht zurück. Trotzdem abmelden?`)) return;
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
     versuch(k, async () => { await db.abmelden(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
@@ -1871,9 +1864,9 @@ async function los(hinweis = '') {
   if (r) { S.da = true; male(); frische(); } else tuer(r !== null, hinweis);
 }
 // Nach einer neuen Anmeldung geht der Privatmodus aus: Wer sie braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
-async function neuAngemeldet(code) {
+async function neuAngemeldet() {
   Schloss.aus();
-  if (code) { S.code = code; tuer(); } else if (db.ich().id !== S.wer) return location.reload();
+  if (db.ich().id !== S.wer) return location.reload();
   await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`); ausMitteilung();
 }
 // Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
@@ -1903,7 +1896,7 @@ const marke = l => l.every(r => r?.ok && r.headers.get('etag')) ? l.map(r => r.h
 // Die Kopie im Cache ist die Version, die gerade läuft: der Service Worker legt sie beim Laden ab
 let laeuft = globalThis.caches ? Promise.all(DATEIEN.map(f => caches.match(f))).then(marke, () => '') : '', neueVersion = '', gesehen = 0;
 function ladeNeu() {
-  if (!neueVersion || Schloss.zu() || blatt.open || rede || Fahrt.offen() || S.code || app.querySelector('form input')?.value || $('#mailcode') || $('#picker')) return;
+  if (!neueVersion || Schloss.zu() || blatt.open || rede || Fahrt.offen() || app.querySelector('form input')?.value || $('#mailcode') || $('#picker')) return;
   try { if (sessionStorage.getItem('tide-neu') === neueVersion) return; sessionStorage.setItem('tide-neu', neueVersion); } catch (_) { return; }
   Schloss.gleichWieder(); location.reload();
 }

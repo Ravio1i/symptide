@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { hash, NEU_JE_IP_TAG, JE_ADRESSE_STUNDE } from '../src/anmeldung.js';
+import { NEU_JE_IP_TAG, JE_ADRESSE_STUNDE } from '../src/anmeldung.js';
 import { leereLager } from '../src/oidc.js';
 import { d1 } from './hilfe/d1.mjs';
+import { anmelden } from './hilfe/sitzung.mjs';
 
 const O = 'https://test.example', b64 = p => Buffer.from(p).toString('base64url'), te = new TextEncoder();
 const rsa = () => crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
@@ -42,8 +43,8 @@ async function aufbau({ offen = true } = {}) {
   }
   const wer = async s => (await ruf('GET /ich', null, { s })).o.ich, sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
   await ruf('GET /all');
-  // Jemand von früher, mit eigenem Zugangscode
-  const alt = async () => { env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run('alt', 'Test', await hash('AAAA')); env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run('alt', await hash('AAAA')); return (await ruf('POST /code', { code: 'AAAA' })).s; };
+  // Jemand von früher: von Hand angelegt, noch angemeldet, ohne einen verbundenen Weg
+  const alt = async () => { env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run('alt', 'Test', '-'); return anmelden(env, 'alt'); };
   return { env, z, mails, ruf, code, perMail, ueber, wer, sql, alt };
 }
 
@@ -96,6 +97,13 @@ test('Dieselbe bestätigte Adresse führt immer zum selben Konto, eine unbestät
   // Die Kennung zählt zuerst: Eine neue Adresse bei Google ändert nichts am Konto
   assert.equal(await wer((await ueber('google', { email: ANDERE })).s), await wer(g.s));
 });
+test('Egal in welcher Reihenfolge: Mail, Google und Apple mit derselben Adresse ergeben ein Konto', async () => {
+  for (const folge of [['email', 'google', 'apple'], ['email', 'apple', 'google'], ['google', 'email', 'apple'], ['google', 'apple', 'email'], ['apple', 'email', 'google'], ['apple', 'google', 'email']]) {
+    const { perMail, ueber, wer, sql } = await aufbau(), konten = new Set();
+    for (const n of folge) konten.add(await wer((n === 'email' ? await perMail(MAIL) : await ueber(n)).s));
+    assert.deepEqual([konten.size, sql('SELECT * FROM personen').length, sql('SELECT * FROM wege').length], [1, 1, 3], folge.join());
+  }
+});
 test('Gefälschte oder fremde Antworten melden nicht an', async () => {
   const { ueber, sql } = await aufbau();
   for (const [inhalt, k] of [[{}, { key: fremd.privateKey }], [{ aud: 'andere' }], [{ iss: 'https://boese.example' }], [{ nonce: 'x' }], [{ exp: 1 }], [{ sub: '' }], [{}, { keksWeg: true }]]) {
@@ -116,18 +124,28 @@ test('Verbinden: Apple ohne Sitzungskeks, Vergebenes bleibt beim anderen Konto, 
   assert.equal((await ueber('google', { email: ANDERE }, { s })).ort, '/?login=vergeben');
   assert.equal((await ueber('apple', { sub: 'apple-2' }, { s })).ort, '/?login=schon-da');
   assert.equal((await ruf('POST /wege/email', await code(ANDERE), { s })).o.fehler, 'vergeben');
-  assert.deepEqual((await ruf('POST /wege/email', await code(MAIL), { s })).o, { wege: ['apple', 'email'], code: true });
-  assert.deepEqual((await ruf('GET /wege', null, { s: b.s })).o, { wege: ['email'], code: false });
+  assert.deepEqual((await ruf('POST /wege/email', await code(MAIL), { s })).o, { wege: ['apple', 'email'] });
+  assert.deepEqual((await ruf('GET /wege', null, { s: b.s })).o, { wege: ['email'] });
   assert.equal((await ruf('POST /wege/verbinden', { anbieter: 'constructor' }, { s })).st, 404); assert.equal((await ruf('GET /wege')).st, 401);
 });
-test('Ein Weg bleibt immer, der Zugangscode lässt sich erst mit zwei anderen abschalten', async () => {
+test('Der letzte Weg lässt sich nicht trennen', async () => {
   const { alt, ruf, ueber, perMail } = await aufbau(), s = await alt(), weg = anbieter => ruf('DELETE /wege', { anbieter }, { s });
-  await ueber('google', {}, { s }); assert.equal((await ruf('POST /code/aus', {}, { s })).o.fehler, 'letzter');
-  await ueber('apple', {}, { s }); assert.deepEqual((await ruf('POST /code/aus', {}, { s })).o, { wege: ['apple', 'google'], code: false });
-  for (const code of ['AAAA', '-', '']) assert.equal((await ruf('POST /code', { code })).st, 401);
-  assert.deepEqual((await weg('google')).o, { wege: ['apple'], code: false }); assert.equal((await weg('apple')).st, 409);
-  const { code } = (await ruf('POST /code/neu', {}, { s })).o; assert.equal((await ruf('POST /code', { code })).st, 200); assert.deepEqual((await weg('apple')).o, { wege: [], code: true });
+  await ueber('google', {}, { s }); assert.deepEqual([(await weg('google')).st, (await weg('google')).o.fehler], [409, 'letzter']);
+  await ueber('apple', {}, { s }); assert.deepEqual((await weg('google')).o, { wege: ['apple'] }); assert.equal((await weg('apple')).st, 409);
   const neu = await perMail(ANDERE); assert.equal((await ruf('DELETE /wege', { anbieter: 'email' }, { s: neu.s })).o.fehler, 'letzter');
+});
+test('Wer noch keinen Weg verbunden hat, erfährt es, aber nur, wenn es hier welche gibt', async () => {
+  const { env, alt, ruf, ueber } = await aufbau({ offen: false }), s = await alt(), ohne = async () => (await ruf('GET /all', null, { s })).o.ich.ohneWeg;
+  assert.equal(await ohne(), true); await ueber('google', {}, { s }); assert.equal(await ohne(), undefined);
+  env.DB.roh.exec('DELETE FROM wege'); delete env.AUTH_SECRET; assert.equal(await ohne(), undefined);
+});
+test('Alle Einträge löschen sperrt niemanden aus, der noch keinen Weg verbunden hat', async () => {
+  const { alt, ruf, ueber, sql } = await aufbau({ offen: false }), s = await alt(), alles = () => ruf('POST /loeschen', { sicher: 'ja' }, { s });
+  await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: 1 }, { s }); assert.equal((await ruf('PUT /doc', { path: 'log/a', data: { kind: 'essen' } }, { s })).st, 200);
+  const r = await alles(); assert.deepEqual([r.st, r.o.bleibt, r.s, sql('SELECT * FROM eintraege').length], [200, true, undefined, 0]);
+  assert.equal((await ruf('GET /all', null, { s })).st, 200);
+  await ueber('google', {}, { s }); const r2 = await alles(); assert.deepEqual([r2.o.bleibt, r2.s], [undefined, '']);
+  assert.equal((await ruf('GET /all', null, { s })).st, 401);
 });
 test('Wer aus personen gelöscht ist, kommt auch über verbundene Wege nicht mehr hinein', async () => {
   const { env, alt, ueber } = await aufbau({ offen: false }), s = await alt();

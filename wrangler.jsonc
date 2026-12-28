@@ -27,6 +27,8 @@
       "name": "dev",
       // Nur dev.sympti.de. Ohne diese Zeile gälte der Wert von oben, und der nächste Deploy schaltete workers.dev wieder ein
       "workers_dev": false,
+      // Auf dev darf jeder ein Konto anlegen. Auf Prod bleibt das aus, bis es dort freigegeben ist (#4)
+      "vars": { "KONTEN_OFFEN": "1" },
       "d1_databases": [{ "binding": "DB", "database_name": "symptide-dev", "database_id": "52d7ab8c-a214-4a6f-9063-38c7ea931b8a", "jurisdiction": "eu" }],
       "ratelimits": [{ "name": "BREMSE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
       "ai": { "binding": "AI" },

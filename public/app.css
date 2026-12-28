@@ -60,7 +60,6 @@ header .rechts,#phase{min-width:0}
 .btn:active,.c:active,.rund:active,.ich:active{transform:scale(.97)}
 .btn:disabled{opacity:.45}
 .btn+.lab{margin-top:8px}
-.btn.rand{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.28);color:#fff}
 .btn2{height:44px;flex:none;border:0;background:none;width:100%}
 .link{height:44px;padding:0;border:0;background:none;color:var(--ac);font-weight:600}
 .rund{width:44px;height:44px;flex:none;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center}
@@ -339,14 +338,19 @@ a.rc{text-decoration:none}
 #app:has(.tor){pointer-events:none}
 .tor{margin:auto auto 0;width:100%;max-width:400px;padding:0 28px calc(22px + var(--tast,0px));display:flex;flex-direction:column;gap:6px;animation:torda .9s .35s both ease-out}
 .tor>*{pointer-events:auto}
-.tor>p{text-align:center;pointer-events:none}.tor>.body{color:#fff}.tor>.recht{pointer-events:auto;margin:-2px 0 -14px}
-.tor form{min-height:102px;margin-top:6px;display:flex;flex-direction:column;gap:6px}
-.tor .err{text-align:center}.tor .err:empty{display:none}
+.tor>p{text-align:center;pointer-events:none}.tor>.body{color:#fff}.tor .body,.tor .err{text-shadow:0 0 3px var(--bg),0 0 6px var(--bg),0 0 10px var(--bg),0 0 14px var(--bg)}.tor>.recht{pointer-events:auto;margin:-2px 0 -14px}
+.tor form{margin-top:8px;display:flex;flex-direction:column;gap:10px}
+.tor .err{text-align:center;text-wrap:balance}.err:empty{display:none}
 .tor .feld{background:color-mix(in srgb,var(--bg) 88%,#fff)}
-.wege{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:5px 0}
-.wege .c{padding:0 4px;background:color-mix(in srgb,var(--bg) 85%,#fff);border-color:rgba(255,255,255,.28)}
-.tor .seg.sprache{align-self:center;margin-top:8px;background:color-mix(in srgb,var(--bg) 80%,transparent)}.tor .seg button{height:30px}
-.tippt #start{opacity:.2}.tippt .tor>p,.tippt .tor .sprache{display:none}
+/* Alle Wege gleich groß und gleich deutlich, das Zeichen steht in jeder Zeile an derselben Stelle */
+.btn.weg{position:relative;display:flex;align-items:center;justify-content:center;height:50px;border-radius:25px;padding:0 48px;background:#fff;color:#14113A;font-size:16px}
+.btn.weg svg{position:absolute;left:20px;width:20px;height:20px}.btn.weg.apple svg{top:14px}
+.btn.weg.email{background:color-mix(in srgb,var(--ac) 26%,var(--bg));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.neben{display:flex;flex-wrap:wrap;justify-content:center;column-gap:22px}.neben .btn2{width:auto;padding:0 4px}
+#app>.sprache{position:fixed;z-index:1;top:calc(env(safe-area-inset-top) + 14px);right:16px;width:96px;pointer-events:auto;background:color-mix(in srgb,var(--bg) 70%,transparent);animation:appda .9s .35s both}#app>.sprache button{height:30px}
+/* Quer gehaltenes Handy: Für Bild und Knöpfe übereinander ist kein Platz */
+@media (max-height:480px){#start:has(~#app>.tor){opacity:.2}.tor>.body{display:none}}
+.tippt #start{opacity:.2}.tippt .tor>p,.tippt #app>.sprache{display:none}
 @keyframes torda{from{opacity:0;transform:translateY(16px)}}
 /* Angemeldet: Das Bild geht in die Timeline über */
 .startweg #start{z-index:20;pointer-events:none;animation:startaus .6s 1s both}
@@ -561,7 +565,6 @@ details[open] summary{margin-bottom:6px}
 .schalter[aria-checked=true]:before{left:20px;top:2px;width:19px;height:19px;background:var(--bg)}
 .bkopf:has(.zurueck){padding-left:10px;gap:2px}
 .bkopf .ich{width:40px;height:40px;font-size:15px;margin-right:4px}
-.neucode{padding:12px 0;display:flex;flex-direction:column;gap:8px}
 .priv{display:flex;flex-direction:column;gap:8px;padding:2px 14px 0}
 .priv>*{margin:0}
 .priv .lab{color:#fff}
