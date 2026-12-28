@@ -65,6 +65,12 @@ globalThis.DATEN = {
     const eigen = [...n].sort((a, b) => b[1] - a[1]).map(x => x[0]);
     return { eigen: n.size > 2, l: [...new Set([...eigen, ...DATEN.ueblich.filter(k => da.includes(k)), ...da])].slice(0, max) };
   },
+  // Eine Vorlage in die Notiz setzen. Geschriebenes bleibt immer stehen, nur eine andere, noch unberührte Vorlage (aus alle) wird ersetzt.
+  // stelle: hinter der ersten Zeile der Vorlage, dort geht es mit dem Schreiben los
+  mitVorlage(note, vorlage, alle = []) {
+    const war = note.trim(), vor = !war || alle.some(x => x.trim() === war) ? '' : note.trimEnd() + '\n\n', neu = vorlage.trim(), zeile = neu.indexOf('\n');
+    return { text: vor + neu, stelle: vor.length + (zeile < 0 ? neu.length : zeile) };
+  },
   // Text einer Mahlzeit: Angetipptes kommt dazu, wenn es nicht schon als ganzes Wort dasteht. Wurde etwas entfernt, gelten die einzelnen Teile
   mahlzeitName({ name, teile, extra, gekuerzt }) {
     const einzeln = [...new Map([...(teile || []), ...(extra || [])].map(x => [x.toLowerCase(), x])).values()]; if (gekuerzt && einzeln.length) return einzeln.join(', ');

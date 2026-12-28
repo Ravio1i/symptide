@@ -27,7 +27,7 @@ img{display:block;max-width:100%;height:auto}
 /* Wellen: gezeichnet mit public/wellen.js der App, jede ein Tag. Eine Welle deckt zu, was hinter ihr liegt.
    breiter als das Fenster, damit sie sich wiegen kann. Dazu hebt und senkt sie sich langsam, beides ungleich lang, so wiederholt es sich nicht sichtbar */
 .welle{position:absolute;left:50%;width:max(108%,1300px);height:220px;margin-left:calc(max(108%,1300px)/-2);--wasser:color-mix(in srgb,var(--farbe) var(--stark,17%),var(--bg));transform-origin:bottom;animation:wiegen 9s ease-in-out infinite alternate,heben 6.5s ease-in-out infinite alternate;pointer-events:none}
-.h1>.welle,.h4>.welle{animation-delay:-4s,-2.5s}.h2>.welle,.daten>.welle{animation-delay:-7s,-5s}.h3>.welle{animation-delay:-11s,-8s}
+.h1>.welle,.h4>.welle{animation-delay:-4s,-2.5s}.h2>.welle,.daten>.welle{animation-delay:-7s,-5s}.h3>.welle,.h5>.welle{animation-delay:-11s,-8s}
 .wasser{fill:var(--wasser)}
 .kamm{fill:none;stroke:var(--farbe);stroke-width:2.5;vector-effect:non-scaling-stroke}
 @keyframes wiegen{from{translate:-2.6%}to{translate:2.6%}}
@@ -77,14 +77,16 @@ img{display:block;max-width:100%;height:auto}
 .tag>.welle,.daten>.welle{bottom:calc(100% - 1px)}
 .tag+.tag{z-index:3}
 .tag,.daten{overflow-x:clip}
-.h0{--farbe:var(--ac)}.h1{--farbe:#7FE9CC}.h2{--farbe:#B8E986}.h3{--farbe:#FFB27A}.h4{--farbe:#8FB8F0}
+.h0{--farbe:var(--ac)}.h1{--farbe:#7FE9CC}.h2{--farbe:#B8E986}.h3{--farbe:#FFB27A}.h4,.h5{--farbe:#8FB8F0}
 .halt{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
 .halt .text{display:grid;gap:16px}
 .halt p{color:var(--mute)}
 .halt .telefon{width:min(320px,100%);justify-self:center;aspect-ratio:390/620}
-.h0 .telefon{aspect-ratio:390/844}
+.h0 .telefon,.h5 .telefon{aspect-ratio:390/844}
 .h1 .telefon{aspect-ratio:390/800}
-.h1 .text,.h3 .text{order:2}
+.h5 .text,.h2 .text,.h4 .text{order:2}
+/* Gesprochenes, als Sprechblase wie beim Aufnehmen in der App */
+blockquote{margin:0;hyphens:manual;padding:18px 22px;border:1px solid var(--rand);border-radius:22px 22px 22px 6px;background:color-mix(in srgb,var(--ac) 16%,var(--bg));font-size:clamp(18px,1.8vw,20px);line-height:1.5}
 
 .daten{z-index:4;--farbe:var(--ac);background:var(--tief);padding-block:40px 100px}
 .daten>.welle{--wasser:var(--tief)}
@@ -120,11 +122,11 @@ img{display:block;max-width:100%;height:auto}
   .worte{padding-bottom:88px}
   .tag{padding-block:16px 250px}
   .halt{grid-template-columns:1fr;gap:32px}
-  .h1 .text,.h3 .text{order:0}
+  .h5 .text,.h2 .text,.h4 .text{order:0}
   .halt .telefon{width:min(290px,100%)}
   .daten{padding-block:24px 72px}
   .daten .breit{grid-template-columns:1fr;gap:32px}
 }
 @media (max-width:480px){.marke span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-@media (max-width:359px){.held{height:max(100svh,820px)}.kopf{gap:8px;font-size:15px}.sprache{gap:0}}
+@media (max-width:359px){.held{height:max(100svh,870px)}.kopf{gap:8px;font-size:15px}.sprache{gap:0}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.welle{animation:none}}
