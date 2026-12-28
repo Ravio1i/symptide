@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 import { FASSUNG } from '../src/fassung.js';
-import { hash } from '../src/anmeldung.js';
 import { d1 } from './hilfe/d1.mjs';
+import { anmelden } from './hilfe/sitzung.mjs';
 
 const O = 'https://test.example', KEY = 'k'.repeat(40), JA = { gesundheit: true, alter: true, fassung: FASSUNG };
 async function aufbau() {
@@ -14,8 +14,8 @@ async function aufbau() {
     return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] };
   };
   await ruf('GET /all');
-  const rein = async (id, code) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start, unslip) VALUES(?,?,?,?)').run(id, 'Test', await hash(code), +(id === 'a')); return (await ruf('POST /code', { code })).s; };
-  return { env, sql, ruf, a: await rein('a', 'AAAA'), b: await rein('b', 'BBBB') };
+  const rein = async id => { env.DB.roh.prepare('INSERT INTO personen(id, name, start, unslip) VALUES(?,?,?,?)').run(id, 'Test', '-', +(id === 'a')); return anmelden(env, id); };
+  return { env, sql, ruf, a: await rein('a'), b: await rein('b') };
 }
 const eintrag = { path: 'log/eins', data: { kind: 'essen', t: '2026-12-27T10:00:00Z' } };
 
@@ -39,6 +39,7 @@ test('Konto löschen entfernt alles dieser Person aus jeder Tabelle und lässt a
   const { env, sql, ruf, a, b } = await aufbau(), voll = s => sql("SELECT name FROM sqlite_master WHERE type='table'").map(t => t.name).filter(t => JSON.stringify(sql(`SELECT * FROM ${t}`)).includes(s));
   for (const s of [a, b]) { await ruf('POST /einwilligung', JA, s); await ruf('PUT /doc', eintrag, s); }
   for (const n of ['a', 'b']) {
+    env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run(n, 'x'); // von früher
     env.DB.roh.prepare('INSERT INTO passkeys VALUES(?,?,?,-7)').run('pk' + n, n, 'x'); env.DB.roh.prepare("INSERT INTO wege VALUES('google',?,?,NULL)").run('g' + n, n);
     env.DB.roh.prepare('INSERT INTO verbinden VALUES(?,?,?)').run('z' + n, n, 1); env.DB.roh.prepare('INSERT INTO premium_frei(nutzer) VALUES(?)').run(n); env.DB.roh.prepare('INSERT INTO betreiber VALUES(?)').run(n); env.DB.roh.prepare('INSERT INTO ki_test VALUES(?,1)').run(n); env.DB.roh.prepare("INSERT INTO ki_nutzung VALUES(?,'tipps','2026-12-28',1)").run(n); env.DB.roh.prepare("INSERT INTO kaeufe(id, nutzer, quelle, plan, betrag, stand, t) VALUES(?,?,'mollie','jahr','1.00','aktiv',0)").run('P-' + n, n); env.DB.roh.prepare("INSERT INTO push VALUES(?,?,'s','p','y','z',0,0)").run('https://push.example/' + n, n);
   }
@@ -47,7 +48,7 @@ test('Konto löschen entfernt alles dieser Person aus jeder Tabelle und lässt a
   assert.equal((await ruf('POST /konto/loeschen', {}, a)).st, 400);
   const r = await ruf('POST /konto/loeschen', { sicher: 'ja' }, a); assert.deepEqual([r.st, r.s], [200, '']);
   assert.deepEqual(voll('"a"'), []); assert.deepEqual(voll('"b"').sort(), alle);
-  assert.equal((await ruf('GET /all', null, a)).st, 401); assert.equal((await ruf('POST /code', { code: 'AAAA' })).st, 401); assert.equal((await ruf('GET /all', null, b)).st, 200);
+  assert.equal((await ruf('GET /all', null, a)).st, 401); assert.equal((await ruf('GET /all', null, b)).st, 200);
   // Jede Tabelle, die eine Person nennt, steht auch im Löschen
   const mit = sql("SELECT m.name FROM sqlite_master m, pragma_table_info(m.name) i WHERE m.type='table' AND i.name='nutzer'").map(t => t.name).sort();
   assert.deepEqual(mit, alle.filter(t => t !== 'personen'));

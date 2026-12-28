@@ -60,7 +60,7 @@ test('Jede Seite gibt es auf Deutsch und Englisch, gleich aufgebaut und miteinan
   const paare = [['', 'en/'], ['impressum/', 'en/legal-notice/'], ['datenschutz/', 'en/privacy/']];
   assert.deepEqual(seiten.toSorted(), paare.flat().map(p => p + 'index.html').toSorted());
   // Verglichen werden die Elemente in ihrer Reihenfolge und die Links nach draußen. So fällt auf, wenn ein Absatz nur in einer Sprache dazukommt
-  const bau = t => [...t.matchAll(/<(\w+)|href="(https:\/\/(?!get\.sympti)[^"]+|mailto:[^"]+)"/g)].map(x => x[1] || x[2]);
+  const bau = t => [...t.matchAll(/<(\w+)|href="(https:\/\/(?!get\.sympti)[^"]+|mailto:[^"]+|\/los)"/g)].map(x => x[1] || x[2]);
   for (const [de, en] of paare) {
     const a = lies(ordner, de, 'index.html'), b = lies(ordner, en, 'index.html');
     assert.match(a, /<html lang="de">/); assert.match(b, /<html lang="en">/);
@@ -98,6 +98,31 @@ test('Die Webseite geht vor der App online, und ohne Impressum geht nichts onlin
   for (const n of ['deploy.yml', 'release.yml']) assert.match(lies(wurzel, '.github/workflows', n), /IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}/, n);
 });
 
+test('Die Zählung speichert nichts, woran man jemanden erkennt', async () => {
+  const { default: worker } = await import('../src/webseite.js');
+  const punkte = [], env = {
+    BESUCHE: { writeDataPoint: p => punkte.push(p) },
+    ASSETS: { fetch: async r => new URL(r.url).pathname === '/fehlt' ? new Response('', { status: 404 }) : new Response('<h1>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }) },
+  };
+  const ruf = (pfad, kopf = {}, e = env) => worker.fetch(Object.assign(new Request('https://get.sympti.de' + pfad, { headers: { 'User-Agent': 'Mozilla/5.0 (Test)', 'CF-Connecting-IP': '192.0.2.7', Cookie: 'a=geheim', ...kopf } }), { cf: { country: 'DE', city: 'Teststadt' } }), e);
+  await ruf('/?src=Instagram&q=geheim', { Referer: 'https://www.example.com/forum/geheim?q=geheim' });
+  assert.deepEqual(punkte.pop(), { indexes: ['seite'], blobs: ['seite', '/', 'example.com', 'instagram', 'DE', 'mensch'], doubles: [1] });
+  await ruf('/datenschutz/?src=geheim%20test', { Referer: 'https://get.sympti.de/', 'User-Agent': 'Googlebot/2.1' });
+  assert.deepEqual(punkte.pop().blobs, ['seite', '/datenschutz/', '', '', 'DE', 'bot']);
+  const los = await ruf('/los');
+  assert.equal(los.status, 302); assert.equal(los.headers.get('Location'), 'https://app.sympti.de/');
+  assert.deepEqual(punkte.pop().blobs, ['app', '/los', '', '', 'DE', 'mensch']);
+  assert.equal((await ruf('/fehlt')).status, 404); assert.equal(punkte.length, 0);
+  assert.equal((await ruf('/', {}, { ASSETS: env.ASSETS })).status, 200, 'ohne Zählung läuft die Seite weiter');
+});
+
+test('Die Datenschutzerklärung nennt die Zählung, und nur die Webseite zählt', () => {
+  assert.match(lies(ordner, 'datenschutz/index.html'), /<h3>Anonyme Zählung<\/h3>/);
+  assert.match(lies(ordner, 'en/privacy/index.html'), /<h3>Anonymous count<\/h3>/);
+  assert.match(lies(wurzel, 'wrangler.website.jsonc'), /analytics_engine_datasets/);
+  assert.doesNotMatch(lies(wurzel, 'wrangler.jsonc'), /analytics_engine_datasets/);
+});
+
 test('Nur die eigenen Skripte, nichts von fremden Servern, keine Gedankenstriche, und jede Datei gibt es', () => {
   for (const n of seiten) {
     const t = lies(ordner, n);
@@ -108,7 +133,7 @@ test('Nur die eigenen Skripte, nichts von fremden Servern, keine Gedankenstriche
     assert.doesNotMatch(t, /<(img|iframe|source|audio|video|embed)[^>]*src="(https?:)?\/\/|<link[^>]*rel="(stylesheet|preload|icon|apple-touch-icon)"[^>]*href="(https?:)?\/\//, n);
     for (const [, ziel] of t.matchAll(/(?:src|href)="([^"#:?{]+)"/g)) {
       const datei = join(ordner, n, '..', ziel);
-      assert.ok(/^(\.\.\/)?start\.js$/.test(ziel) || existsSync(ziel.endsWith('/') ? join(datei, 'index.html') : datei), `${n}: ${ziel}`);
+      assert.ok(['start.js', '../start.js', '/los'].includes(ziel) || existsSync(ziel.endsWith('/') ? join(datei, 'index.html') : datei), `${n}: ${ziel}`);
     }
   }
   assert.doesNotMatch(lies(ordner, 'styles.css'), /@import|url\(["']?(https?:)?\/\//);

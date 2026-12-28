@@ -47,7 +47,8 @@ test('Dev hat eine eigene Datenbank und dieselben Bindungen wie Prod', () => {
   const prod = JSON.parse(readFileSync(join(wurzel, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')), { dev } = prod.env;
   assert.notEqual(dev.name, prod.name);
   assert.notEqual(dev.d1_databases[0].database_id, prod.d1_databases[0].database_id);
-  for (const u of [prod, dev]) assert.ok(!u.vars, 'Personen stehen nur in der Datenbank');
+  // Nichts weiter erlaubt: Personen stehen nur in der Datenbank. Neue Konten sind nur auf dev offen
+  assert.equal(prod.vars, undefined); assert.deepEqual(dev.vars, { KONTEN_OFFEN: '1' });
   assert.equal(dev.d1_databases[0].jurisdiction, 'eu');
   const namen = u => [...u.d1_databases.map(d => d.binding), ...u.ratelimits.map(r => r.name), u.ai.binding].sort();
   assert.deepEqual(namen(dev), namen(prod));
