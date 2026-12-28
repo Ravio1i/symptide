@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Die Webseite get.sympti.de, eine auf Dev gibt es nicht: nur Dateien aus website/, kein Server, keine Zählung. Die App steht in wrangler.jsonc.
+  // Die Webseite get.sympti.de, eine auf Dev gibt es nicht: Dateien aus website/, davor src/webseite.js, das Aufrufe anonym zählt (ADR-0023). Die App steht in wrangler.jsonc.
   // Die Adresse hängt wie bei der App im Dashboard als Custom Domain am Worker, damit das Token im Repo keine Rechte an der Domain braucht.
   // Nie von Hand deployen: Name und Anschrift setzt erst deploy/webseite.mjs ein
   "name": "website",
@@ -8,5 +8,11 @@
   "workers_dev": false,
   "preview_urls": false,
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./website", "html_handling": "auto-trailing-slash", "not_found_handling": "none" }
+  "main": "src/webseite.js",
+  // Nur Seiten und /los laufen durch den Worker, alles andere kommt direkt aus den Dateien
+  "assets": { "directory": "./website", "binding": "ASSETS", "run_worker_first": ["/*", "!/assets/*", "!/*.css", "!/*.js", "!/*.json", "!/*.txt"], "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+  // Keine Protokolle: Darin stünden Browserkennung und Adresse zu jedem Aufruf
+  "observability": { "enabled": false },
+  // Entsteht mit dem ersten Datenpunkt von selbst
+  "analytics_engine_datasets": [{ "binding": "BESUCHE", "dataset": "symptide_website_besuche" }]
 }
