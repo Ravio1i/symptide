@@ -8,12 +8,12 @@ Symptide braucht eine öffentliche Seite unter `get.sympti.de` mit Impressum und
 
 ## Entscheidung
 
-Die Seite liegt in `website/` und läuft als eigener Worker `website`. Im Repo stehen nur Platzhalter, `deploy/webseite.mjs` setzt die Angaben aus dem Secret `IMPRESSUM` ein. Sie geht mit jedem Deploy vor der App online: `main` auf Dev (`get-dev.sympti.de`), ein Release auf Prod. Adressen auf workers.dev hat die Webseite keine.
+Die Seite liegt in `website/` und läuft als eigener Worker `website`. Im Repo stehen nur Platzhalter, `deploy/webseite.mjs` setzt die Angaben aus dem Secret `IMPRESSUM` ein. Sie geht mit jedem Release vor der App online, nur unter `get.sympti.de`. Eine Webseite auf Dev und Adressen auf workers.dev gibt es nicht.
 
 ## Konsequenzen
 
 - Datenschutzerklärung und App ändern sich im selben Pull Request und gehen im selben Release online.
-- Eine Änderung nur an der Webseite kommt auch erst mit einem Release auf Prod.
+- Eine Änderung an der Webseite kommt erst mit einem Release online und lässt sich vorher nur lokal ansehen. Scheitert ihr Deploy, zeigt sich das erst dort.
 - Oben läuft das Startbild der App. `public/start.js` gibt es nur einmal, der Deploy kopiert es in die Webseite. Ändert sich das Bild in der App, ändert es sich auch dort.
 - Fehlt das Secret oder scheitert die Webseite, geht auch die App nicht online.
 - Zurückrollen setzt auch die Webseite zurück, außer auf Versionen, die noch keine hatten.

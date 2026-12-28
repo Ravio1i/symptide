@@ -1,8 +1,8 @@
-// Macht website/ fertig für den Deploy: node webseite.mjs <dev|prod> <Version> [Ordner]
+// Macht website/ fertig für den Deploy: node webseite.mjs <Version> [Ordner]
 // Das Repo ist öffentlich, darum stehen Name und Anschrift dort nur als Platzhalter. Die Werte kommen aus dem Secret
 // IMPRESSUM, vier Zeilen: Name, Straße mit Hausnummer, Postleitzahl mit Ort, E-Mail-Adresse.
 // Fehlt etwas, bricht der Deploy ab. Meldungen nennen nie einen Wert, denn das Protokoll ist öffentlich.
-import { appendFileSync, copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FELDER = [['NAME', /\S+ \S+/], ['STRASSE', /\S+.*\d/], ['ORT', /^\d{5} \S+/], ['MAIL', /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i]];
@@ -17,8 +17,7 @@ export function angaben(roh = '') {
   }));
 }
 
-export function fertig(ordner, ziel, version, roh) {
-  if (!['dev', 'prod'].includes(ziel)) throw new Error('Umgebung ist dev oder prod');
+export function fertig(ordner, version, roh) {
   if (!/^[0-9A-Za-z.+-]+$/.test(version || '')) throw new Error('Ungültige Version');
   const werte = angaben(roh);
   for (const name of readdirSync(ordner, { recursive: true }).filter(n => n.endsWith('.html'))) {
@@ -30,12 +29,10 @@ export function fertig(ordner, ziel, version, roh) {
   // Das Startbild gibt es nur einmal, in der App. Es kommt aus dem Stand, der gerade deployt wird, nicht von neben diesem Skript
   copyFileSync('public/start.js', join(ordner, 'start.js'));
   writeFileSync(join(ordner, 'version.json'), JSON.stringify({ version }) + '\n');
-  // Nur get.sympti.de soll in Suchmaschinen stehen
-  if (ziel === 'dev') appendFileSync(join(ordner, '_headers'), '\n/*\n  X-Robots-Tag: noindex\n');
 }
 
 if (process.argv[1]?.endsWith('webseite.mjs')) {
-  const [ziel, version, ordner = 'website'] = process.argv.slice(2);
-  try { fertig(ordner, ziel, version, process.env.IMPRESSUM); }
+  const [version, ordner = 'website'] = process.argv.slice(2);
+  try { fertig(ordner, version, process.env.IMPRESSUM); }
   catch (e) { console.error(`::error::${e.message}`); process.exit(1); }
 }
