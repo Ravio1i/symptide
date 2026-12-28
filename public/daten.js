@@ -31,13 +31,13 @@ globalThis.DATEN = {
   // Pfeiltasten am Computer: rechts dreht weiter wie Wischen nach links. Mit Alt, Strg oder Cmd gehören sie dem Browser
   pfeil: e => e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : { ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0,
   weiter: (n, r, aus) => { const l = DATEN.an(aus), i = Math.max(0, l.indexOf(n)); return l[(i + r + l.length) % l.length]; },
-  // Vorn: Die Stimmung ist ein Gefühl und steht rechts, alles ohne eigene Seite in der Mitte ('')
-  vorn: e => e.kind === 'stimmung' ? 'g' : ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? e.side === 'g' ? 'g' : 'k' : '', // Einheiten aus Unslip stehen auf der Körper-Seite
   // Wo ein Eintrag auf einer gedrehten Seite steht: 'k' links, 'g' rechts, '' nur als Punkt auf der Linie
   ort: (e, n) => [null,
     e.kind === 'essen' ? (e.art === 'Getränk' ? 'g' : 'k') : '',
     e.kind === 'med' ? 'k' : e.kind === 'stuhl' ? 'g' : '',
     e.kind === 'stimmung' ? 'k' : e.kind === 'symptom' && e.side === 'g' ? 'g' : ''][n],
+  // Welche Einträge der Timeline langes Halten öffnet. Die Stimmung ist das Gesamtgefühl und steht für sich
+  haltbar: e => !!e && e.kind !== 'stimmung',
   // Aufruhr: Wie sehr ein Tag aufgewühlt war, bestimmt die Höhe seiner Welle, in der Fahrt wie in der Timeline.
   // Gefühle aus dieser Liste wühlen nicht auf
   ruhig: ['Gut gelaunt'],
