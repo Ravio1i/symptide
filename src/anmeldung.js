@@ -116,7 +116,7 @@ export async function konto(env, w, ip, jetzt = Date.now()) {
   await db.batch([
     verwaist(db),
     db.prepare('DELETE FROM zaehler WHERE t<?').bind(jetzt - TAG),
-    // Meldet sich dieselbe Adresse zweimal zugleich an, entsteht trotzdem nur ein Konto. start '-' heißt: kein Zugangscode
+    // Meldet sich dieselbe Adresse zweimal zugleich an, entsteht trotzdem nur ein Konto. start stammt aus der Zeit der Zugangscodes und wird nicht mehr gelesen
     db.prepare("INSERT INTO personen(id, name, start) SELECT ?1, '', '-' WHERE NOT EXISTS(SELECT 1 FROM wege WHERE anbieter=?2 AND kennung=?3 OR adresse=?4)").bind(id, w.anbieter, w.kennung, w.adresse || null),
     db.prepare('INSERT OR IGNORE INTO wege(anbieter, kennung, nutzer, adresse) SELECT ?1,?2,id,?3 FROM personen WHERE id=?4').bind(w.anbieter, w.kennung, w.adresse || null, id),
     ...[ipHash, 'neu'].map(x => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(x, jetzt)),
@@ -133,21 +133,14 @@ export async function verbinde(db, ich, w) {
   if (await db.prepare('SELECT 1 da FROM wege WHERE nutzer=? AND anbieter=? AND kennung<>?').bind(ich, w.anbieter, w.kennung).first('da')) throw new Fehler(409, 'schon da');
   await merke(db, w, ich).run();
 }
-const CODE_GILT = "EXISTS(SELECT 1 FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE p.id=?1 AND coalesce(c.code, p.start)<>'-')";
 export async function liste(db, ich) {
   const { results } = await db.prepare('SELECT DISTINCT anbieter FROM wege WHERE nutzer=? ORDER BY anbieter').bind(ich).all();
-  return { wege: results.map(r => r.anbieter), code: !!await db.prepare(`SELECT ${CODE_GILT} da`).bind(ich).first('da') };
+  return { wege: results.map(r => r.anbieter) };
 }
 // Ein Weg muss bleiben. Ein Passkey zählt nicht: Mit dem Gerät wäre auch das Konto weg
 export async function trenne(db, ich, anbieter) {
-  const r = await db.prepare(`DELETE FROM wege WHERE nutzer=?1 AND anbieter=?2 AND (${CODE_GILT} OR EXISTS(SELECT 1 FROM wege WHERE nutzer=?1 AND anbieter<>?2))`).bind(ich, anbieter).run();
+  const r = await db.prepare('DELETE FROM wege WHERE nutzer=?1 AND anbieter=?2 AND EXISTS(SELECT 1 FROM wege WHERE nutzer=?1 AND anbieter<>?2)').bind(ich, anbieter).run();
   const l = await liste(db, ich);
   if (!r.meta.changes && l.wege.includes(anbieter)) throw new Fehler(409, 'letzter');
   return l;
-}
-// Der Zugangscode lässt sich erst abschalten, wenn es zwei andere Wege gibt
-export async function codeAus(db, ich) {
-  const r = await db.prepare("INSERT OR REPLACE INTO codes(nutzer, code) SELECT ?1, '-' WHERE (SELECT count(DISTINCT anbieter) FROM wege WHERE nutzer=?1)>=2").bind(ich).run();
-  if (!r.meta.changes) throw new Fehler(409, 'letzter');
-  return liste(db, ich);
 }

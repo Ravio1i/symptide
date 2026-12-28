@@ -29,17 +29,21 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
   globalThis.window = globalThis;
   try {
     let n = 0;
-    const wege = async w => {
+    const wege = async (w, mehr) => {
       globalThis.Konto = { anbieter: async () => w }; await import('../public/anmelden.js?' + n++);
-      const form = { isConnected: true, innerHTML: '', querySelector: () => ({ focus() {} }), querySelectorAll: () => [] };
-      await globalThis.Anmelden.zeige(form, { knapp: true, fertig() {} });
+      const form = { isConnected: true, innerHTML: '', meldung: { focus() {} }, querySelector: () => form.meldung, querySelectorAll: () => [] };
+      await globalThis.Anmelden.zeige(form, { fertig() {}, ...mehr });
       const an = () => [...form.innerHTML.matchAll(/data-an="(\w+)"/g)].map(x => x[1]), klick = was => form.onclick({ target: { closest: () => ({ dataset: { an: was } }) }, stopPropagation() {} });
       return { form, an, klick };
     };
-    assert.deepEqual((await wege({})).an(), ['passkey', 'zugang']);
-    assert.deepEqual((await wege({ google: true })).an(), ['passkey', 'google', 'zugang']);
-    const x = await wege({ google: true, apple: true, email: true }); assert.deepEqual(x.an(), ['passkey', 'google', 'apple', 'email', 'zugang']); assert.doesNotMatch(x.form.innerHTML, /<input/);
-    x.klick('email'); assert.match(x.form.innerHTML, /id="email"/); x.klick('zurueck'); assert.equal(x.an().length, 5);
-    x.klick('zugang'); assert.match(x.form.innerHTML, /id="code"/); x.klick('zurueck'); assert.equal(x.an().length, 5);
+    assert.deepEqual((await wege({})).an(), ['passkey']);
+    assert.deepEqual((await wege({ google: true })).an(), ['google', 'passkey']);
+    const x = await wege({ google: true, apple: true, email: true }), alle = ['apple', 'google', 'email', 'passkey']; assert.deepEqual(x.an(), alle); assert.doesNotMatch(x.form.innerHTML, /<input/);
+    x.klick('email'); assert.match(x.form.innerHTML, /id="email"/); x.klick('zurueck'); assert.deepEqual(x.an(), alle);
+    // Hinter der Sperre des Privatmodus ohne Passkey, beim Verbinden gleich mit dem Feld
+    assert.deepEqual((await wege({ google: true }, { passkey: false, zurueck() {} })).an(), ['google', 'zurueck']);
+    const v = await wege({ google: true, email: true }, { verbinden: true }); assert.match(v.form.innerHTML, /id="email"/); assert.deepEqual(v.an(), []);
+    // Ohne Antwort vom Server steht das da
+    const { form } = await wege(null); assert.equal(form.meldung.textContent, 'Keine Verbindung.');
   } finally { globalThis.window = vorher; }
 });
