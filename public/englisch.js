@@ -84,6 +84,7 @@ globalThis.ENGLISCH = {
     'Auf dem Sperrbildschirm steht zum Beispiel „{0}“.': 'The lock screen shows, for example, “{0}”.', 'Auf dem Sperrbildschirm steht nur „Du hast eine Erinnerung“.': 'The lock screen only shows “You have a reminder”.',
     'Zugestellt werden sie vom Anbieter deines Browsers, zum Beispiel Apple oder Google. Er sieht, wann eine kommt, aber nicht, was darin steht.': 'They are delivered by the maker of your browser, for example Apple or Google. It sees when one arrives, but not what it says.',
     'Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.': 'Notifications for reminders only arrive if you turn them on. The maker of your browser delivers them encrypted.',
+    'Eine Testnachricht ist unterwegs.': 'A test notification is on its way.', 'Eingeschaltet, aber der Test ging nicht raus.': 'Turned on, but the test could not be sent.',
     'Dein Gerät lässt keine Mitteilungen zu. Erlaube sie in den Einstellungen.': 'Your device does not allow notifications. Allow them in its settings.',
     '„{0}“ löschen?': 'Delete “{0}”?', 'Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.': 'It only disappears from the selection. What you have already logged stays.', '„{0}“ gelöscht': '“{0}” deleted',
     // Sprechen

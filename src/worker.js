@@ -344,7 +344,7 @@ async function empfiehl(ai, zeilen, en) {
 
 const eingewilligt = async (db, ich) => !!await db.prepare('SELECT 1 da FROM einwilligungen WHERE nutzer=? AND fassung=?').bind(ich, FASSUNG).first('da');
 // Was Gesundheitsdaten speichert oder weitergibt, geht nur mit Einwilligung. Lesen, Herunterladen und Löschen gehen immer
-const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push'];
+const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push', 'POST /push/test'];
 
 // Fragt die KI, soweit die Person noch etwas übrig hat (src/grenzen.js). Kein Text ins Protokoll
 const frageKi = async (env, ich, was, f, leer) => json(await Grenzen.begrenzt(env, ich, was, () => f().catch(() => { throw new Fehler(503, 'ki'); }), leer));
@@ -488,6 +488,9 @@ async function api(req, env) {
       if (!Mitteilung.gueltig(body)) return json({ fehler: 'daten' }, 400);
       await db.prepare('INSERT INTO push VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(endpoint) DO UPDATE SET nutzer=?2, sitzung=?3, p256dh=?4, auth=?5, zone=?6, offen=?7').bind(body.endpoint, ich, await hash(keks(req)), body.p256dh, body.auth, body.zone, body.offen === true ? 1 : 0, Date.now()).run();
       return json({ ok: true });
+    case 'POST /push/test':
+      if (env.BREMSE && !(await env.BREMSE.limit({ key: 'push-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
+      return json({ ok: await Mitteilung.teste(db, ich, String(body.endpoint)) });
     case 'DELETE /push':
       await db.prepare('DELETE FROM push WHERE nutzer=? AND endpoint=?').bind(ich, String(body.endpoint)).run();
       return json({ ok: true });

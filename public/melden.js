@@ -20,15 +20,20 @@ window.Melden = (() => {
       if (await Notification.requestPermission() !== 'granted') return false;
       await melde(offen); merke({ offen }); return true;
     },
+    // Schickt eine Testnachricht an dieses Gerät. true heißt: Der Zustelldienst hat sie angenommen
+    async teste() {
+      try { const a = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); return !!a && (await Konto.pushTest(a.endpoint)).ok === true; } catch (_) { return false; }
+    },
     async aus() {
       const a = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
       if (a) { await Konto.pushAus(a.endpoint); await a.unsubscribe().catch(() => {}); }
       merke(null);
     },
-    // Beim Öffnen und nach einer Reise: Anmeldung, Adresse und Zeitzone können sich geändert haben
-    async frische() {
+    // Beim Öffnen und nach einer Reise: Anmeldung, Adresse und Zeitzone können sich geändert haben.
+    // Mitteilungen bleiben stehen, solange noch etwas dran ist: Schon Entsperren mit offener App zählt als Öffnen
+    async frische(dran) {
       if (!this.an()) return;
-      try { if (gemeldet !== zone()) await melde(this.offen()); (await (await navigator.serviceWorker.ready).getNotifications()).forEach(n => n.close()); } catch (_) {}
+      try { if (gemeldet !== zone()) await melde(this.offen()); if (!dran) (await (await navigator.serviceWorker.ready).getNotifications()).forEach(n => n.close()); } catch (_) {}
     },
   };
 })();

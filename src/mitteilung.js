@@ -72,6 +72,26 @@ export function inhalt(l, offen, sprache) {
   return { titel, text: text.length > 150 ? text.slice(0, 149) + '…' : text };
 }
 
+// Verschlüsselt und schickt eine Mitteilung an ein Gerät. Liefert den Status des Zustelldienstes, 0 ohne Antwort
+async function sende(db, p, was, hol) {
+  let st = 0;
+  try {
+    const body = await verschluessle(JSON.stringify(was), p);
+    st = (await hol(p.endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000), body, headers: { authorization: await ausweis(await schluessel(db), p.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'high' } })).status;
+  } catch (e) { console.log('Mitteilung nicht gesendet', e?.name); }
+  if (st === 404 || st === 410) await db.prepare('DELETE FROM push WHERE endpoint=?').bind(p.endpoint).run(); // das Gerät will keine mehr
+  else if (st >= 300 && st !== 429 && st < 500) console.log('Mitteilung abgelehnt', st); // keine Adresse und kein Inhalt ins Protokoll
+  return st;
+}
+// Testnachricht gleich nach dem Einschalten: So fällt sofort auf, wenn das Gerät nichts anzeigt. true heißt, der Zustelldienst hat sie angenommen
+const TEST = { de: ['Es klappt', 'So sehen deine Erinnerungen aus.'], en: ['It works', 'This is what your reminders look like.'] };
+export async function teste(db, nutzer, endpoint, hol = fetch) {
+  const p = await db.prepare(`SELECT p.*, json_extract(m.data,'$.wert') sprache FROM push p LEFT JOIN eintraege m ON m.nutzer=p.nutzer AND m.path='meta/sprache' WHERE p.nutzer=? AND p.endpoint=?`).bind(nutzer, endpoint).first();
+  if (!p) return false;
+  const [titel, text] = TEST[p.sprache === 'en' ? 'en' : 'de'], st = await sende(db, p, { titel, text, art: 'test' }, hol);
+  return st >= 200 && st < 300;
+}
+
 // Läuft jede Minute. Geschrieben wird nur, wenn wirklich etwas hinausgeht
 export async function erinnere(env, jetzt = Date.now(), hol = fetch) {
   const db = env.DB;
@@ -85,14 +105,8 @@ export async function erinnere(env, jetzt = Date.now(), hol = fetch) {
     const l = neuFaellig(meta, log, jetzt, seit, p.zone); if (!l) return;
     // Erst merken, dann senden: Laufen zwei Zeitpläne zugleich, kommt sie trotzdem nur einmal
     if (!(await db.prepare('UPDATE push SET bis=? WHERE endpoint=? AND bis=?').bind(jetzt, p.endpoint, p.bis).run()).meta.changes) return;
-    let st = 0;
-    try {
-      const body = await verschluessle(JSON.stringify(inhalt(l, p.offen, p.sprache)), p);
-      st = (await hol(p.endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000), body, headers: { authorization: await ausweis(await schluessel(db), p.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '3600', urgency: 'high' } })).status;
-    } catch (e) { console.log('Mitteilung nicht gesendet', e?.name); }
-    if (st === 404 || st === 410) await db.prepare('DELETE FROM push WHERE endpoint=?').bind(p.endpoint).run(); // das Gerät will keine mehr
-    else if (!st || st === 429 || st >= 500) await db.prepare('UPDATE push SET bis=? WHERE endpoint=?').bind(p.bis, p.endpoint).run(); // in der nächsten Minute nochmal
-    else if (st >= 300) console.log('Mitteilung abgelehnt', st); // keine Adresse und kein Inhalt ins Protokoll
+    const st = await sende(db, p, inhalt(l, p.offen, p.sprache), hol);
+    if (!st || st === 429 || st >= 500) await db.prepare('UPDATE push SET bis=? WHERE endpoint=?').bind(p.bis, p.endpoint).run(); // in der nächsten Minute nochmal
   };
   await Promise.all(results.map(p => eins(p).catch(e => console.log('Mitteilung', e?.name))));
 }
