@@ -1,5 +1,5 @@
 // Das Formular zum Anmelden: an der Tür, als Ersatz hinter der Sperre des Privatmodus und zum Verbinden einer E-Mail-Adresse.
-// Welche Wege es gibt, sagt der Server. Einen Zugangscode gibt es nicht mehr (ADR-0023)
+// Welche Wege es gibt, sagt der Server. Einen Zugangscode gibt es nicht mehr (ADR-0024)
 window.Anmelden = (() => {
   const NAMEN = { google: 'Google', apple: 'Apple', email: 'E-Mail' }, E = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   // Die Zeichen von Apple und Google in ihren eigenen Farben und Formen, so verlangen es beide

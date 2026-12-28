@@ -26,4 +26,5 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0020](0020-ohne-einwilligung-nur-auf-dem-geraet.md) | Without consent entries stay on the device, the app also works without an account | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
 | [0021](0021-premium-fuer-die-ki.md) | Small amounts of AI are free, Premium lifts the limits, sold through Mollie or given as a code. Replaces 0005 once accepted | Proposed | [#3](https://github.com/trashures/symptide/issues/3) |
 | [0022](0022-coderabbit-prueft-pull-requests.md) | CodeRabbit comments on pull requests but decides nothing | Accepted |  |
-| [0023](0023-kein-zugangscode-mehr.md) | No more access code, Apple, Google and email lead into the account | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |
+| [0023](0023-webseite-zaehlt-anonym.md) | The website counts views anonymously on the server | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
+| [0024](0024-kein-zugangscode-mehr.md) | No more access code, Apple, Google and email lead into the account | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |

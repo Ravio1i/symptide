@@ -91,6 +91,12 @@ test('Bricht das Umschalten an irgendeiner Stelle ab, fehlt danach nichts', asyn
     assert.deepEqual([a.namen(), server()], [soll, richtung === 'aus' ? [] : ['log/1', 'log/2', 'log/3']], text);
   }
 });
+test('Alles löschen ohne verbundenen Weg: Das Gerät bleibt angemeldet und lädt das leere Konto', async () => {
+  const { geraet, server } = await welt(), a = geraet();
+  await a.rein('a'); await a.db.einwilligen(FASSUNG); a.db.setze('log/1', essen(1)); await ruhe(a);
+  assert.equal(await a.db.allesLoeschen(), true); assert.equal(await a.db.start(() => {}), true);
+  assert.deepEqual([a.namen(), a.db.ich().id, server()], [[], 'a', []]);
+});
 test('Lokale Einträge überstehen Abmelden und eine fremde Anmeldung', async () => {
   const { geraet, server } = await welt(), a = geraet();
   await a.rein('a'); await a.db.einwilligen(FASSUNG); a.db.setze('log/1', essen(1)); await ruhe(a); await a.db.nurLokal(); a.db.setze('log/2', essen(2));

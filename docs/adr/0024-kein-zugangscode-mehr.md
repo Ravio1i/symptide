@@ -1,4 +1,4 @@
-# ADR-0023: Symptide kennt keinen Zugangscode mehr, ins Konto führen Apple, Google und E-Mail
+# ADR-0024: Symptide kennt keinen Zugangscode mehr, ins Konto führen Apple, Google und E-Mail
 
 Status: **Vorgeschlagen** · 2026-12-28 · Issue #4
 

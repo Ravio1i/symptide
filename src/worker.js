@@ -18,7 +18,7 @@ function schema(db) {
 }
 const tabellen = db => db.batch([
   // Wer die App nutzt. unslip = 1 heißt: Einträge aus Unslip landen in diesem Konto. Namen gehören nicht ins Repo.
-  // start und die Tabelle codes stammen aus der Zeit der Zugangscodes (bis ADR-0023). Niemand liest sie mehr, sie bleiben fürs Zurückrollen
+  // start und die Tabelle codes stammen aus der Zeit der Zugangscodes (bis ADR-0024). Niemand liest sie mehr, sie bleiben fürs Zurückrollen
   'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, unslip INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS codes(nutzer TEXT PRIMARY KEY, code TEXT NOT NULL)',
