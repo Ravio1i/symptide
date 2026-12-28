@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pruefe, pruefeDiff, namensliste } from '../.github/scripts/datenschutz.mjs';
+import { pruefe, pruefeDiff } from '../.github/scripts/datenschutz.mjs';
 
 const HASH = 'a'.repeat(42) + 'B', person = n => `"x": { "name": "${n}", "co` + `de": "${HASH}" }`;
 
@@ -20,11 +20,12 @@ test('lässt Erfundenes und normalen Code durch', () => {
     assert.deepEqual(pruefe(z), [], z);
 });
 
-test('Namen kommen aus der privaten Liste, ganze Wörter, egal wie geschrieben', () => {
-  const l = namensliste({ PRIVATE_NAMEN: 'Lisa\nJörg, X' }, '/gibt/es/nicht');
-  assert.deepEqual(l, ['Lisa', 'Jörg']);
-  for (const z of ['für Lisa', 'lisa: {', 'Lisas Zugang', 'JÖRG']) assert.equal(pruefe(z, l).length, 1, z);
-  assert.deepEqual(pruefe('Elisabeth und Lisabon', l), []);
+test('sperrt echte Personen dort, wo sie im Code landen, ohne Namensliste', () => {
+  const ein = 'INSERT INTO per' + 'sonen(id, name, start) ', liste = 'NUT' + 'ZER', mail = 'ad' + 'resse';
+  for (const z of [ein + "VALUES('x', 'Erika', '-')", ein + "VALUES(?,?,?)').run('x', 'Erika', '-')", ein + "VALUES(?,?,?)').bind(id, \"Erika\", '-')",
+    `{ name: 'Erika', ${mail}: 'x@example.com' }`, `"${liste}": { "erika": {} }`, `${liste}='{"erika":{}}'`]) assert.equal(pruefe(z).length, 1, z);
+  for (const z of [ein + "VALUES('x', 'Test', '-')", ein + "VALUES(?,?,?)').run(id, 'Test', '-')", ein + "SELECT ?1, '', '-' WHERE", ein + "VALUES('…', '…', '…')",
+    `{ name: 'Test', ${mail}: 'x@example.com' }`, "{ kind: 'symptom', name: 'Kopfschmerzen' }", `const ${liste} = {};`, `"${liste}": { "a": { "name": "Test" } }`]) assert.deepEqual(pruefe(z), [], z);
 });
 
 test('nennt Datei und Zeile, nie den Wert', () => {
@@ -34,7 +35,7 @@ test('nennt Datei und Zeile, nie den Wert', () => {
 
 test('stoppt den Push, auch wenn ein späterer Commit es wieder entfernt', () => {
   const d = mkdtempSync(join(tmpdir(), 'ds-')), hier = join(d, 'repo'), wurzel = fileURLToPath(new URL('..', import.meta.url));
-  const env = { ...process.env, HOME: d, PRIVATE_NAMEN: 'Lisa', GIT_CONFIG_GLOBAL: '/dev/null', GITHUB_ACTIONS: '' };
+  const env = { ...process.env, HOME: d, GIT_CONFIG_GLOBAL: '/dev/null', GITHUB_ACTIONS: '' };
   for (const k of Object.keys(env)) if (/^GIT_(DIR|INDEX_FILE|WORK_TREE|PREFIX)$/.test(k)) delete env[k];
   const g = (...a) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...a], { cwd: hier, env, stdio: 'pipe' });
   execFileSync('git', ['init', '-q', '--bare', join(d, 'fern')], { env });
@@ -46,8 +47,8 @@ test('stoppt den Push, auch wenn ein späterer Commit es wieder entfernt', () =>
   const push = () => spawnSync('git', ['push', '-q', 'origin', 'main'], { cwd: hier, env, encoding: 'utf8' });
   writeFileSync(join(hier, 'a.txt'), 'gut\n'); g('add', '.'); g('commit', '-qm', 'eins');
   assert.equal(push().status, 0);
-  writeFileSync(join(hier, 'a.txt'), 'von Lisa\n'); g('commit', '-qam', 'zwei');
+  writeFileSync(join(hier, 'a.txt'), person('Lisa') + '\n'); g('commit', '-qam', 'zwei');
   writeFileSync(join(hier, 'a.txt'), 'gut\n'); g('commit', '-qam', 'drei');
   const p = push();
-  assert.notEqual(p.status, 0); assert.match(p.stderr, /a\.txt:1: Name aus der privaten Liste/); assert.doesNotMatch(p.stderr, /Lisa/);
+  assert.notEqual(p.status, 0); assert.match(p.stderr, /a\.txt:1: Zugangscode einer Person/); assert.doesNotMatch(p.stderr, /Lisa/);
 });

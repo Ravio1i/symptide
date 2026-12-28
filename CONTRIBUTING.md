@@ -12,9 +12,9 @@ Please never put health data, access codes or names in issues, screenshots, test
 
 ## Personal data
 
-`npm ci` sets up a check that looks for access codes, email addresses, phone numbers and secret files before every commit and push. CI runs the same check again. People in tests are called "Test" or are made up.
+`npm ci` sets up a check that looks for access codes, email addresses, phone numbers, secret files and lists of people before every commit and push. CI runs the same check again. People in tests are called "Test", anything else in a person's record is blocked.
 
-It only recognises real names with your own list on your device, one name per line in `~/.config/datenschutz/namen.txt`. That list never belongs in the repository. If the check fails, never bypass it with `--no-verify`.
+It cannot recognise a name in running text, so please keep names out of commits, issues and pull requests yourself. If the check fails, never bypass it with `--no-verify`.
 
 ## Running it locally
 
