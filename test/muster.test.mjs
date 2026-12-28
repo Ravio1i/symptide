@@ -64,3 +64,7 @@ test('Nichts davon steht in den Zeilen für die KI', () => {
   assert.match(app, /z = \[\.\.\.r\.zeilen, \.\.\.r\.ausblick\]/); assert.doesNotMatch(readFileSync(new URL('../public/rueckblick.js', import.meta.url), 'utf8'), /Muster/);
   assert.equal(app.match(/db\.empfiehl\(/g).length, 1);
 });
+test('Abgehakte Erinnerungen ändern keinen Fund', () => {
+  const l = reihe(80, i => i % 5 ? [iss(i, 9, 'Brot')] : [iss(i, 9, 'Milch'), ...(i % 25 ? [s(i, 13, 'Blähbauch')] : [])]), haken = reihe(120, i => i % 3 ? [] : [{ t: um(i, 10), kind: 'erledigt', name: 'Wasser trinken' }]);
+  assert.deepEqual(suche([...l, ...haken]), suche(l)); assert.equal(M.seit([...l, ...haken], H, []), M.seit(l, H, []));
+});

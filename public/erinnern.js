@@ -40,7 +40,9 @@ globalThis.Erinnern = (() => {
       return h.fertig || h.bis && new Date(h.bis) > jetzt ? [] : [{ ...x, seit: h.bis ? new Date(h.bis) : x.wann }];
     }).sort((a, b) => a.wann - b.wann);
   }
+  // Was in meta/erinnern steht, sobald x aus faellig abgehakt ist. null löscht eine einmalige, sonst gilt es nur für diese Uhrzeit
+  const abgehakt = (x, jetzt = new Date()) => x.am ? null : { heute: { tag: Z.tag(jetzt), um: x.um, fertig: true, aus: null, bis: null } };
   // „Später“ heißt in einer Stunde, aber noch heute
   const spaeter = (jetzt = new Date()) => new Date(Math.min(+jetzt + 36e5, am(Z.tag(jetzt), '23:59')));
-  return { liste, zeiten, schon, faellig, spaeter };
+  return { liste, zeiten, schon, faellig, abgehakt, spaeter };
 })();
