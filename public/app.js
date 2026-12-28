@@ -233,6 +233,11 @@ function halte(el, y, bilder = 3) {
 let mahnStand = '';
 const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
 // Der Kopf der Karte öffnet den Eintrag dazu, der Stift die Erinnerung selbst
+// Der Rückblick meldet sich von selbst, einmal und leise: am ersten Tag eines neuen Zyklus oder nach sieben Tagen mit Einträgen.
+// Gemerkt wird nur auf diesem Gerät, wann die Karte zuletzt angetippt oder weggelegt wurde. Eine Mitteilung gibt es dafür nie
+const RUECK_DA = 'tide-rueck', rueckZuletzt = () => { try { return localStorage.getItem(RUECK_DA) || ''; } catch (_) { return ''; } }, merkeRueck = () => { try { localStorage.setItem(RUECK_DA, heute()); } catch (_) {} };
+const rueckAngebot = () => { const a = Rueckblick.anbieten(log(), perioden(), heute(), rueckZuletzt()); return a === 'zyklus' && !(mitZyklus() && !lauf()) ? null : a; };
+const rueckKarte = () => { const a = rueckAngebot(); return a ? `<div class="card mahn" role="group" aria-label="${T`Rückblick`}"><div class="mkopf"><button type="button" class="mauf" data-rueckan="${a}"><b>${a === 'zyklus' ? T`Ein neuer Zyklus beginnt. Magst du auf den letzten schauen?` : T`Sieben Tage mit Einträgen. Magst du zurückschauen?`}</b>${icon('re')}</button></div><div class="reihe"><button type="button" class="c on" data-rueckan="${a}">${T`Rückblick ansehen`}</button><button type="button" class="c" data-rueckweg>${T`Jetzt nicht`}</button></div></div>` : ''; };
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" ${Erinnern.istEintrag(x) ? 'data-mahn' : 'data-genommen'}="${E(x.id)}">${Erinnern.istEintrag(x) ? T`Eintragen` : x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
 const frische = () => Melden.frische(Erinnern.faellig(meta('erinnern'), log()).length > 0);
 const dran = id => Erinnern.faellig(meta('erinnern'), log()).find(x => x.id === id);
@@ -284,7 +289,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -971,10 +976,16 @@ const warnNamen = () => lauf() ? G.SYMPTOME.filter(warntBei) : [];
 const symChip = k => { const n = k.slice(1), an = B.mehr.some(x => x.name === n && x.side === k[0]); return `<button type="button" class="c${an ? ' on' : ''}" data-sym="${E(k)}"${eigene(k[0]).includes(n) ? ` data-eig="${E(k)}"` : ''} aria-pressed="${an}">${E(nenne(n))}</button>`; };
 const alleKopf = titel => `<div class="feldkopf"><span class="lab" id="symlab">${titel}</span><button type="button" class="link" data-alle aria-expanded="${!!B.alle}">${B.alle ? T`Weniger` : T`Alle`}</button></div>`;
 const perChip = () => `<span id="perchip">${zyklusChips()}</span>`;
+// Die letzten ein, zwei Mittel mit Dosis stehen als Chips bei den häufigen Symptomen: antippen, eintragen
+const mittelAn = m => B.dazu?.med?.name === m.name && (B.dazu.med.dose || '') === m.dose;
+const mittelChips = () => versteckt('med') || B.id ? '' : D.letzteMittel(log()).map((m, i) => `<button type="button" class="c${mittelAn(m) ? ' on' : ''}" data-mittel="${i}" aria-pressed="${mittelAn(m)}">${icon('med')}${E([m.name, m.dose].filter(Boolean).join(' '))}</button>`).join('');
+// „Wie gestern“ füllt den leeren Entwurf mit Stimmung, Symptomen und Mittel von gestern. Eingetragen wird erst mit dem Knopf unten
+const gesternText = g => [...(g.stim ? [T(D.stimmen[g.stim - 1][0])] : []), ...g.mehr.map(x => nenne(x.name)), ...(g.med ? [[g.med.name, g.med.dose].filter(Boolean).join(' ')] : [])].join(', ');
+const wieGestern = () => { const g = !B.id && !B.stim && !B.mehr.length && !Object.keys(B.dazu || {}).length && !B.periode && Z.tag(B.t) === heute() && D.wieTag(log(), Z.plus(heute(), -1)); return g ? `<button type="button" class="c gestern" data-wiegestern><b>${T`Wie gestern`}</b><span>${E(gesternText(g))}</span></button>` : ''; };
 function startSeite() {
   const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k)), arten = ANDERE.filter(k => !versteckt(k) || B.dazu?.[k]);
-  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
-  return stimmReihe(true) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
+  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
+  return wieGestern() + stimmReihe(true) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
     + (arten.length ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}</div></div>` : '');
 }
 function auswahl() {
@@ -1483,7 +1494,7 @@ function rueckBlatt(art = R?.art || 'woche') {
   const r = rueckDaten(), b = r.bild, z = R.z = [...r.zeilen, ...r.ausblick], woche = art === 'woche', fehlt = 3 - r.aktiv;
   const wahl = v ? `<div class="seg" role="group" aria-label="${T`Zeitraum`}">${[['woche', T`7 Tage`], ['zyklus', T`Dieser Zyklus`]].map(([k, t]) => `<button type="button" data-rueck="${k}" aria-pressed="${art === k}"${art === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : '';
   const satz = r.wenig ? fehlt === 1 ? T`Noch ein Tag mit Einträgen bis zum Rückblick` : T`Noch ${fehlt} Tage mit Einträgen bis zum Rückblick` : b.stimmung ? T`Stimmung im Schnitt ${stimmen()[b.stimmung - 1]}` : b.symptome.length ? T`Am häufigsten: ${E(nenne(b.symptome[0].name))}` : T`Keine Symptome eingetragen`;
-  const trend = r.wenig || b.trend === null ? '' : { 1: T`Besser als in der Woche davor.`, 0: T`Ähnlich wie in der Woche davor.`, '-1': T`Niedriger als in der Woche davor.` }[b.trend] + ' ';
+  const trend = r.wenig || b.trend === null ? '' : (b.trend && b.davor !== b.stimmung ? T`In der Woche davor im Schnitt ${stimmen()[b.davor - 1]}.` : T`Ähnlich wie in der Woche davor.`) + ' ';
   const kopf = `<div class="gr rkopf"><div><p class="rsatz">${satz}</p>${r.wenig ? '' : `<p class="cap">${trend}${T`Einträge an ${r.aktiv} von ${r.n} Tagen.`}</p>`}</div>${r.wenig ? '' : rueckWelle(b, woche) + `<p class="cap">${T`Je höher die Welle, desto heftiger der Tag.`}</p>`}</div>`;
   // Hilfe steht gleich unter dem Kopf, nicht erst nach allen Zahlen. Der Hinweis zur Stimmung ist immer der letzte
   const rat = r.hinweise.map((x, i) => `<div class="card infos rat">${E(x)}</div>${b.tief && i === r.hinweise.length - 1 ? HILFE.filter(h => h[0].startsWith('0800')).map(hilfeReihe).join('') : ''}`).join('');
@@ -1817,6 +1828,16 @@ addEventListener('click', async ev => {
   else if (d.periode) { B.periode = B.periode ? null : d.periode; k.classList.toggle('on', !!B.periode); k.setAttribute('aria-pressed', !!B.periode); stelleFuss(); }
   else if ('termin' in d) { terminBlatt(d.termin); $(`.rueck [data-termin=${terminSpanne}]`)?.focus({ preventScroll: true }); }
   else if ('drucken' in d) druckeTermin();
+  else if (d.rueckan) { merkeRueck(); R = null; rueckBlatt(d.rueckan === 'zyklus' ? 'zyklus' : 'woche'); }
+  else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
+  else if (d.mittel) {
+    const m = D.letzteMittel(log())[+d.mittel], an = m && !mittelAn(m), { med: _, ...rest } = B.dazu || {};
+    if (m) { B.dazu = an ? { ...rest, med: { ...LEER(), name: m.name, dose: m.dose } } : rest; zeigeBlatt(`[data-mittel="${d.mittel}"]`); }
+  }
+  else if ('wiegestern' in d) {
+    const g = D.wieTag(log(), Z.plus(heute(), -1));
+    if (g) { B.stim = g.stim; B.mehr = g.mehr.filter(x => !versteckt(x.side + x.name)); if (g.med && !versteckt('med')) B.dazu = { ...B.dazu, med: { ...LEER(), name: g.med.name, dose: g.med.dose } }; zeigeBlatt('[data-ok]'); }
+  }
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
@@ -2022,9 +2043,12 @@ async function anfang() {
   if (hinweis && S.da) toast(hinweis);
   if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf();
   ausMitteilung();
+  if (S.kurz && S.da && !Schloss.zu() && !blatt.open && (db.lokal() || db.ich().einwilligung !== false)) { S.kurz = false; neuerEintrag(); }
 }
 // Kommt aus sw.js, wenn jemand auf eine Mitteilung tippt: als Anker bei einer neuen Seite, als Nachricht bei einer offenen
 if (location.hash === '#erinnerung') { S.push = true; history.replaceState(null, '', '/' + location.search); }
+// Kurzbefehl am App-Symbol (manifest.webmanifest, shortcuts): öffnet gleich das Blatt zum Eintragen
+if (location.hash === '#eintragen') { S.kurz = true; history.replaceState(null, '', '/' + location.search); }
 S.tab = tabAusAnker();
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'erinnerung') { S.push = true; ausMitteilung(); } });
 anfang();
