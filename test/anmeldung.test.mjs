@@ -97,6 +97,13 @@ test('Dieselbe bestätigte Adresse führt immer zum selben Konto, eine unbestät
   // Die Kennung zählt zuerst: Eine neue Adresse bei Google ändert nichts am Konto
   assert.equal(await wer((await ueber('google', { email: ANDERE })).s), await wer(g.s));
 });
+test('Egal in welcher Reihenfolge: Mail, Google und Apple mit derselben Adresse ergeben ein Konto', async () => {
+  for (const folge of [['email', 'google', 'apple'], ['email', 'apple', 'google'], ['google', 'email', 'apple'], ['google', 'apple', 'email'], ['apple', 'email', 'google'], ['apple', 'google', 'email']]) {
+    const { perMail, ueber, wer, sql } = await aufbau(), konten = new Set();
+    for (const n of folge) konten.add(await wer((n === 'email' ? await perMail(MAIL) : await ueber(n)).s));
+    assert.deepEqual([konten.size, sql('SELECT * FROM personen').length, sql('SELECT * FROM wege').length], [1, 1, 3], folge.join());
+  }
+});
 test('Gefälschte oder fremde Antworten melden nicht an', async () => {
   const { ueber, sql } = await aufbau();
   for (const [inhalt, k] of [[{}, { key: fremd.privateKey }], [{ aud: 'andere' }], [{ iss: 'https://boese.example' }], [{ nonce: 'x' }], [{ exp: 1 }], [{ sub: '' }], [{}, { keksWeg: true }]]) {
@@ -131,6 +138,14 @@ test('Wer noch keinen Weg verbunden hat, erfährt es, aber nur, wenn es hier wel
   const { env, alt, ruf, ueber } = await aufbau({ offen: false }), s = await alt(), ohne = async () => (await ruf('GET /all', null, { s })).o.ich.ohneWeg;
   assert.equal(await ohne(), true); await ueber('google', {}, { s }); assert.equal(await ohne(), undefined);
   env.DB.roh.exec('DELETE FROM wege'); delete env.AUTH_SECRET; assert.equal(await ohne(), undefined);
+});
+test('Alle Einträge löschen sperrt niemanden aus, der noch keinen Weg verbunden hat', async () => {
+  const { alt, ruf, ueber, sql } = await aufbau({ offen: false }), s = await alt(), alles = () => ruf('POST /loeschen', { sicher: 'ja' }, { s });
+  await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: 1 }, { s }); assert.equal((await ruf('PUT /doc', { path: 'log/a', data: { kind: 'essen' } }, { s })).st, 200);
+  const r = await alles(); assert.deepEqual([r.st, r.o.bleibt, r.s, sql('SELECT * FROM eintraege').length], [200, true, undefined, 0]);
+  assert.equal((await ruf('GET /all', null, { s })).st, 200);
+  await ueber('google', {}, { s }); const r2 = await alles(); assert.deepEqual([r2.o.bleibt, r2.s], [undefined, '']);
+  assert.equal((await ruf('GET /all', null, { s })).st, 401);
 });
 test('Wer aus personen gelöscht ist, kommt auch über verbundene Wege nicht mehr hinein', async () => {
   const { env, alt, ueber } = await aufbau({ offen: false }), s = await alt();

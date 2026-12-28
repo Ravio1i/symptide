@@ -43,6 +43,7 @@ test('Andere Geräte lassen sich abmelden', async () => {
 });
 test('Alles löschen trifft nur die eigene Person und braucht die Bestätigung', async () => {
   const a = env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='erste'").get().n, s = await rein('zweite');
+  env.DB.roh.prepare("INSERT INTO wege VALUES('google','g','zweite',NULL)").run();
   await ruf('PUT /doc', { path: 'log/f', data: { kind: 'essen' } }, { s });
   assert.equal((await ruf('POST /loeschen', {}, { s })).st, 400);
   assert.equal((await ruf('POST /loeschen', { sicher: 'ja' }, { s })).st, 200);

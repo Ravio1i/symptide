@@ -1458,8 +1458,9 @@ async function ladeWege() {
   try { [kWege, kAnbieter] = await Promise.all([db.wege(), Anmelden.anbieter().then(x => x || {})]); } catch (_) { return; }
   if (blatt.open && !B && kSeite === 'zugang' && !blatt.querySelector('[data-sicher]')) { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
 }
-// Ohne verbundenen Weg führt nach dem Abmelden höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht
-const ohneWeg = () => kWege ? !kWege.wege.length && Object.keys(Anmelden.NAMEN).some(n => kAnbieter[n]) : !!db.ich().ohneWeg;
+// Ohne verbundenen Weg führt nach dem Abmelden höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
+// Ob es hier überhaupt Wege gibt, sagt auch der Server: kAnbieter ist leer, wenn die Abfrage scheiterte
+const ohneWeg = () => kWege?.wege.length ? false : !!db.ich().ohneWeg || !!kWege && Object.keys(Anmelden.NAMEN).some(n => kAnbieter[n]);
 const wegeBlock = block => {
   const l = kWege ? ['google', 'apple', 'email'].filter(n => kAnbieter[n] || kWege.wege.includes(n)) : [];
   return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
@@ -1746,7 +1747,7 @@ addEventListener('click', async ev => {
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
   else if ('andere' in d) { if (sicher(k, T`Wirklich abmelden? Nochmal tippen`)) versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`); }
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
-  else if ('alles' in d) { if (sicher(k, T`Wirklich alles löschen? Nochmal tippen`)) versuch(k, async () => { await db.allesLoeschen(); tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
+  else if ('alles' in d) { if (sicher(k, T`Wirklich alles löschen? Nochmal tippen`)) versuch(k, async () => { if (await db.allesLoeschen()) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`); }
   else if ('kontoweg' in d) { if (sicher(k, T`Konto wirklich löschen? Nochmal tippen`)) versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`); }
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein

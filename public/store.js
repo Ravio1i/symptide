@@ -203,7 +203,8 @@ window.Konto = (() => {
       return sync();
     },
     async kontoLoeschen() { await ruf('POST', '/konto/loeschen', { sicher: 'ja' }); leere(); },
-    async allesLoeschen() { if (ich) await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },
+    // true, wenn die Anmeldung bestehen bleibt, weil sonst kein Weg zurück ins Konto führt
+    async allesLoeschen() { const r = ich && await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); return !!r?.bleibt; },
     sicherung: async () => ({ person: ich?.id, datum: new Date().toISOString(), docs: lokal ? docs : (await ruf('GET', '/all?alles', null, 60000)).docs }),
   };
 })();

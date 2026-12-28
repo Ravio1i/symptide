@@ -520,11 +520,14 @@ async function api(req, env) {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Premium.kontoWeg(db, ich), ...Grenzen.kontoWeg(db, ich), ...Geschenk.kontoWeg(db, ich), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
       return json({ ok: true }, 200, setzeKeks('', 0));
-    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Verbundene Wege gelten weiter
-    case 'POST /loeschen':
+    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Verbundene Wege gelten weiter.
+    // Ohne verbundenen Weg bleiben Anmeldung und Passkeys, sonst käme niemand mehr in das Konto, das ja bleiben soll
+    case 'POST /loeschen': {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.batch(['eintraege', 'passkeys', 'push', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
-      return json({ ok: true }, 200, setzeKeks('', 0));
+      const bleibt = !(await liste(db, ich)).wege.length;
+      await db.batch(['eintraege', 'push', ...(bleibt ? [] : ['passkeys', 'sitzungen'])].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)));
+      return bleibt ? json({ ok: true, bleibt }) : json({ ok: true }, 200, setzeKeks('', 0));
+    }
     case 'POST /logout':
       await db.batch([db.prepare('DELETE FROM sitzungen WHERE id=?').bind(await hash(keks(req))), pushAufraeumen(db)]);
       return json({ ok: true }, 200, setzeKeks('', 0));
