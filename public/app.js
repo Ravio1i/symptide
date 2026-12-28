@@ -236,18 +236,22 @@ const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
 // und erst, wenn die App steht. Gemerkt sind nur Kennzahlen der bekannten Funde, keine Wörter aus den Einträgen
 const MUSTER_DA = 'tide-muster', musterGemerkt = () => { try { return JSON.parse(localStorage.getItem(MUSTER_DA)); } catch (_) { return null; } }, merkeMuster = x => { try { localStorage.setItem(MUSTER_DA, JSON.stringify(x)); } catch (_) {} };
 let musterNeu = null;
+// Ein wartender Fund gilt nur für die Person und die Sprache, in der er gefunden wurde
+const musterOffen = () => { if (musterNeu && (musterNeu.stand.wer !== (db.ich().id || '') || musterNeu.stand.sprache !== Sprachen.ist())) musterNeu = null; return musterNeu; };
+const vergissMuster = () => { musterNeu = null; try { localStorage.removeItem(MUSTER_DA); } catch (_) {} };
 function pruefeMuster() {
   const g = musterGemerkt(), wer = db.ich().id || '';
-  if (!S.da || Schloss.zu() || musterNeu || g?.tag === heute() && g.wer === wer && g.sprache === Sprachen.ist()) return;
+  if (!S.da || Schloss.zu() || musterOffen() || g?.tag === heute() && g.wer === wer && g.sprache === Sprachen.ist()) return;
   setTimeout(() => {
-    if (Schloss.zu() || blatt.open) return;
+    // Ist gerade ein Blatt offen, kommt die Prüfung nach dessen Schließen wieder
+    if (!S.da || Schloss.zu() || blatt.open || musterOffen()) return;
     const k = musterKey(); if (!gleich(musterStand, k)) { musterListe = Muster(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); musterStand = k; }
     const alt = musterGemerkt(), r = Muster.neu(musterListe, alt?.wer === wer ? alt : null, Sprachen.ist()), stand = { ...r.kennt, tag: heute(), wer };
-    // Bis zum Tipp auf die Karte bleibt der Fund neu, nur der Tag ist gemerkt
-    if (r.neu) { musterNeu = { fund: r.neu, stand }; merkeMuster({ ...alt, tag: heute() }); if (S.tab === 'zeit' && !blatt.open) zeitstrahl(); } else merkeMuster(stand);
+    // Bis zum Tipp auf die Karte ist nichts gemerkt: Nach einem Neuladen steht sie wieder da
+    if (r.neu) { musterNeu = { fund: r.neu, stand }; if (S.tab === 'zeit' && !blatt.open) zeitstrahl(); } else merkeMuster(stand);
   }, 1500);
 }
-const musterKarte = () => { const x = musterNeu?.fund; return x ? `<div class="card mahn" role="group" aria-label="${T`Neu aufgefallen`}"><div class="mkopf"><button type="button" class="mauf" data-musteran><b><span class="lab">${T`Neu aufgefallen`}</span> ${E(x.was)} ${E(x.wann)}</b>${icon('re')}</button></div><p class="cap">${T`Fällt oft zusammen. Muss nicht die Ursache sein.`}${x.med ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p><div class="reihe"><button type="button" class="c on" data-musteran>${T`Im Rückblick ansehen`}</button><button type="button" class="c" data-musterweg>${T`Jetzt nicht`}</button></div></div>` : ''; };
+const musterKarte = () => { const x = musterOffen()?.fund; return x ? `<div class="card mahn" role="group" aria-label="${T`Neu aufgefallen`}"><div class="mkopf"><button type="button" class="mauf" data-musteran><b><span class="lab">${T`Neu aufgefallen`}</span> ${E(x.was)} ${E(x.wann)}</b>${icon('re')}</button></div><p class="cap">${T`Fällt oft zusammen. Muss nicht die Ursache sein.`}${x.med ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p><div class="reihe"><button type="button" class="c on" data-musteran>${T`Im Rückblick ansehen`}</button><button type="button" class="c" data-musterweg>${T`Jetzt nicht`}</button></div></div>` : ''; };
 // Der Kopf der Karte öffnet den Eintrag dazu, der Stift die Erinnerung selbst
 // Der Rückblick meldet sich von selbst, einmal und leise: am ersten Tag eines neuen Zyklus oder nach sieben Tagen mit Einträgen.
 // Gemerkt wird nur auf diesem Gerät, wann die Karte zuletzt angetippt oder weggelegt wurde. Eine Mitteilung gibt es dafür nie
@@ -291,11 +295,15 @@ function trageNach(id) {
 // Gesperrt oder noch nicht angemeldet bleibt der Wunsch bestehen, ein offenes Blatt geht vor
 function ausMitteilung() {
   if (!S.push || !S.da || Schloss.zu() || !db.lokal() && db.ich().einwilligung === false) return;
-  const haken = S.push === 'erledigt'; S.push = false; if (blatt.open || rede || Fahrt.offen()) return;
+  // Ein Haken aus der Mitteilung wartet, bis das offene Blatt zu ist. Der bloße Wunsch, die Karten zu sehen, verfällt
+  const haken = typeof S.push === 'object' ? S.push : null; if (blatt.open || rede || Fahrt.offen()) { if (!haken) S.push = false; return; }
+  S.push = false;
   if (S.tab !== 'zeit') { S.tab = 'zeit'; app.innerHTML = ''; male(); }
+  // „Erledigt“ aus der Mitteilung hakt nur genau die Erinnerung ab, zu der die Mitteilung kam: dieselbe Kennung,
+  // Uhrzeit und derselbe Tag. Passt es nicht mehr, etwa weil inzwischen die nächste Uhrzeit dran ist, stehen die Karten da
+  const x = haken && dran(haken.id);
+  if (x && x.um === haken.um && Z.tag(x.wann) === haken.tag && !Erinnern.istEintrag(x)) return beantworte(x.id, 'genommen');
   const l = Erinnern.faellig(meta('erinnern'), log()); if (l.length === 1 && Erinnern.istEintrag(l[0])) oeffneMahn(l[0].id);
-  // „Erledigt“ aus der Mitteilung hakt nur ab, wenn eindeutig ist, was gemeint war. Sonst stehen die Karten da
-  else if (haken && l.length === 1) beantworte(l[0].id, 'genommen');
 }
 // Voller Speicher ohne Konto: Das Neueste ginge beim Schließen verloren. Das steht über dem Zeitstrahl, solange es so ist, mit den zwei Wegen heraus
 const vollInnen = () => !db.voll() ? '' : `<p class="body">${T`Der Speicher dieses Browsers ist voll. Was du jetzt einträgst, geht verloren, sobald du Symptide schließt.`}</p><p class="cap">${T`Lade deine Daten herunter, oder speichere sie in den Einstellungen über Geräte hinweg.`}</p><div class="reihe"><button type="button" class="c" data-sichern>${T`Daten herunterladen`}</button><button type="button" class="c" data-konto>${T`Einstellungen`}</button></div>`;
@@ -758,7 +766,7 @@ function oeffne(titel, rechts, innen, fuss, vorn = '') {
   else if (war && war !== name()) { $('.binnen').classList.add(rueckwaerts ? 'zurueckrein' : 'rein'); $('#titel').focus({ preventScroll: true }); }
 }
 const zu = () => { profil = false; if (blatt.open) blatt.close(); };
-blatt.addEventListener('close', () => { blattRaus(); profil = false; kRoll = 0; nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
+blatt.addEventListener('close', () => { blattRaus(); setTimeout(() => { if (S.push) ausMitteilung(); pruefeMuster(); }); profil = false; kRoll = 0; nachfrage.close(); ohrZu(); const ton = B?.ton, offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
 
 const radio = (name, wert, an, text = wert, kl = 'c') => `<label class="${kl}"><input type="radio" name="${name}" value="${E(wert)}"${an ? ' checked' : ''}>${text}</label>`;
 const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend class="lab">${titel}</legend><div class="${kl}">${innen}</div></fieldset>`;
@@ -1849,8 +1857,8 @@ addEventListener('click', async ev => {
   else if ('drucken' in d) druckeTermin();
   else if (d.rueckan) { merkeRueck(); R = null; rueckBlatt(d.rueckan === 'zyklus' ? 'zyklus' : 'woche'); }
   else if ('musteran' in d || 'musterweg' in d) {
-    const auf = 'musteran' in d; if (musterNeu) merkeMuster(musterNeu.stand); musterNeu = null;
-    if (auf) { R = null; rueckBlatt('woche'); } else { zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
+    const auf = 'musteran' in d; if (musterOffen()) merkeMuster(musterNeu.stand); musterNeu = null; zeitstrahl();
+    if (auf) { R = null; rueckBlatt('woche'); } else $('[data-neu]')?.focus({ preventScroll: true });
   }
   else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if (d.mittel) {
@@ -1940,8 +1948,8 @@ addEventListener('click', async ev => {
   else if ('einbau' in d) { einbau.prompt(); einbau = null; zu(); }
   else if ('andere' in d) erstFragen(T`Andere Geräte abmelden?`, T`Du musst dich dort neu anmelden. Auch alle Passkeys werden entfernt.`, T`Andere Geräte abmelden`, () => versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`));
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
-  else if ('alles' in d) erstFragen(T`Alle Einträge löschen?`, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen.` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen.`, T`Alle Einträge löschen`, () => versuch(k, async () => { if (await db.allesLoeschen()) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`), true);
-  else if ('kontoweg' in d) erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true);
+  else if ('alles' in d) erstFragen(T`Alle Einträge löschen?`, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen.` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen.`, T`Alle Einträge löschen`, () => versuch(k, async () => { const da = await db.allesLoeschen(); vergissMuster(); if (da) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`), true);
+  else if ('kontoweg' in d) erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); vergissMuster(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true);
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein
     try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) { S.halb = db.lokal(); throw e; } S.will = false; male(); kontoBlatt('anmelden'); return $('#titel').focus(); }
@@ -2069,11 +2077,15 @@ async function anfang() {
   if (S.kurz && S.da && !Schloss.zu() && !blatt.open && (db.lokal() || db.ich().einwilligung !== false)) { S.kurz = false; neuerEintrag(); }
 }
 // Kommt aus sw.js, wenn jemand auf eine Mitteilung tippt: als Anker bei einer neuen Seite, als Nachricht bei einer offenen
-if (location.hash === '#erinnerung' || location.hash === '#erledigt') { S.push = location.hash === '#erledigt' ? 'erledigt' : true; history.replaceState(null, '', '/' + location.search); }
+// Eine Adresse kann jede fremde Seite verlinken, darum öffnet der Anker nur die Karten. Abhaken kann allein die Nachricht von sw.js
+if (location.hash === '#erinnerung') { S.push = true; history.replaceState(null, '', '/' + location.search); }
 // Kurzbefehl am App-Symbol (manifest.webmanifest, shortcuts): öffnet gleich das Blatt zum Eintragen
 if (location.hash === '#eintragen') { S.kurz = true; history.replaceState(null, '', '/' + location.search); }
 S.tab = tabAusAnker();
-navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'erinnerung' || e.data === 'erledigt') { S.push = e.data === 'erledigt' ? 'erledigt' : true; ausMitteilung(); } });
+navigator.serviceWorker?.addEventListener('message', e => {
+  const d = e.data, haken = d?.art === 'erledigt' && typeof d.id === 'string' && typeof d.um === 'string' && typeof d.tag === 'string';
+  if (d === 'erinnerung' || haken) { S.push = haken ? { id: d.id, um: d.um, tag: d.tag } : true; ausMitteilung(); }
+});
 anfang();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 

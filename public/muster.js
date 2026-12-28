@@ -7,11 +7,15 @@
 globalThis.Muster = (() => {
   // Was ist seit dem letzten Mal dazugekommen? Gemerkt werden nur kurze Kennzahlen, keine Wörter aus den Einträgen.
   // Beim ersten Mal und nach einem Wechsel der Sprache gilt alles als bekannt: Sonst wäre plötzlich alles „neu“.
-  // Ergebnis: { neu: der deutlichste neue Fund oder null, kennt: was ab jetzt als bekannt gilt }
-  const kurz = x => { let h = 2166136261; for (const c of x.was + '|' + x.wann) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
+  // Ergebnis: { neu: der deutlichste neue Fund oder null, kennt: was gilt, sobald dieser Fund gezeigt und beantwortet ist }.
+  // Bekannt bleibt, was einmal bekannt war, auch wenn es zwischendurch aus der Liste fällt. Ein zweiter neuer Fund
+  // gilt erst als bekannt, wenn er selbst eine Karte hatte
+  const kurz = x => { let h = 2166136261; for (const c of x.was + '|' + x.wann) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); }, MERKE = 400;
   function neu(liste, gemerkt, sprache) {
-    const kennt = liste.map(kurz), alt = gemerkt && gemerkt.sprache === sprache && Array.isArray(gemerkt.kennt) ? new Set(gemerkt.kennt) : null;
-    return { neu: alt && liste.find(x => !alt.has(kurz(x))) || null, kennt: { sprache, kennt } };
+    const alt = gemerkt && gemerkt.sprache === sprache && Array.isArray(gemerkt.kennt) ? gemerkt.kennt.filter(x => typeof x === 'string') : null;
+    if (!alt) return { neu: null, kennt: { sprache, kennt: liste.map(kurz).slice(0, MERKE) } };
+    const fund = liste.find(x => !alt.includes(kurz(x))) || null;
+    return { neu: fund, kennt: { sprache, kennt: [...alt, ...(fund ? [kurz(fund)] : [])].slice(-MERKE) } };
   }
   const Z = globalThis.Zyklus, TAGE = 180, STUNDE = 36e5;
   const MIN_X = 6, MIN = 5, WOCHEN = 3; // Tage mit Auslöser, Tage mit beidem, verschiedene Wochen damit
