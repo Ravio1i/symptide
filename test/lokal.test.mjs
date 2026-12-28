@@ -60,6 +60,16 @@ test('Anmelden allein überträgt nichts, erst die Einwilligung. Was der Server 
   await a.db.einwilligen(FASSUNG); await ruhe(a);
   assert.deepEqual([server(), a.namen(), a.db.lokal()], [['log/a', 'log/b'], ['Test 1', 'Test 2'], false]);
 });
+test('Lokal angemeldet bleibt angemeldet: Konto und spätere Einträge sind nach dem Neuladen noch da, der Server bekommt nichts', async () => {
+  const { geraet, server } = await welt(), a = geraet();
+  a.db.ohneKonto(); a.db.setze('log/1', essen(1)); await a.melde('a'); a.db.setze('log/2', essen(2)); await a.db.sync();
+  a.oeffne(); await a.db.start(() => assert.fail('abgemeldet')); await a.db.sync();
+  assert.deepEqual([a.db.ich().id, a.db.lokal(), a.namen(), server()], ['a', true, ['Test 1', 'Test 2'], []]);
+});
+test('Auch die Anmeldung mit Passkey setzt sofort das Konto', () => {
+  const drin = quelle.match(/const drin = async r => \{[\s\S]*?return anders; \};/)[0];
+  assert.match(drin, /ich \?\?= \{ id: r\.ich \}; merke\(ICH, ich\);/); assert.match(quelle, /return drin\(await ruf\('POST', '\/login'/);
+});
 test('Ausschalten holt alles auf das Gerät und leert den Server, andere Geräte behalten ihren Stand', async () => {
   const { env, sql, geraet, server } = await welt(), a = geraet(), b = geraet(), viele = 5100;
   await a.rein('a'); await a.db.einwilligen(FASSUNG);

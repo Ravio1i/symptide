@@ -44,3 +44,13 @@ test('Trennen, Löschen und andere Geräte abmelden laufen erst nach dem Ja im B
   for (const f of ['allesLoeschen', 'kontoLoeschen']) assert.match(js, new RegExp(`db\\.${f}\\(\\).*\\), true\\);`), f); // endgültig: Der auffällige Knopf bricht ab
   assert.match(js, /else if \('ja' in d\) \{ nachfrage\.close\(\); jaTun\(\); \}/);
 });
+test('Ohne Konto steht oben Anmelden, den Schalter zum Speichern über Geräte hinweg gibt es erst mit Konto', () => {
+  assert.match(js, /\$\{konto \? '' : block\(ez\('data-konto="anmelden"', T`Anmelden`/);
+  assert.match(kat('Sicherheit und Daten'), /^\(konto \? schalter\('data-abgleich'/);
+  const verb = js.match(/function verbindeSeite\(\) \{[\s\S]*?\n\}/)[0]; assert.match(verb, /art === 'fremd' \? `<button type="button" class="btn" data-konto="anmelden">/);
+});
+test('Anmelden im Profil willigt nicht ein, sondern fragt danach und lässt lokal bleiben', () => {
+  const an = js.match(/if \(seite === 'anmelden'\) \{[\s\S]*?\n  \}/)[0]; assert.match(an, /S\.will = 'neu'; zu\(\); await drin\(\)/); assert.doesNotMatch(an, /einwilligen\(/);
+  assert.equal(js.split('db.einwilligen(').length, 2); assert.match(js, /'einwilligen' in d\) versuch\(k, async \(\) => \{[^}]*?await db\.einwilligen\(FASSUNG\)/);
+  assert.match(js, /data-willnicht>\$\{T`Nur auf diesem Gerät speichern`\}/);
+});

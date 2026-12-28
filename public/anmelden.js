@@ -20,7 +20,7 @@ window.Anmelden = (() => {
   // Was in ?login= steht, wenn Google oder Apple zurückschicken
   const meldung = grund => ({
     verbunden: T`Verbunden`, vergeben: T`Damit ist schon ein anderes Konto verbunden.`, 'schon-da': T`Davon ist schon eines verbunden. Trenne es erst.`,
-    'kein-konto': T`Dazu gibt es noch kein Konto. Hast du einen Zugangscode, melde dich damit an und verbinde den Weg in den Einstellungen. Sonst kannst du ohne Konto starten.`, 'zu-oft': T`Zu viele Versuche. Probier es später nochmal.`, fehler: T`Die Anmeldung hat nicht geklappt.`,
+    'kein-konto': Konto.lokal() ? T`Dazu gibt es noch kein Konto. Du kannst ohne Konto auf diesem Gerät weitermachen.` : T`Dazu gibt es noch kein Konto. Hast du einen Zugangscode, melde dich damit an und verbinde den Weg in den Einstellungen. Sonst kannst du ohne Konto starten.`, 'zu-oft': T`Zu viele Versuche. Probier es später nochmal.`, fehler: T`Die Anmeldung hat nicht geklappt.`,
   })[grund];
   const fehlerText = e => !e.status ? T`Keine Verbindung.` : ({
     code: T`Der Code stimmt nicht.`, adresse: T`Das ist keine E-Mail-Adresse.`, mail: T`Die Mail ließ sich gerade nicht verschicken. Versuch es gleich nochmal.`, passkey: T`Diesen Passkey kenne ich nicht. Nimm einen anderen Weg.`,

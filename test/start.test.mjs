@@ -30,7 +30,7 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
   try {
     let n = 0;
     const wege = async (w, mehr) => {
-      globalThis.Konto = { anbieter: async () => w }; await import('../public/anmelden.js?' + n++);
+      globalThis.Konto = { anbieter: async () => w, lokal: () => false }; await import('../public/anmelden.js?' + n++);
       const form = { isConnected: true, innerHTML: '', meldung: { focus() {} }, querySelector: () => form.meldung, querySelectorAll: () => [] };
       await globalThis.Anmelden.zeige(form, { fertig() {}, ...mehr });
       const an = () => [...form.innerHTML.matchAll(/data-an="(\w+)"/g)].map(x => x[1]), klick = was => form.onclick({ target: { closest: () => ({ dataset: { an: was } }) }, stopPropagation() {} });
