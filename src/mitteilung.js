@@ -63,13 +63,16 @@ export function neuFaellig(meta, log, jetzt, seit, zone) {
   const l = globalThis.Erinnern.faellig(m, log.map(e => ({ ...e, t: w(e.t) })), w(jetzt)), von = w(seit);
   return l.some(x => x.seit > von) ? l : null;
 }
-const TEXT = { de: ['Du hast eine Erinnerung', 'Erinnerung'], en: ['You have a reminder', 'Reminder'] };
+const TEXT = { de: ['Du hast eine Erinnerung', 'Erinnerung', 'Erledigt'], en: ['You have a reminder', 'Reminder', 'Done'] };
 // Ohne eigenes Einschalten steht nie ein Mittel in der Mitteilung
 export function inhalt(l, offen, sprache) {
-  const [neutral, titel] = TEXT[sprache === 'en' ? 'en' : 'de'];
-  if (!offen) return { titel: 'Symptide', text: neutral };
+  const [neutral, titel, erledigt] = TEXT[sprache === 'en' ? 'en' : 'de'];
+  // Der Knopf zum Abhaken kommt nur mit, wenn genau eine Erinnerung wartet und kein Eintrag dazugehört. Sein Wort
+  // verrät nichts: „Erledigt“ passt auf ein Mittel wie auf alles andere (ADR-0014)
+  const ja = l.length === 1 && !globalThis.Erinnern.istEintrag(l[0]) ? { ja: erledigt } : {};
+  if (!offen) return { titel: 'Symptide', text: neutral, ...ja };
   const text = l.map(x => x.name + (x.dose ? ' ' + x.dose : '')).join(', ');
-  return { titel, text: text.length > 150 ? text.slice(0, 149) + '…' : text };
+  return { titel, text: text.length > 150 ? text.slice(0, 149) + '…' : text, ...ja };
 }
 
 // Verschlüsselt und schickt eine Mitteilung an ein Gerät. Liefert den Status des Zustelldienstes, 0 ohne Antwort

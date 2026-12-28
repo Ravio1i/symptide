@@ -18,9 +18,11 @@ self.addEventListener('fetch', e => {
 // Mitteilung zu einer Erinnerung. Safari verlangt, dass jede sichtbar wird, darum kommt auch ohne lesbaren Inhalt eine
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) {}
-  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: d.art || 'erinnerung', renotify: true, icon: '/icon-192.png' }));
+  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: d.art || 'erinnerung', renotify: true, icon: '/icon-192.png', ...(typeof d.ja === 'string' && d.ja && { actions: [{ action: 'erledigt', title: d.ja.slice(0, 30) }] }) }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l.length ? (l[0].postMessage('erinnerung'), l[0].focus()) : clients.openWindow('/#erinnerung')));
+  // Der Knopf „Erledigt“ (wo das Gerät Knöpfe zeigt, etwa Android): Die App hakt ab, sobald sie offen und entsperrt ist
+  const was = e.action === 'erledigt' ? 'erledigt' : 'erinnerung';
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l.length ? (l[0].postMessage(was), l[0].focus()) : clients.openWindow('/#' + was)));
 });

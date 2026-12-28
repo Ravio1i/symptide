@@ -5,6 +5,14 @@
 // einstellung: { perioden, zeiten (Schwangerschaften), teile: Lebensmittel eines Eintrags, stimmen }
 // Ergebnis: [{ was, wann, zahl, mit: [Treffer, Tage], ohne: [Treffer, Tage], uhr, med }], das Deutlichste zuerst, Uhrzeiten am Schluss
 globalThis.Muster = (() => {
+  // Was ist seit dem letzten Mal dazugekommen? Gemerkt werden nur kurze Kennzahlen, keine Wörter aus den Einträgen.
+  // Beim ersten Mal und nach einem Wechsel der Sprache gilt alles als bekannt: Sonst wäre plötzlich alles „neu“.
+  // Ergebnis: { neu: der deutlichste neue Fund oder null, kennt: was ab jetzt als bekannt gilt }
+  const kurz = x => { let h = 2166136261; for (const c of x.was + '|' + x.wann) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
+  function neu(liste, gemerkt, sprache) {
+    const kennt = liste.map(kurz), alt = gemerkt && gemerkt.sprache === sprache && Array.isArray(gemerkt.kennt) ? new Set(gemerkt.kennt) : null;
+    return { neu: alt && liste.find(x => !alt.has(kurz(x))) || null, kennt: { sprache, kennt } };
+  }
   const Z = globalThis.Zyklus, TAGE = 180, STUNDE = 36e5;
   const MIN_X = 6, MIN = 5, WOCHEN = 3; // Tage mit Auslöser, Tage mit beidem, verschiedene Wochen damit
   const IRRTUM = .05; // Wahrscheinlichkeit, dass auch nur ein Fund der ganzen Liste Zufall ist
@@ -155,5 +163,5 @@ globalThis.Muster = (() => {
       was: q.y.name, wann: q.oftMit ? T`${q.wann} (oft zusammen mit ${q.oftMit.slice(0, 2).join(', ')})` : q.wann, mit: [q.a, q.n], ohne: [q.c, q.o], uhr: !!q.uhr, med: !!q.x.med,
       zahl: q.uhr ? T`${q.a} von ${q.n} Mal, anderes ${q.c} von ${q.o} Mal` : T`an ${q.a} von ${q.n} Tagen, sonst an ${q.c} von ${q.o}`,
     }));
-  }, { seit });
+  }, { seit, neu });
 })();

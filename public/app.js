@@ -232,6 +232,22 @@ function halte(el, y, bilder = 3) {
 // Fällige Erinnerungen stehen über dem Plus, bis eine der drei Antworten kommt oder das Mittel eingetragen ist
 let mahnStand = '';
 const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
+// Ein neuer Zusammenhang bekommt einmal eine ruhige Karte. Gerechnet wird auf dem Gerät (ADR-0011), höchstens einmal am Tag
+// und erst, wenn die App steht. Gemerkt sind nur Kennzahlen der bekannten Funde, keine Wörter aus den Einträgen
+const MUSTER_DA = 'tide-muster', musterGemerkt = () => { try { return JSON.parse(localStorage.getItem(MUSTER_DA)); } catch (_) { return null; } }, merkeMuster = x => { try { localStorage.setItem(MUSTER_DA, JSON.stringify(x)); } catch (_) {} };
+let musterNeu = null;
+function pruefeMuster() {
+  const g = musterGemerkt(), wer = db.ich().id || '';
+  if (!S.da || Schloss.zu() || musterNeu || g?.tag === heute() && g.wer === wer && g.sprache === Sprachen.ist()) return;
+  setTimeout(() => {
+    if (Schloss.zu() || blatt.open) return;
+    const k = musterKey(); if (!gleich(musterStand, k)) { musterListe = Muster(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); musterStand = k; }
+    const alt = musterGemerkt(), r = Muster.neu(musterListe, alt?.wer === wer ? alt : null, Sprachen.ist()), stand = { ...r.kennt, tag: heute(), wer };
+    // Bis zum Tipp auf die Karte bleibt der Fund neu, nur der Tag ist gemerkt
+    if (r.neu) { musterNeu = { fund: r.neu, stand }; merkeMuster({ ...alt, tag: heute() }); if (S.tab === 'zeit' && !blatt.open) zeitstrahl(); } else merkeMuster(stand);
+  }, 1500);
+}
+const musterKarte = () => { const x = musterNeu?.fund; return x ? `<div class="card mahn" role="group" aria-label="${T`Neu aufgefallen`}"><div class="mkopf"><button type="button" class="mauf" data-musteran><b><span class="lab">${T`Neu aufgefallen`}</span> ${E(x.was)} ${E(x.wann)}</b>${icon('re')}</button></div><p class="cap">${T`Fällt oft zusammen. Muss nicht die Ursache sein.`}${x.med ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p><div class="reihe"><button type="button" class="c on" data-musteran>${T`Im Rückblick ansehen`}</button><button type="button" class="c" data-musterweg>${T`Jetzt nicht`}</button></div></div>` : ''; };
 // Der Kopf der Karte öffnet den Eintrag dazu, der Stift die Erinnerung selbst
 // Der Rückblick meldet sich von selbst, einmal und leise: am ersten Tag eines neuen Zyklus oder nach sieben Tagen mit Einträgen.
 // Gemerkt wird nur auf diesem Gerät, wann die Karte zuletzt angetippt oder weggelegt wurde. Eine Mitteilung gibt es dafür nie
@@ -275,9 +291,11 @@ function trageNach(id) {
 // Gesperrt oder noch nicht angemeldet bleibt der Wunsch bestehen, ein offenes Blatt geht vor
 function ausMitteilung() {
   if (!S.push || !S.da || Schloss.zu() || !db.lokal() && db.ich().einwilligung === false) return;
-  S.push = false; if (blatt.open || rede || Fahrt.offen()) return;
+  const haken = S.push === 'erledigt'; S.push = false; if (blatt.open || rede || Fahrt.offen()) return;
   if (S.tab !== 'zeit') { S.tab = 'zeit'; app.innerHTML = ''; male(); }
   const l = Erinnern.faellig(meta('erinnern'), log()); if (l.length === 1 && Erinnern.istEintrag(l[0])) oeffneMahn(l[0].id);
+  // „Erledigt“ aus der Mitteilung hakt nur ab, wenn eindeutig ist, was gemeint war. Sonst stehen die Karten da
+  else if (haken && l.length === 1) beantworte(l[0].id, 'genommen');
 }
 // Voller Speicher ohne Konto: Das Neueste ginge beim Schließen verloren. Das steht über dem Zeitstrahl, solange es so ist, mit den zwei Wegen heraus
 const vollInnen = () => !db.voll() ? '' : `<p class="body">${T`Der Speicher dieses Browsers ist voll. Was du jetzt einträgst, geht verloren, sobald du Symptide schließt.`}</p><p class="cap">${T`Lade deine Daten herunter, oder speichere sie in den Einstellungen über Geräte hinweg.`}</p><div class="reihe"><button type="button" class="c" data-sichern>${T`Daten herunterladen`}</button><button type="button" class="c" data-konto>${T`Einstellungen`}</button></div>`;
@@ -289,7 +307,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -1830,6 +1848,10 @@ addEventListener('click', async ev => {
   else if ('termin' in d) { terminBlatt(d.termin); $(`.rueck [data-termin=${terminSpanne}]`)?.focus({ preventScroll: true }); }
   else if ('drucken' in d) druckeTermin();
   else if (d.rueckan) { merkeRueck(); R = null; rueckBlatt(d.rueckan === 'zyklus' ? 'zyklus' : 'woche'); }
+  else if ('musteran' in d || 'musterweg' in d) {
+    const auf = 'musteran' in d; if (musterNeu) merkeMuster(musterNeu.stand); musterNeu = null;
+    if (auf) { R = null; rueckBlatt('woche'); } else { zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
+  }
   else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if (d.mittel) {
     const m = D.letzteMittel(log())[+d.mittel], an = m && !mittelAn(m), { med: _, ...rest } = B.dazu || {};
@@ -2039,19 +2061,19 @@ async function anfang() {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
     if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis && 'neu'; }
   }
-  Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausMitteilung(); ladeNeu(); }, neu: neuAngemeldet });
+  Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
   db.beobachte(male); await los(hinweis);
   if (hinweis && S.da) toast(hinweis);
   if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf();
-  ausMitteilung();
+  ausMitteilung(); pruefeMuster();
   if (S.kurz && S.da && !Schloss.zu() && !blatt.open && (db.lokal() || db.ich().einwilligung !== false)) { S.kurz = false; neuerEintrag(); }
 }
 // Kommt aus sw.js, wenn jemand auf eine Mitteilung tippt: als Anker bei einer neuen Seite, als Nachricht bei einer offenen
-if (location.hash === '#erinnerung') { S.push = true; history.replaceState(null, '', '/' + location.search); }
+if (location.hash === '#erinnerung' || location.hash === '#erledigt') { S.push = location.hash === '#erledigt' ? 'erledigt' : true; history.replaceState(null, '', '/' + location.search); }
 // Kurzbefehl am App-Symbol (manifest.webmanifest, shortcuts): öffnet gleich das Blatt zum Eintragen
 if (location.hash === '#eintragen') { S.kurz = true; history.replaceState(null, '', '/' + location.search); }
 S.tab = tabAusAnker();
-navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'erinnerung') { S.push = true; ausMitteilung(); } });
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'erinnerung' || e.data === 'erledigt') { S.push = e.data === 'erledigt' ? 'erledigt' : true; ausMitteilung(); } });
 anfang();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 

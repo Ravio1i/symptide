@@ -94,11 +94,22 @@ test('Gehört ein Eintrag dazu? Festgelegt, sonst am Namen erkannt, nie bei eine
 });
 test('Tipp auf die Mitteilung: offene App bekommt Bescheid, sonst öffnet sie sich mit dem Wunsch', async () => {
   const { readFileSync } = await import('node:fs'), vm = await import('node:vm'), q = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  const tippe = async fenster => {
+  const tippe = async (fenster, action = '') => {
     const da = {}, tat = []; let fertig;
     const self = { addEventListener: (n, f) => { da[n] = f; } };
     vm.runInNewContext(q, { self, clients: { matchAll: async () => fenster ? [{ postMessage: x => tat.push(x), focus: () => tat.push('vorn') }] : [], openWindow: x => tat.push(x) } });
-    da.notificationclick({ notification: { close: () => tat.push('zu') }, waitUntil: p => { fertig = p; } }); await fertig; return tat;
+    da.notificationclick({ action, notification: { close: () => tat.push('zu') }, waitUntil: p => { fertig = p; } }); await fertig; return tat;
   };
   assert.deepEqual(await tippe(true), ['zu', 'erinnerung', 'vorn']); assert.deepEqual(await tippe(false), ['zu', '/#erinnerung']);
+  // Der Knopf „Erledigt“ gibt der App den Wunsch zum Abhaken mit, ein fremder Knopf zählt wie ein Tipp
+  assert.deepEqual(await tippe(true, 'erledigt'), ['zu', 'erledigt', 'vorn']); assert.deepEqual(await tippe(false, 'erledigt'), ['zu', '/#erledigt']);
+  assert.deepEqual(await tippe(false, 'anderes'), ['zu', '/#erinnerung']);
+  // Die Mitteilung zeigt den Knopf nur, wenn der Server sein Wort mitschickt
+  const zeige = async d => { const da = {}; let opt, fertig; vm.runInNewContext(q, { self: { addEventListener: (n, f) => { da[n] = f; } }, registration: { showNotification: async (_, o) => { opt = o; } } }); da.push({ data: { json: () => d }, waitUntil: p => { fertig = p; } }); await fertig; return opt.actions; };
+  assert.deepEqual(JSON.parse(JSON.stringify(await zeige({ titel: 'Symptide', text: 'x', ja: 'Erledigt' }))), [{ action: 'erledigt', title: 'Erledigt' }]);
+  assert.equal(await zeige({ titel: 'Symptide', text: 'x' }), undefined); assert.equal(await zeige({ titel: 'Symptide', ja: 7 }), undefined);
+  // In der App: abgehakt wird nur, wenn genau eine wartet, sonst stehen die Karten da
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /else if \(haken && l\.length === 1\) beantworte\(l\[0\]\.id, 'genommen'\);/);
+  assert.match(app, /location\.hash === '#erledigt' \? 'erledigt' : true/);
 });

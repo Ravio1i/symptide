@@ -68,3 +68,20 @@ test('Abgehakte Erinnerungen ändern keinen Fund', () => {
   const l = reihe(80, i => i % 5 ? [iss(i, 9, 'Brot')] : [iss(i, 9, 'Milch'), ...(i % 25 ? [s(i, 13, 'Blähbauch')] : [])]), haken = reihe(120, i => i % 3 ? [] : [{ t: um(i, 10), kind: 'erledigt', name: 'Wasser trinken' }]);
   assert.deepEqual(suche([...l, ...haken]), suche(l)); assert.equal(M.seit([...l, ...haken], H, []), M.seit(l, H, []));
 });
+
+test('Ein neuer Zusammenhang fällt einmal auf, gemerkt sind nur Kennzahlen', () => {
+  const a = { was: 'Kopfschmerz', wann: 'am Tag nach Wein' }, b = { was: 'Blähbauch', wann: 'abends' };
+  // Beim ersten Mal gilt alles als bekannt
+  const erst = M.neu([a], null, 'de'); assert.equal(erst.neu, null); assert.equal(erst.kennt.kennt.length, 1);
+  assert.doesNotMatch(JSON.stringify(erst.kennt), /Kopf|Wein/);
+  assert.equal(M.neu([a], erst.kennt, 'de').neu, null);
+  // Kommt etwas dazu, ist es das Deutlichste der neuen. Danach ist es bekannt
+  const dann = M.neu([b, a], erst.kennt, 'de'); assert.equal(dann.neu, b); assert.equal(M.neu([b, a], dann.kennt, 'de').neu, null);
+  // Andere Sprache: andere Wörter, also nichts als neu melden. Kaputt Gemerktes zählt wie keins
+  assert.equal(M.neu([b, a], erst.kennt, 'en').neu, null); assert.equal(M.neu([a], { sprache: 'de', kennt: 'x' }, 'de').neu, null);
+  // Die Karte steht im Zeitstrahl, rechnet nur auf dem Gerät und sagt, dass es keine Ursache sein muss
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /\$\{rueckKarte\(\)\}\$\{musterKarte\(\)\}/); assert.match(app, /T`Fällt oft zusammen\. Muss nicht die Ursache sein\.`/);
+  assert.match(app, /x\.med \? ' ' \+ T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis\.`/);
+  assert.match(app, /g\?\.tag === heute\(\)/, 'höchstens einmal am Tag');
+});

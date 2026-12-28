@@ -15,6 +15,7 @@ Der Server sieht jede Minute nach und schickt fällige Erinnerungen über Web Pu
 - Neuer Empfänger: der Zustelldienst des Browsers (Apple, Google, Mozilla oder Microsoft). Er sieht die Adresse des Geräts, den Zeitpunkt und dass die Mitteilung von Symptide kommt, aber weder Mittel noch Person. Das gehört in die Datenschutzerklärung (Issue #2).
 - Der Server schreibt nur an die Adressen dieser Dienste und nur, solange die Anmeldung auf dem Gerät gilt. Abmelden beendet auch die Mitteilungen.
 - Der Schlüssel, mit dem sich der Server ausweist, entsteht von selbst und liegt in der Datenbank, je Umgebung ein eigener. Niemand muss ihn eintragen. Geht er verloren, muss man die Mitteilungen auf jedem Gerät aus- und wieder einschalten.
+- Wo das Gerät Knöpfe in Mitteilungen zeigt (etwa Android), hat die Mitteilung den Knopf „Erledigt“, aber nur, wenn genau eine Erinnerung wartet und kein Eintrag dazugehört. Das Wort verrät nichts über ein Mittel. Abgehakt wird in der App, sobald sie offen und entsperrt ist, mit „Rückgängig“ wie sonst.
 - Die Uhrzeit gilt in der Zeitzone des Geräts, wie sie beim letzten Öffnen war.
 - Eine Mitteilung kann sich verspäten oder ausbleiben, etwa ohne Netz. Für lebenswichtige Mittel ist das kein Ersatz für einen Wecker.
 - Im kostenlosen Tarif hat ein Lauf 10 ms Rechenzeit und 50 Anfragen nach außen. Für viele Personen reicht das nicht.
