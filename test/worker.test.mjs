@@ -4,9 +4,11 @@ import { createHash } from 'node:crypto';
 import worker from '../src/worker.js';
 import { d1 } from './hilfe/d1.mjs';
 import { anmelden } from './hilfe/sitzung.mjs';
+import { mistral } from './hilfe/ki.mjs';
+import { FASSUNG } from '../src/fassung.js';
 
 const O = 'https://test.example', sha = c => createHash('sha256').update(c).digest('base64url');
-const env = { DB: d1() }, person = (id, name, code) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, name, sha(code)); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,1,0)').run(id); };
+const env = { DB: d1() }, person = (id, name, code) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run(id, name, sha(code)); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,?,0)').run(id, FASSUNG); };
 async function ruf(weg, body, { s, ...kopf } = {}) {
   const [m, p] = weg.split(' ');
   const r = await worker.fetch(new Request(O + '/api' + p, { method: m, headers: { origin: O, ...(s ? { cookie: '__Host-s=' + s } : {}), ...kopf }, body: m === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env);
@@ -85,17 +87,17 @@ test('Den Weg über den Zugangscode nennt der Server nur, solange es noch einen 
 test('Mahlzeit: nur angemeldet, nur Belegtes, Ausfall wird gemeldet', async () => {
   assert.equal((await ruf('POST /mahlzeit', { text: 'Pasta mit Pesto' })).st, 401);
   const s = await rein('zweite'), frag = text => ruf('POST /mahlzeit', { text }, { s });
-  assert.equal((await frag('Pasta mit Pesto')).st, 503); // ohne KI
-  env.AI = { run: async () => ({ response: '- Pasta\nPesto\n2 Scheiben Brot\nPasta\nDas kann ich nicht.\n-' }) };
+  assert.equal((await frag('Pasta mit Pesto')).st, 503); // ohne Schlüssel
+  mistral(env, () => '- Pasta\nPesto\n2 Scheiben Brot\nPasta\nDas kann ich nicht.\n-');
   assert.deepEqual((await frag('pasta mit pesto und zwei scheiben brot')).o, { teile: ['Pasta', 'Pesto', '2 Scheiben Brot'] });
   assert.equal((await frag(' ')).st, 400);
   assert.equal((await frag('x'.repeat(501))).st, 400);
-  env.AI = { run: async () => { throw new Error('Kontingent'); } };
+  mistral(env, () => { throw new Error('Kontingent'); });
   assert.equal((await frag('Pasta mit Pesto')).st, 503);
 });
 test('Empfehlungen: erst nach eigenem Einschalten, ohne Zahlen und Medizinisches', async () => {
   const a = await rein('zweite'), frag = (zeilen, s = a) => ruf('POST /empfehlungen', { zeilen }, { s });
-  let bekam = ''; env.AI = { run: async (_, o) => { bekam = o.messages.at(-1).content; return { response: '1: Mach heute eine Pause.\n1: Doppelt.\n2: Nimm eine Tablette.\n3: Trink 3 Liter.\n9: Gibt es nicht.\nOhne Nummer.' }; } };
+  let bekam = ''; mistral(env, m => { bekam = m.at(-1).content; return '1: Mach heute eine Pause.\n1: Doppelt.\n2: Nimm eine Tablette.\n3: Trink 3 Liter.\n9: Gibt es nicht.\nOhne Nummer.'; });
   assert.equal((await frag(['Wut: an 3 Tagen'])).st, 403);
   await ruf('PUT /doc', { path: 'meta/ki', teil: { tipps: true } }, { s: a });
   assert.deepEqual((await frag(['Wut: an 3 Tagen', 'Krämpfe: an 2 Tagen', 'Müdigkeit: an 2 Tagen'])).o, { tipps: [{ zu: 0, text: 'Mach heute eine Pause.' }] });
@@ -111,7 +113,7 @@ test('Empfehlungen: erst nach eigenem Einschalten, ohne Zahlen und Medizinisches
   assert.equal((await frag([])).st, 400);
 });
 test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Verneintes', async () => {
-  const s = await rein('zweite'), frag = text => ruf('POST /frei', { text }, { s }), sagt = response => { env.AI = { run: async () => ({ response }) }; };
+  const s = await rein('zweite'), frag = text => ruf('POST /frei', { text }, { s }), sagt = response => mistral(env, () => response);
   assert.equal((await ruf('POST /frei', { text: 'Kopfschmerzen' })).st, 401);
   sagt('-');
   assert.equal((await frag('Kopfschmerzen')).st, 403);
@@ -169,7 +171,7 @@ test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Vernein
     { kind: 'symptom', name: 'Müdigkeit', side: 'k' }, { kind: 'med', name: 'Buscopan', dose: '2', wann: 'vor zwei stunden' }, { kind: 'med', name: 'Buscopan' }, { kind: 'essen', teile: ['Apfel'] }, { kind: 'stuhl', worte: 'klo normal' }]);
 
   assert.equal((await frag('x'.repeat(1501))).st, 400);
-  env.AI = { run: async () => { throw new Error('Kontingent'); } };
+  mistral(env, () => { throw new Error('Kontingent'); });
   assert.equal((await frag('Kopfschmerzen')).st, 503);
   await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: false } }, { s });
   assert.equal((await frag('Kopfschmerzen')).st, 403);
@@ -203,7 +205,7 @@ test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () =
   assert.equal((await ruf('GET /all', null, { authorization: 'Bearer ' + key })).st, 401); // lesen geht damit nicht
 });
 test('Aufnahme: eigene Zustimmung nötig, geht an Mistral in der EU, Stille ergibt keinen Text', async () => {
-  const s = await rein('zweite'), frag = ton => ruf('POST /ton', { ton }, { s }), echt = globalThis.fetch; let bekam;
+  const s = await rein('zweite'), frag = ton => ruf('POST /ton', { ton }, { s }), echt = globalThis.fetch; let bekam; delete env.MISTRAL_KEY;
   const sagt = (text, status = 200) => { globalThis.fetch = async (url, o) => { bekam = { url, ...o }; return Response.json({ text }, { status }); }; };
   try {
     sagt(' Um 9 Uhr Kopfschmerzen. ');
@@ -224,7 +226,7 @@ test('Aufnahme: eigene Zustimmung nötig, geht an Mistral in der EU, Stille ergi
 });
 test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur Belegtes', async () => {
   const s = await rein('zweite'), frag = (weg, x) => ruf('POST ' + weg, { ...x, sprache: 'en' }, { s }); let system = '';
-  const sagt = response => { env.AI = { run: async (_, o) => { system = o.messages[0].content; return { response }; } }; };
+  const sagt = response => mistral(env, m => { system = m[0].content; return response; });
   await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true, tipps: true } }, { s });
   const frei = async (text, antwort) => { sagt(antwort); return (await frag('/frei', { text })).o.eintraege; };
   assert.deepEqual(await frei("Yesterday at 8 I had a bad headache and at 9.30 a.m. two ibuprofen, today I'm feeling good", 'Body | Headache | strong | yesterday at 8 | bad headache\nMedicine | Ibuprofen | 2 | yesterday at 9:30 am | two ibuprofen\nMood | Good | - | today | feeling good\nBody | Fever | - | - | bad headache'), [

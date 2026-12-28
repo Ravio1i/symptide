@@ -48,11 +48,13 @@
     <p>Without this consent your entries are only on your device. We do not receive them then, and no AI receives them. You do not need an account for this either. Only when you turn on "Save across devices" does the app ask for your consent and whether you are at least 16 years old. Everything said here about the server, AI, notifications and Unslip applies only with your yes. For your yes we store your identifier, the version of the text and the time.</p>
     <p>With your consent, the entries are kept in a database at Cloudflare that is restricted to the EU. A copy is kept on your device so that the app also works offline. Your device itself works out what often happens together.</p>
     <h3>Meals</h3>
-    <p>If you describe a meal in a full sentence, an AI splits it into ingredients. For this, only that text goes to a model by Mistral running at Cloudflare (Workers AI), without your name. The app splits a simple list without AI.</p>
+    <p>If you describe a meal in a full sentence, an AI splits it into ingredients. For this, only that text goes to Mistral AI, without your name. The app splits a simple list without AI.</p>
     <h3>Speaking freely, only if you turn it on</h3>
-    <p>If you speak, the recording goes to Mistral AI and is turned into text there. Mistral can keep it for up to 30 days to detect abuse. The AI model at Cloudflare turns the text into suggested entries. It contains everything you say, including information about your health. We do not send your name along. We store neither the recording nor the text, only the entries you confirm.</p>
+    <p>If you speak, the recording goes to Mistral AI and is turned into text there. An AI model by Mistral turns this text, or the text you type, into suggested entries. It contains everything you say, including information about your health. We do not send your name along. We store neither the recording nor the text, only the entries you confirm.</p>
     <h3>Suggestions in the review, only if you turn them on</h3>
-    <p>For this, counted lines such as "Headache: on 3 days" go to the AI model at Cloudflare, without your name. Notes, meals, medicines and sex are not sent. Suggestions are off while a pregnancy is logged.</p>
+    <p>For this, counted lines such as "Headache: on 3 days" go to Mistral AI, without your name. Notes, meals, medicines and sex are not sent. Suggestions are off while a pregnancy is logged.</p>
+    <h3>Where the AI runs</h3>
+    <p>We call Mistral AI through its access point for the EU. According to Mistral, the data centres for it are in countries of the EU and EFTA. Mistral can keep recordings, texts and answers for up to 30 days to detect abuse. In the app up to and including version 0.9.0, the model for text still runs at Cloudflare (Workers AI), and only the recording goes to Mistral AI. The version is shown in the settings.</p>
     <h3>Notifications, only if you turn them on</h3>
     <p>Reminders are delivered by your browser's service, that is Apple, Google, Mozilla or Microsoft. The content is encrypted. The service only sees that a notification is sent and when. For this we store your device's delivery address and your time zone.</p>
     <h3>How much AI you have used</h3>
@@ -72,8 +74,8 @@
 
     <h2>Who processes data for us</h2>
     <dl>
-      <div><dt>Cloudflare, Inc., USA</dt><dd>Delivery of website and app, anonymous count of the website, database (EU), AI model for text. Cloudflare does not restrict the place where the AI model runs to the EU. According to Cloudflare, it does not store these texts and does not train on them.</dd></div>
-      <div><dt>Mistral AI, France</dt><dd>Turning recordings into text, through the access point for the EU.</dd></div>
+      <div><dt>Cloudflare, Inc., USA</dt><dd>Delivery of website and app, anonymous count of the website, database (EU). In the app up to and including version 0.9.0 also the AI model for text. Cloudflare does not restrict the place where this model runs to the EU. According to Cloudflare, it does not store these texts and does not train on them.</dd></div>
+      <div><dt>Mistral AI, France</dt><dd>AI for recordings and text, through the access point for the EU. Some subprocessors of Mistral may be located outside it.</dd></div>
       <div><dt>mailbox.org, Germany, and Google</dt><dd>Receipt and mailbox for emails you write to us.</dd></div>
       <div><dt>Scaleway, France</dt><dd>Sending the emails with the sign-in code and the confirmations for Premium.</dd></div>
       <div><dt>Mollie B.V., Netherlands</dt><dd>Payments for Premium, only if you buy it.</dd></div>

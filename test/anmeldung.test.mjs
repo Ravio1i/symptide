@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FASSUNG } from '../src/fassung.js';
 import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 import { NEU_JE_IP_TAG, JE_ADRESSE_STUNDE } from '../src/anmeldung.js';
@@ -155,7 +156,7 @@ test('Wer noch keinen Weg verbunden hat, erfährt es, aber nur, wenn es hier wel
 });
 test('Alle Einträge löschen sperrt niemanden aus, der noch keinen Weg verbunden hat', async () => {
   const { alt, ruf, ueber, sql } = await aufbau({ offen: false }), s = await alt(), alles = () => ruf('POST /loeschen', { sicher: 'ja' }, { s });
-  await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: 1 }, { s }); assert.equal((await ruf('PUT /doc', { path: 'log/a', data: { kind: 'essen' } }, { s })).st, 200);
+  await ruf('POST /einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }, { s }); assert.equal((await ruf('PUT /doc', { path: 'log/a', data: { kind: 'essen' } }, { s })).st, 200);
   const r = await alles(); assert.deepEqual([r.st, r.o.bleibt, r.s, sql('SELECT * FROM eintraege').length], [200, true, undefined, 0]);
   assert.equal((await ruf('GET /all', null, { s })).st, 200);
   await ueber('google', {}, { s }); const r2 = await alles(); assert.deepEqual([r2.o.bleibt, r2.s], [undefined, '']);

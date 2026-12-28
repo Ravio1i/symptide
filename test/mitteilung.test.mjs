@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { FASSUNG } from '../src/fassung.js';
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -32,7 +33,7 @@ const env = { DB: d1() };
 async function neu() {
   const ruf = async (weg, body, s) => { const [m, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method: m, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: m === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env); return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] }; };
   await ruf('GET /all'); for (const t of ['personen', 'codes', 'sitzungen', 'eintraege', 'push', 'schluessel', 'einwilligungen']) env.DB.roh.exec('DELETE FROM ' + t);
-  env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run('test', 'Test', '-'); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,1,0)').run('test');
+  env.DB.roh.prepare('INSERT INTO personen(id, name, start) VALUES(?,?,?)').run('test', 'Test', '-'); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,?,0)').run('test', FASSUNG);
   const rein = () => anmelden(env, 'test');
   // Uhrzeiten in Berlin, dort ist im Winter UTC+1. Das Gerät hat sich am Vortag angemeldet
   const um = (h, m = 0) => Date.UTC(2026, 11, 27, h - 1, m);

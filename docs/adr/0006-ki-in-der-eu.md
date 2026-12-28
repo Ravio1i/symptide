@@ -8,12 +8,17 @@ Texte mit Gesundheitsbezug gehen an Workers AI. Cloudflare speichert sie laut ei
 
 ## Entscheidung
 
-Wir rufen Mistral direkt mit Verarbeitung in der EU auf. Die KI bleibt freiwillig und aus, bis die Person sie einschaltet.
+Wir rufen Mistral für Text und Aufnahmen direkt auf, immer über den EU-Zugang `api.eu.mistral.ai`. Workers AI entfällt. Umfang der Daten und Prüfung der Antworten bleiben gleich. Sprechen und Empfehlungen sind aus, bis die Person sie einschaltet, Mahlzeiten deckt die Einwilligung ab.
 
 ## Konsequenzen
 
-- Ein weiterer Dienst mit Schlüssel und Vertrag zur Auftragsverarbeitung.
-- Das kostenlose Kontingent von Workers AI entfällt, es braucht eine Grenze pro Person.
+- Verarbeitet wird laut Mistral in Rechenzentren in Ländern der EU und der EFTA ([Regional inference](https://docs.mistral.ai/studio-api/regional-inference)). Konto, Abrechnung und Nutzungsdaten können woanders liegen, einzelne Unterauftragnehmer auch. Die App schreibt darum bei der KI „in Europa“.
+- Mistral bewahrt Ein- und Ausgaben bis zu 30 Tage auf, um Missbrauch zu erkennen. Ohne Aufbewahrung geht es nur auf Antrag ([Zero data retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention)). Bei Workers AI wurde nach Angabe von Cloudflare nichts gespeichert.
+- Im kostenlosen Modus kann Mistral mit den Daten trainieren, bis das im Konto abgeschaltet ist ([Anleitung](https://help.mistral.ai/en/articles/455207)). Das muss vor dem Release aus sein.
+- Text rechnet Mistral Small 4 in fester Fassung, 0,15 $ je Million Token hinein und 0,60 $ heraus, über den EU-Zugang 10 % mehr ([Preise](https://docs.mistral.ai/inference/pricing)). Das kostenlose Kontingent von Workers AI entfällt, die Grenzen je Person stehen in ADR-0021.
+- Empfänger und Aufbewahrung ändern sich, darum steigt die Fassung der Einwilligung und die App fragt alle einmal neu.
+
+Angaben von Mistral gelesen am 2026-12-28.
 
 ## Alternativen
 

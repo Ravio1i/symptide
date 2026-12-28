@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Nur für den eigenen Rechner (npm run lokal), ohne Cloudflare-Konto. Wird nie deployt.
-  // Die KI fehlt absichtlich, sie bräuchte ein Konto. Anmelden mit einer beliebigen E-Mail-Adresse,
+  // Die KI fehlt absichtlich, sie bräuchte einen Schlüssel. Anmelden mit einer beliebigen E-Mail-Adresse,
   // der Code steht dann im Terminal, verschickt wird nichts. AUTH_SECRET schützt hier nichts und gilt nirgends sonst
   "name": "symptide-lokal",
   "main": "src/worker.js",

@@ -48,11 +48,13 @@
     <p>Ohne diese Einwilligung liegen deine Einträge nur auf deinem Gerät. Wir bekommen sie dann nicht, und keine KI bekommt sie. Dafür brauchst du auch kein Konto. Erst wenn du „Über Geräte hinweg speichern“ einschaltest, fragt dich die App nach der Einwilligung und ob du mindestens 16 Jahre alt bist. Alles, was hier zu Server, KI, Mitteilungen und Unslip steht, gilt nur mit deinem Ja. Wir speichern zu deinem Ja deine Kennung, die Fassung des Textes und den Zeitpunkt.</p>
     <p>Mit deiner Einwilligung liegen die Einträge in einer Datenbank bei Cloudflare, die auf die EU festgelegt ist. Eine Kopie liegt auf deinem Gerät, damit die App auch ohne Netz funktioniert. Was oft zusammenfällt, rechnet dein Gerät selbst aus.</p>
     <h3>Mahlzeiten</h3>
-    <p>Beschreibst du eine Mahlzeit in einem ganzen Satz, trennt eine KI sie in Zutaten. Dafür geht nur dieser Text an ein Modell von Mistral, das bei Cloudflare läuft (Workers AI), ohne deinen Namen. Eine einfache Aufzählung trennt die App ohne KI.</p>
+    <p>Beschreibst du eine Mahlzeit in einem ganzen Satz, trennt eine KI sie in Zutaten. Dafür geht nur dieser Text an Mistral AI, ohne deinen Namen. Eine einfache Aufzählung trennt die App ohne KI.</p>
     <h3>Frei erzählen, nur wenn du es einschaltest</h3>
-    <p>Sprichst du, geht die Aufnahme an Mistral AI und wird dort zu Text. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Aus dem Text macht das KI-Modell bei Cloudflare Vorschläge für Einträge. Darin ist alles, was du sagst, also auch Angaben zu deiner Gesundheit. Deinen Namen schicken wir nicht mit. Wir speichern weder Aufnahme noch Text, nur die Einträge, die du bestätigst.</p>
+    <p>Sprichst du, geht die Aufnahme an Mistral AI und wird dort zu Text. Aus diesem oder deinem getippten Text macht ein KI-Modell von Mistral Vorschläge für Einträge. Darin ist alles, was du sagst, also auch Angaben zu deiner Gesundheit. Deinen Namen schicken wir nicht mit. Wir speichern weder Aufnahme noch Text, nur die Einträge, die du bestätigst.</p>
     <h3>Empfehlungen im Rückblick, nur wenn du sie einschaltest</h3>
-    <p>Dafür gehen ausgezählte Zeilen wie „Kopfschmerzen: an 3 Tagen“ an das KI-Modell bei Cloudflare, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex gehen nicht mit. In einer eingetragenen Schwangerschaft sind die Empfehlungen aus.</p>
+    <p>Dafür gehen ausgezählte Zeilen wie „Kopfschmerzen: an 3 Tagen“ an Mistral AI, ohne deinen Namen. Notizen, Mahlzeiten, Medikamente und Sex gehen nicht mit. In einer eingetragenen Schwangerschaft sind die Empfehlungen aus.</p>
+    <h3>Wo die KI läuft</h3>
+    <p>Wir rufen Mistral AI über den Zugang für die EU auf. Die Rechenzentren dafür stehen nach Angabe von Mistral in Ländern der EU und der EFTA. Mistral kann Aufnahmen, Texte und Antworten bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. In der App bis einschließlich Version 0.9.0 läuft das Modell für Text noch bei Cloudflare (Workers AI), nur die Aufnahme geht dort an Mistral AI. Die Version steht in den Einstellungen.</p>
     <h3>Mitteilungen, nur wenn du sie einschaltest</h3>
     <p>Erinnerungen stellt der Dienst deines Browsers zu, also Apple, Google, Mozilla oder Microsoft. Der Inhalt ist verschlüsselt. Der Dienst sieht nur, dass und wann eine Mitteilung kommt. Wir speichern dafür die Zustelladresse deines Geräts und deine Zeitzone.</p>
     <h3>Wie viel KI du genutzt hast</h3>
@@ -72,8 +74,8 @@
 
     <h2>Wer Daten für uns verarbeitet</h2>
     <dl>
-      <div><dt>Cloudflare, Inc., USA</dt><dd>Auslieferung von Website und App, anonyme Zählung der Website, Datenbank (EU), KI-Modell für Text. Den Ort, an dem das KI-Modell rechnet, legt Cloudflare nicht auf die EU fest. Cloudflare speichert diese Texte nach eigener Angabe nicht und trainiert nicht damit.</dd></div>
-      <div><dt>Mistral AI, Frankreich</dt><dd>Aufnahme in Text umwandeln, über den Zugang für die EU.</dd></div>
+      <div><dt>Cloudflare, Inc., USA</dt><dd>Auslieferung von Website und App, anonyme Zählung der Website, Datenbank (EU). In der App bis einschließlich Version 0.9.0 auch KI-Modell für Text. Den Ort, an dem dieses Modell rechnet, legt Cloudflare nicht auf die EU fest. Cloudflare speichert diese Texte nach eigener Angabe nicht und trainiert nicht damit.</dd></div>
+      <div><dt>Mistral AI, Frankreich</dt><dd>KI für Aufnahmen und Text, über den Zugang für die EU. Einzelne Unterauftragnehmer von Mistral können außerhalb davon sitzen.</dd></div>
       <div><dt>mailbox.org, Deutschland, und Google</dt><dd>Empfang und Postfach für Mails, die du uns schreibst.</dd></div>
       <div><dt>Scaleway, Frankreich</dt><dd>Versand der Mails mit dem Code zum Anmelden und der Bestätigungen zu Premium.</dd></div>
       <div><dt>Mollie B.V., Niederlande</dt><dd>Zahlungen für Premium, nur wenn du es kaufst.</dd></div>
