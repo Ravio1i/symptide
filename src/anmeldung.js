@@ -122,7 +122,7 @@ export async function konto(env, w, ip, jetzt = Date.now()) {
   await db.batch([
     verwaist(db),
     db.prepare('DELETE FROM zaehler WHERE t<?').bind(jetzt - TAG),
-    // Meldet sich dieselbe Adresse zweimal zugleich an, entsteht trotzdem nur ein Konto. start stammt aus der Zeit der Zugangscodes und wird nicht mehr gelesen
+    // Meldet sich dieselbe Adresse zweimal zugleich an, entsteht trotzdem nur ein Konto. start '-' heißt: kein Zugangscode
     db.prepare("INSERT INTO personen(id, name, start) SELECT ?1, '', '-' WHERE NOT EXISTS(SELECT 1 FROM wege WHERE anbieter=?2 AND kennung=?3 OR adresse=?4)").bind(id, w.anbieter, w.kennung, w.adresse || null),
     db.prepare('INSERT OR IGNORE INTO wege(anbieter, kennung, nutzer, adresse) SELECT ?1,?2,id,?3 FROM personen WHERE id=?4').bind(w.anbieter, w.kennung, w.adresse || null, id),
     ...[ipHash, 'neu'].map(x => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(x, jetzt)),

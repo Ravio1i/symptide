@@ -62,10 +62,25 @@ test('Zu viele Anmeldeversuche werden gebremst', async () => {
   assert.equal((await ruf('POST /login/start')).st, 429);
   delete env.BREMSE;
 });
-test('Zugangscodes und Startcodes von früher melden niemanden mehr an, und neue gibt es nicht', async () => {
-  person('dritte', 'C', 'CCCC'); env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run('erste', sha('AAAA'));
-  for (const code of ['CCCC', 'AAAA']) { const r = await ruf('POST /code', { code }); assert.deepEqual([r.st, r.s], [401, undefined]); }
-  const s = await rein('dritte'); for (const weg of ['POST /code', 'POST /code/neu', 'POST /code/aus']) assert.equal((await ruf(weg, { code: 'CCCC' }, { s })).st, 404, weg);
+test('Zugangscodes von früher melden im Übergang noch an, neue gibt es nicht, ein Startcode gilt nur ohne verbundenen Weg', async () => {
+  person('dritte', 'C', 'CCCC'); person('neu', 'N', '-'); env.DB.roh.exec("UPDATE personen SET start='-' WHERE id='neu'");
+  env.DB.roh.prepare('INSERT INTO codes VALUES(?,?)').run('erste', sha('AAAA')); const mit = code => ruf('POST /code', { code }), wer = async s => (await ruf('GET /ich', null, { s })).o.ich;
+  assert.equal(await wer((await mit(' aa-aa ')).s), 'erste'); assert.equal(await wer((await mit('CCCC')).s), 'dritte'); assert.equal((await mit('CCCC')).st, 200);
+  for (const code of ['ZZZZ', '-', '', undefined, null]) { const r = await mit(code); assert.deepEqual([r.st, r.s, r.o.fehler], [401, undefined, 'code'], String(code)); }
+  assert.equal((await ruf('POST /code', { code: 'AAAA' }, { origin: 'https://boese.example' })).st, 403);
+  const w = env.DB.roh.prepare("INSERT INTO wege VALUES('apple',?,?,NULL)"); w.run('a1', 'erste'); w.run('a3', 'dritte');
+  assert.deepEqual([(await mit('AAAA')).st, (await mit('CCCC')).st], [200, 401]); env.DB.roh.exec("DELETE FROM wege WHERE anbieter='apple'");
+  const s = await rein('dritte'); for (const weg of ['POST /code/neu', 'POST /code/aus']) assert.equal((await ruf(weg, {}, { s })).st, 404, weg);
+  env.BREMSE = { limit: async () => ({ success: false }) }; assert.equal((await mit('AAAA')).st, 429);
+  // Geratene Codes verbrauchen nichts von dem, was für die anderen Wege und das Kündigen da ist
+  env.BREMSE = { limit: async ({ key }) => ({ success: !key.startsWith('code-') }) }; assert.deepEqual([(await mit('AAAA')).st, (await ruf('POST /login/start')).st], [429, 200]); delete env.BREMSE;
+});
+test('Den Weg über den Zugangscode nennt der Server nur, solange es noch einen gibt', async () => {
+  const e = { DB: d1() }, da = async () => (await (await worker.fetch(new Request(O + '/api/auth/providers'), e)).json()).zugangscode;
+  assert.equal(await da(), undefined); e.DB.roh.exec("INSERT INTO personen(id, name, start) VALUES('x', '', '-')"); assert.equal(await da(), undefined);
+  e.DB.roh.prepare('UPDATE personen SET start=?').run(sha('AAAA')); assert.equal(await da(), true); e.DB.roh.exec("INSERT INTO codes VALUES('x', '-')"); assert.equal(await da(), undefined);
+  // Scheitert das Nachsehen, bleiben die anderen Wege trotzdem sichtbar
+  e.DB.roh.exec('ALTER TABLE codes RENAME TO kaputt'); const r = await worker.fetch(new Request(O + '/api/auth/providers'), e); assert.equal(r.status, 200); assert.equal((await r.json()).google, false);
 });
 test('Mahlzeit: nur angemeldet, nur Belegtes, Ausfall wird gemeldet', async () => {
   assert.equal((await ruf('POST /mahlzeit', { text: 'Pasta mit Pesto' })).st, 401);

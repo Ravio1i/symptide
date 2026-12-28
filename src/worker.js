@@ -20,7 +20,7 @@ async function schema(db) {
 }
 const tabellen = db => db.batch([
   // Wer die App nutzt. unslip = 1 heißt: Einträge aus Unslip landen in diesem Konto. Namen gehören nicht ins Repo.
-  // start und die Tabelle codes stammen aus der Zeit der Zugangscodes (bis ADR-0024). Niemand liest sie mehr, sie bleiben fürs Zurückrollen
+  // start (Prüfwert des Startcodes) und die Tabelle codes stammen aus der Zeit der Zugangscodes. Sie melden noch an, bis alle einen Weg verbunden haben (ADR-0024)
   'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, unslip INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS codes(nutzer TEXT PRIMARY KEY, code TEXT NOT NULL)',
@@ -100,6 +100,9 @@ async function pruefePasskey(db, b, url) {
 const schreibe = (db, ich, pfad, daten) => db.prepare('INSERT INTO eintraege VALUES(?1,?2,?3,?4) ON CONFLICT(nutzer, path) DO UPDATE SET data=?3, t=?4').bind(ich, pfad, JSON.stringify(daten), typeof daten.t === 'string' ? daten.t : null);
 // Nur einzelne Felder ändern, null löscht das Feld
 const ergaenze = (db, ich, pfad, teil) => db.prepare("INSERT INTO eintraege VALUES(?1,?2,json_patch('{}',?3),NULL) ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(data,?3)").bind(ich, pfad, JSON.stringify(teil));
+// Wem ein Zugangscode von früher gehört. Neue gibt es nicht. Ein Startcode gilt nur, solange noch kein Weg verbunden ist
+const werHat = async (db, code) => db.prepare("SELECT p.id FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)=? AND (c.code IS NOT NULL OR NOT EXISTS(SELECT 1 FROM wege w WHERE w.nutzer=p.id))").bind(await hash(code)).first('id');
+const gibtCodes = async db => !!await db.prepare("SELECT 1 da FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)<>'-' LIMIT 1").first('da');
 const istObjekt = d => !!d && typeof d === 'object' && !Array.isArray(d);
 const gueltig = (p, d) => PFAD.test(p) && istObjekt(d) && JSON.stringify(d).length < 20000;
 
@@ -377,13 +380,19 @@ async function api(req, env) {
 
   // Ohne Anmeldung erreichbar, darum gebremst
   if (['POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email', 'POST /kuendigen'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
+  if (weg === 'POST /code') {
+    // Eigener Topf, damit das Raten von Codes die anderen Wege und das Kündigen nicht mit ausbremst
+    if (env.BREMSE && !(await env.BREMSE.limit({ key: 'code-' + ip })).success) return json({ fehler: 'zu oft' }, 429);
+    const wer = await werHat(db, String(body.code || '').toUpperCase().replace(/[^A-Z2-9]/g, ''));
+    return wer ? neueSitzung(db, wer) : json({ fehler: 'code' }, 401);
+  }
   if (weg === 'POST /login/start') return json({ challenge: await neueFrage(db) });
   if (weg === 'POST /login') {
     const wer = await pruefePasskey(db, body, url).catch(() => null);
     return wer ? neueSitzung(db, wer) : json({ fehler: 'passkey' }, 401);
   }
-  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt nur der Passkey
-  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env), ...(Premium.kuendbar(env) && { kuendbar: true }) });
+  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt der Passkey, der Zugangscode nur, solange noch jemand einen hat. Klappt das Nachsehen nicht, bleiben die anderen Wege
+  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env), ...(await gibtCodes(db).catch(() => false) && { zugangscode: true }), ...(Premium.kuendbar(env) && { kuendbar: true }) });
   if (weg === 'POST /auth/email/start') return json(await mailStart(env, body, ip));
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
   // Kündigen und widerrufen muss ohne Anmeldung gehen (§§ 312k, 356a BGB)

@@ -1474,7 +1474,7 @@ async function ladeWege() {
   try { [kWege, kAnbieter] = await Promise.all([db.wege(), Anmelden.anbieter().then(x => x || {})]); } catch (_) { return; }
   if (blatt.open && !B && kSeite === 'zugang' && !blatt.querySelector('[data-sicher]')) { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
 }
-// Ohne verbundenen Weg führt nach dem Abmelden höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
+// Ohne verbundenen Weg führt nach dem Abmelden bald höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
 // Ob es hier überhaupt Wege gibt, sagt auch der Server: kAnbieter ist leer, wenn die Abfrage scheiterte
 const ohneWeg = () => kWege?.wege.length ? false : !!db.ich().ohneWeg || !!kWege && Object.keys(Anmelden.NAMEN).some(n => kAnbieter[n]);
 const wegeBlock = block => {
@@ -1563,7 +1563,7 @@ function kontoBlatt(seite = '') {
   if (seite === 'premium') return premiumSeite(zurueck);
   if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
-  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Sonst kommst du nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
+  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Den Zugangscode gibt es bald nicht mehr, dann kommst du sonst nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
@@ -1788,7 +1788,7 @@ addEventListener('click', async ev => {
   // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über Anmeldung und Einwilligung
   else if ('abgleich' in d) { if (!db.lokal() || !db.ich().id) { kontoBlatt(db.lokal() ? 'abgleich' : 'lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
-    if (ohneWeg() && !sicher(k, T`Ohne verbundenen Weg kommst du nicht zurück. Trotzdem abmelden?`)) return;
+    if (ohneWeg() && !sicher(k, T`Ohne verbundenen Weg kommst du bald nicht mehr zurück. Trotzdem abmelden?`)) return;
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
     versuch(k, async () => { await db.abmelden(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
