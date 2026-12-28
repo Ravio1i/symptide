@@ -344,6 +344,7 @@ a.rc{text-decoration:none}
 .tor .feld{background:color-mix(in srgb,var(--bg) 88%,#fff)}
 /* Alle Wege gleich groß und gleich deutlich, das Zeichen steht in jeder Zeile an derselben Stelle */
 .btn.weg{position:relative;display:flex;align-items:center;justify-content:center;height:50px;border-radius:25px;padding:0 48px;background:#fff;color:#14113A;font-size:16px}
+.btn[data-an=passkey]{height:50px;border-radius:25px;font-size:16px}
 .btn.weg svg{position:absolute;left:20px;width:20px;height:20px}.btn.weg.apple svg{top:14px}
 .btn.weg.email{background:color-mix(in srgb,var(--ac) 26%,var(--bg));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
 .neben{display:flex;flex-wrap:wrap;justify-content:center;column-gap:22px}.neben .btn2{width:auto;padding:0 4px}
