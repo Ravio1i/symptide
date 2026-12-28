@@ -27,6 +27,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - Change bindings only in `wrangler.jsonc`, new bindings also under `env.dev`, the next deployment overwrites changes made in the dashboard
 - `src/anmeldung.js`, `src/oidc.js`, `public/anmelden.js`: sign-in with a code by email, Google and Apple, connected and disconnected in the settings (ADR-0017). The same confirmed address always leads to the same account. Address and identifier are only stored as an HMAC (table `wege`), never in plain text. One way other than a passkey always stays. New accounts are only created with the variable `KONTEN_OFFEN=1`, it stays off until privacy policy, consent and account deletion exist (issue #2)
 - Consent and deletion (ADR-0018): without consent (table `einwilligungen`) the server accepts no entries and passes nothing to an AI, reading, downloading and deleting always work. If the consent text changes in substance, raise `FASSUNG` in `src/fassung.js` and `public/app.js`, then the app asks everyone again. Turning off "Save across devices" withdraws the consent and deletes the entries on the server after the device has fetched them (ADR-0020). "Delete account" in the settings also withdraws it and removes the person from every table. A new table that names a person needs a column `nutzer` and an entry there, a test checks this. Legal notice and privacy policy are on get.sympti.de, the app only links to them
+- `src/premium.js` Premium (ADR-0021): once Premium is set up, the AI has limits and Premium lifts them, see "Premium". The tables are `kaeufe` (one contract per row) and `premium_frei` (Premium without a purchase, permanent or until `bis`). `src/grenzen.js` counts the use of the AI (tables `ki_nutzung`, only kind, period and number, and `ki_test`, start of the trial), `src/geschenk.js` handles gift codes (tables `geschenke` and `betreiber`). `public/bedingungen.js` holds the terms and the withdrawal policy for the app and the confirmation email, a draft without legal review. `public/kuendigen.html` is the page for cancelling and withdrawing without signing in
 - Sign-in with an access code: who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the start code, base64url>')`. This takes effect immediately, without a release. The start code works exactly once and is then replaced by a personal code, after that a passkey is enough. Code lost: delete the person's row in `codes` and enter a new `start` in `personen`. Locally this works with `npx wrangler d1 execute DB --local --command "…"`
 - Entries from the back care app Unslip arrive via `POST /api/unslip` with a key (secret `UNSLIP_KEY`, the same value as `SYMPTIDE_KEY` in Unslip). It may only write and delete `log/unslip-…` of the person with `unslip = 1` in `personen`, it cannot read anything. Pain becomes the symptom "Rückenschmerzen" (back pain), sessions get the kind `unslip`. Can be switched off in the settings (`meta/unslip` `an`): the server then accepts nothing and the app hides existing entries. To switch it off completely: delete the secret
 - `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS plus the app's start picture, no cookies, nothing counted. Its own Worker (`wrangler.website.jsonc`), see "Website"
@@ -64,6 +65,28 @@ Set per environment on the Worker, never in the repository. A way only appears i
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - Apple: `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
 - Redirect addresses at the provider: `https://dev.sympti.de/api/auth/google/callback` and the same with `apple`, for prod with `app.sympti.de`
+
+### Premium
+
+| Who | AI |
+|---|---|
+| no account or no consent | none |
+| account, first 14 days | everything, no payment details, ends by itself |
+| account, after that | per week 1 review with suggestions, per day 1 time speaking freely and 20 meals |
+| Premium | without these limits |
+
+Everyone is limited to 200 requests a day against abuse. Off until every value below is set on the Worker, until then the AI has no limits and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
+
+- `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit or credit card has to be active in the Mollie profile, [subscriptions](https://docs.mollie.com/docs/recurring-payments) are charged through one of them after the first payment
+- `ANBIETER`: exactly four lines like `IMPRESSUM`: name, street with number, postcode with town, email address. It is part of the terms and the confirmation, and cancellations that need a person go to this address
+- `PREMIUM_MONAT` and `PREMIUM_JAHR`: total prices like `2.99` and `24.99`. Running contracts keep their price
+- `KI_GRENZEN`, optional: other amounts as JSON, only the ones that differ. The defaults are `{"tage":14,"tipps":1,"erzaehlen":1,"mahlzeit":20,"alles":200}`: days of the trial, suggestions per week, speaking and meals per day, requests per day for everyone. The number for everyone is part of the terms, so do not lower it for running contracts
+- `KONTEN_OFFEN=1`: without it nobody new can create an account, see issue #4
+- `PREMIUM=1`: set this last. The moment it takes effect, everyone who has an account keeps the AI for free and without limits
+
+Gift codes: whoever is in the table `betreiber` can create them in the app under Settings > Premium. This right does nothing else, it shows neither people nor whether a code was redeemed. Set it once in the Cloudflare dashboard under D1 > database > Console: `INSERT INTO betreiber SELECT id FROM personen WHERE id='<your id>'`. The id is `person` in the file from Settings > Data and privacy > Download data. A code works once and expires after 30 days, only its hash is stored.
+
+To stop selling, delete `PREMIUM`, not `MOLLIE_KEY`: cancelling, withdrawing and running subscriptions need the key.
 
 ### One-time setup
 

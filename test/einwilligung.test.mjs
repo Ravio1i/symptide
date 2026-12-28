@@ -40,9 +40,9 @@ test('Konto löschen entfernt alles dieser Person aus jeder Tabelle und lässt a
   for (const s of [a, b]) { await ruf('POST /einwilligung', JA, s); await ruf('PUT /doc', eintrag, s); }
   for (const n of ['a', 'b']) {
     env.DB.roh.prepare('INSERT INTO passkeys VALUES(?,?,?,-7)').run('pk' + n, n, 'x'); env.DB.roh.prepare("INSERT INTO wege VALUES('google',?,?,NULL)").run('g' + n, n);
-    env.DB.roh.prepare('INSERT INTO verbinden VALUES(?,?,?)').run('z' + n, n, 1); env.DB.roh.prepare("INSERT INTO push VALUES(?,?,'s','p','y','z',0,0)").run('https://push.example/' + n, n);
+    env.DB.roh.prepare('INSERT INTO verbinden VALUES(?,?,?)').run('z' + n, n, 1); env.DB.roh.prepare('INSERT INTO premium_frei(nutzer) VALUES(?)').run(n); env.DB.roh.prepare('INSERT INTO betreiber VALUES(?)').run(n); env.DB.roh.prepare('INSERT INTO ki_test VALUES(?,1)').run(n); env.DB.roh.prepare("INSERT INTO ki_nutzung VALUES(?,'tipps','2026-12-28',1)").run(n); env.DB.roh.prepare("INSERT INTO kaeufe(id, nutzer, quelle, plan, betrag, stand, t) VALUES(?,?,'mollie','jahr','1.00','aktiv',0)").run('P-' + n, n); env.DB.roh.prepare("INSERT INTO push VALUES(?,?,'s','p','y','z',0,0)").run('https://push.example/' + n, n);
   }
-  const alle = ['personen', 'codes', 'eintraege', 'sitzungen', 'passkeys', 'push', 'wege', 'verbinden', 'einwilligungen'].sort();
+  const alle = ['personen', 'codes', 'eintraege', 'sitzungen', 'passkeys', 'push', 'wege', 'verbinden', 'einwilligungen', 'kaeufe', 'premium_frei', 'betreiber', 'ki_test', 'ki_nutzung'].sort();
   assert.deepEqual(voll('"b"').sort(), alle); // auch neue Tabellen mit nutzer fallen hier auf
   assert.equal((await ruf('POST /konto/loeschen', {}, a)).st, 400);
   const r = await ruf('POST /konto/loeschen', { sicher: 'ja' }, a); assert.deepEqual([r.st, r.s], [200, '']);

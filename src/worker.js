@@ -2,6 +2,9 @@ import * as EN from './englisch.js';
 import { FASSUNG } from './fassung.js';
 import * as Mitteilung from './mitteilung.js';
 import * as Oidc from './oidc.js';
+import * as Premium from './premium.js';
+import * as Grenzen from './grenzen.js';
+import * as Geschenk from './geschenk.js';
 import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne, codeAus } from './anmeldung.js';
 
 const TAG = 864e5, SITZUNG = 390 * TAG;
@@ -27,6 +30,9 @@ const tabellen = db => db.batch([
   'CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL, sitzung TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, zone TEXT NOT NULL, offen INTEGER NOT NULL DEFAULT 0, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS schluessel(name TEXT PRIMARY KEY, wert TEXT NOT NULL)',
   ...TABELLEN,
+  ...Premium.TABELLEN,
+  ...Grenzen.TABELLEN,
+  ...Geschenk.TABELLEN,
   // Ausdrückliche Einwilligung in die Verarbeitung der Gesundheitsdaten, mit Fassung des Textes und Zeitpunkt (ADR-0018)
   'CREATE TABLE IF NOT EXISTS einwilligungen(nutzer TEXT PRIMARY KEY, fassung INTEGER NOT NULL, t INTEGER NOT NULL)',
 ].map(s => db.prepare(s)));
@@ -340,10 +346,19 @@ const eingewilligt = async (db, ich) => !!await db.prepare('SELECT 1 da FROM ein
 // Was Gesundheitsdaten speichert oder weitergibt, geht nur mit Einwilligung. Lesen, Herunterladen und Löschen gehen immer
 const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push'];
 
+// Fragt die KI, soweit die Person noch etwas übrig hat (src/grenzen.js). Kein Text ins Protokoll
+const frageKi = async (env, ich, was, f, leer) => json(await Grenzen.begrenzt(env, ich, was, () => f().catch(() => { throw new Fehler(503, 'ki'); }), leer));
+
 async function api(req, env) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
   // Kommt von einem Server, nicht aus einem Browser: Schlüssel statt Herkunft und Sitzung
   if (weg === 'POST /unslip') { await schema(db); return vonUnslip(req, env, await req.json().catch(() => null) || {}); }
+  // Mollie nennt nur die Kennung einer Zahlung. Unbekanntes wird genauso beantwortet, damit niemand etwas ausprobieren kann
+  if (weg === 'POST /mollie') {
+    if (!env.MOLLIE_KEY) return json({ fehler: 'weg' }, 404);
+    await schema(db); await Premium.verbuche(env, new URLSearchParams(await req.text()).get('id') || '', url.origin);
+    return json({ ok: true });
+  }
   const ip = req.headers.get('cf-connecting-ip') || '-', oidc = url.pathname.match(/^\/api\/auth\/(google|apple)\/(start|callback)$/);
   // Hin zu Google oder Apple und zurück. Der Rückruf von Apple ist ein POST von dessen Seite, ihn schützt der Keks mit dem Zustand
   if (oidc && req.method === (oidc[2] === 'callback' && oidc[1] === 'apple' ? 'POST' : 'GET')) {
@@ -361,7 +376,7 @@ async function api(req, env) {
   const body = req.method === 'GET' ? {} : await req.json().catch(() => null) || {};
 
   // Ohne Anmeldung erreichbar, darum gebremst
-  if (['POST /code', 'POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
+  if (['POST /code', 'POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email', 'POST /kuendigen'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
   if (weg === 'POST /code') {
     const c = String(body.code || '').toUpperCase().replace(/[^A-Z2-9]/g, '');
     const wer = await werHat(db, c);
@@ -377,9 +392,11 @@ async function api(req, env) {
     return wer ? neueSitzung(db, wer) : json({ fehler: 'passkey' }, 401);
   }
   // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt es beim Zugangscode und dem Passkey
-  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env) });
+  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env), ...(Premium.kuendbar(env) && { kuendbar: true }) });
   if (weg === 'POST /auth/email/start') return json(await mailStart(env, body, ip));
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
+  // Kündigen und widerrufen muss ohne Anmeldung gehen (§§ 312k, 356a BGB)
+  if (weg === 'POST /kuendigen') return json(await Premium.kuendige(env, body, ip));
   const ich = await angemeldet(req, env);
   if (!ich) return json({ fehler: 'anmelden' }, 401);
   // Nach dem Rückweg von Google oder Apple: Wer ist jetzt angemeldet, und ist das gerade erst passiert?
@@ -389,14 +406,14 @@ async function api(req, env) {
   if (NUR_MIT.includes(weg) && !await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403);
 
   // Die App sagt, in welcher Sprache die Person sie nutzt. Alles andere gilt als Deutsch
-  const en = body.sprache === 'en';
+  const en = body.sprache === 'en', kauf = async () => ({ ...await Premium.status(env, ich), ki: await Grenzen.stand(env, ich) });
   switch (weg) {
     case 'GET /all': {
       const alle = url.searchParams.has('alles');
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 5000}))`).bind(ich).all();
       const { name, unslip } = await db.prepare('SELECT name, unslip FROM personen WHERE id=?').bind(ich).first();
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
-      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip, einwilligung: await eingewilligt(db, ich) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, unslip: !!env.UNSLIP_KEY && !!unslip, einwilligung: await eingewilligt(db, ich), ...(Premium.an(env) && { ki: await Grenzen.stand(env, ich), ...(await Geschenk.darfSchenken(env, ich) && { betreiber: true }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     case 'PUT /doc':
       if (body.teil) {
@@ -418,8 +435,8 @@ async function api(req, env) {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text || text.length > 500) return json({ fehler: 'daten' }, 400);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      // Kein Text ins Protokoll. Ist das freie Tageskontingent verbraucht, schlägt der Aufruf fehl und kostet nichts
-      try { return json({ teile: await zerlege(env.AI, text, en) }); } catch (_) { return json({ fehler: 'ki' }, 503); }
+      // Ist das freie Tageskontingent bei Cloudflare verbraucht, schlägt der Aufruf fehl und kostet nichts
+      return frageKi(env, ich, 'mahlzeit', async () => ({ teile: await zerlege(env.AI, text, en) }), o => !o.teile.length);
     }
     case 'POST /ton': {
       const ton = body.ton;
@@ -428,7 +445,7 @@ async function api(req, env) {
       if (!await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/ki' AND json_extract(data,'$.ton')=1").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
       if (!env.MISTRAL_KEY) return json({ fehler: 'schluessel' }, 503);
-      try { return json({ text: await hoere(env.MISTRAL_KEY, ton, en) }); } catch (_) { return json({ fehler: 'ki' }, 503); }
+      return frageKi(env, ich, 'erzaehlen', async () => ({ text: await hoere(env.MISTRAL_KEY, ton, en) }), o => !o.text);
     }
     case 'POST /frei': {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
@@ -436,7 +453,7 @@ async function api(req, env) {
       // Hier können Beschwerden und Medikamente drinstehen, darum nur nach eigenem Einschalten
       if (!await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/ki' AND json_extract(data,'$.frei')=1").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      try { return json({ eintraege: await verstehe(env.AI, text, en ? EN.FREI : FREI) }); } catch (_) { return json({ fehler: 'ki' }, 503); }
+      return frageKi(env, ich, 'ausfuellen', async () => ({ eintraege: await verstehe(env.AI, text, en ? EN.FREI : FREI) }), o => !o.eintraege.length);
     }
     case 'POST /empfehlungen': {
       const z = body.zeilen;
@@ -446,8 +463,23 @@ async function api(req, env) {
       // In der Schwangerschaft nie: Die KI weiß nichts davon, und ihre Tipps sind nicht dafür geprüft
       if (await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/schwanger' AND json_extract(data,'$.lauf.termin') IS NOT NULL").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      try { return json({ tipps: await empfiehl(env.AI, z, en) }); } catch (_) { return json({ fehler: 'ki' }, 503); }
+      return frageKi(env, ich, 'tipps', async () => ({ tipps: await empfiehl(env.AI, z, en) }), o => !o.tipps.length);
     }
+    case 'GET /premium': return json(await kauf());
+    case 'POST /premium/pruefen':
+      if (env.BREMSE && !(await env.BREMSE.limit({ key: 'kauf-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
+      await Premium.pruefe(env, ich, url.origin);
+      return json(await kauf());
+    case 'POST /premium/kaufen':
+      if (!await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403); // ohne Einwilligung bekommt keine KI etwas, also gäbe es nichts zu kaufen
+      if (env.BREMSE && !(await env.BREMSE.limit({ key: 'kauf-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
+      return json(await Premium.kaufe(env, ich, body, url.origin, en));
+    case 'POST /premium/code':
+      if (env.BREMSE && !(await env.BREMSE.limit({ key: 'kauf-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
+      await Geschenk.loeseEin(env, ich, body);
+      return json(await kauf());
+    case 'POST /geschenke': return json(await Geschenk.erstelle(env, ich, body));
+    case 'DELETE /geschenke': return json(await Geschenk.zieheZurueck(env, ich));
     case 'DELETE /doc':
       await db.prepare('DELETE FROM eintraege WHERE nutzer=? AND path=?').bind(ich, String(body.path)).run();
       return json({ ok: true });
@@ -500,7 +532,7 @@ async function api(req, env) {
     // Widerruft die Einwilligung und löscht das Konto mit allem, was dazugehört. personen zuletzt, daran hängt jede Anmeldung
     case 'POST /konto/loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
+      await db.batch([...['eintraege', 'passkeys', 'push', 'sitzungen', 'codes', 'wege', 'verbinden', 'einwilligungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Premium.kontoWeg(db, ich), ...Grenzen.kontoWeg(db, ich), ...Geschenk.kontoWeg(db, ich), db.prepare('DELETE FROM personen WHERE id=?').bind(ich)]);
       return json({ ok: true }, 200, setzeKeks('', 0));
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
     case 'POST /loeschen':
@@ -516,8 +548,8 @@ async function api(req, env) {
 
 export default {
   async fetch(req, env) {
-    try { return await api(req, env); } catch (e) { if (e instanceof Fehler) return json({ fehler: e.fehler }, e.status); console.log(String(e && e.stack || e)); return json({ fehler: 'server' }, 500); }
+    try { return await api(req, env); } catch (e) { if (e instanceof Fehler) return json({ fehler: e.fehler, ...e.mehr }, e.status); console.log(String(e && e.stack || e)); return json({ fehler: 'server' }, 500); }
   },
   // Jede Minute, siehe triggers in wrangler.jsonc
-  async scheduled(_, env) { await schema(env.DB); await Mitteilung.erinnere(env); },
+  async scheduled(_, env) { await schema(env.DB); await Promise.all([Mitteilung.erinnere(env), Premium.raeume(env), Grenzen.raeume(env), Geschenk.raeume(env)]); },
 };
