@@ -46,6 +46,33 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
     // Hinter der Sperre des Privatmodus ohne Passkey, beim Verbinden gleich mit dem Feld
     assert.deepEqual((await wege({ google: true }, { passkey: false, zurueck() {} })).an(), ['google', 'zurueck']);
     const v = await wege({ google: true, email: true }, { verbinden: true }); assert.match(v.form.innerHTML, /id="email"/); assert.deepEqual(v.an(), []);
+    // Kennt das Gerät einen Passkey, steht er groß vorn und nicht doppelt da. Hinter der Sperre des Privatmodus nie
+    const lager = {}; globalThis.localStorage = { getItem: k => lager[k] ?? null, setItem: (k, w) => { lager[k] = String(w); } };
+    try {
+      globalThis.Anmelden.merkePasskey(); assert.equal(lager['symptide-passkey'], '1');
+      const g = await wege({ google: true, zugangscode: true }); assert.deepEqual(g.an(), ['passkey', 'google', 'zugangscode']);
+      assert.match(g.form.innerHTML, /^<p[^>]*><\/p><button type="button" class="btn" data-an="passkey">/);
+      assert.deepEqual((await wege({ google: true }, { passkey: false, zurueck() {} })).an(), ['google', 'zurueck']);
+    } finally { delete globalThis.localStorage; }
+    // Der Code aus der Mail geht mit der sechsten Ziffer von selbst ab, genau einmal, und nur als Ziffern
+    const rufe = [], m = await wege({ email: true });
+    Object.assign(globalThis.Konto, { mailStart: async () => ({ challenge: 'c1' }), mailLogin: async (c, code) => { rufe.push([c, code]); await new Promise(r => setTimeout(r, 0)); } });
+    const feld = { id: 'mailcode', value: 'post@example.com' }, alt = m.form.querySelector; m.form.querySelector = was => was === 'input' || was === '#mailcode' ? feld : alt(was);
+    m.klick('email'); m.form.onsubmit({ preventDefault() {}, stopPropagation() {} }); await new Promise(r => setTimeout(r, 0));
+    assert.match(m.form.innerHTML, /id="mailcode"[^>]*autocomplete="one-time-code"/);
+    feld.value = '12345'; m.form.oninput({ target: feld }); assert.equal(rufe.length, 0);
+    feld.value = '123 456'; m.form.oninput({ target: feld }); m.form.onsubmit({ preventDefault() {}, stopPropagation() {} }); await new Promise(r => setTimeout(r, 5));
+    assert.deepEqual(rufe, [['c1', '123456']]);
+    // Wer den Code verbessert, während der alte noch unterwegs ist: Der neue geht nach dem Fehlschlag einmal von selbst ab
+    rufe.length = 0; globalThis.Konto.mailLogin = async (c, code) => { rufe.push(code); await new Promise(r => setTimeout(r, 0)); throw Object.assign(new Error('code'), { status: 400 }); };
+    feld.value = '111111'; m.form.oninput({ target: feld }); feld.value = '222222'; m.form.oninput({ target: feld }); await new Promise(r => setTimeout(r, 20));
+    assert.deepEqual(rufe, ['111111', '222222'], 'der falsche Code wird nicht wiederholt');
+    // Beim Verbinden ändert der Code das Konto: Dort schickt ihn erst der Knopf ab
+    const vb = await wege({ email: true }, { verbinden: true }), vrufe = []; Object.assign(globalThis.Konto, { mailStart: async () => ({ challenge: 'c2' }), mailVerbinden: async (c, code) => { vrufe.push(code); } });
+    const vf = { id: 'mailcode', value: 'post@example.com' }, valt = vb.form.querySelector; vb.form.querySelector = was => was === 'input' || was === '#mailcode' ? vf : valt(was);
+    vb.form.onsubmit({ preventDefault() {}, stopPropagation() {} }); await new Promise(r => setTimeout(r, 0));
+    vf.value = '123456'; vb.form.oninput({ target: vf }); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(vrufe, []);
+    vb.form.onsubmit({ preventDefault() {}, stopPropagation() {} }); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(vrufe, ['123456']);
     // Ohne Antwort vom Server steht das da
     const { form } = await wege(null); assert.equal(form.meldung.textContent, 'Keine Verbindung.');
   } finally { globalThis.window = vorher; }
