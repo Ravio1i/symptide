@@ -148,3 +148,11 @@ test('Nur die eigenen Skripte, nichts von fremden Servern, keine Gedankenstriche
   }
   assert.doesNotMatch(lies(ordner, 'styles.css'), /@import|url\(["']?(https?:)?\/\//);
 });
+
+test('Zuerst kommt das Sprechen, und dort steht, was man dafür braucht', () => {
+  for (const [n, bild, konto, ki] of [['index.html', 'sprechen.webp', /brauchst du ein Konto/, /an eine KI/], ['en/index.html', 'sprechen-en.webp', /need an account/, /to an AI/]]) {
+    const erster = lies(ordner, n).split('<section ')[1];
+    assert.ok(erster.includes(bild) && erster.includes('<blockquote>'), n); assert.match(erster, konto, n); assert.match(erster, ki, n);
+    assert.ok(existsSync(join(ordner, 'assets', bild)), bild);
+  }
+});
