@@ -1859,8 +1859,11 @@ setInterval(() => {
   if (p >= 60 !== zacke || mahnInnen() !== mahnStand) zeitstrahl(); else if ($('#pause')) $('#pause').textContent = dauer(p);
 }, 1000);
 
+// Bei jedem Zurückkommen fragt der Abgleich den Server, auch vor der Anmeldung. Steht die Tür schon da, bleibt sie, wie sie ist:
+// Neu gezeichnet wäre das Feld für den Code weg, während man ihn in der Mail nachliest
+const abgemeldet = () => { if (S.da || !$('.tor form, [data-lokalstart]')) tuer(); };
 async function los(hinweis = '') {
-  const r = await db.start(() => tuer());
+  const r = await db.start(abgemeldet);
   if (r) { S.da = true; male(); frische(); } else tuer(r !== null, hinweis);
 }
 // Nach einer neuen Anmeldung geht der Privatmodus aus: Wer sie braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor

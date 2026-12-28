@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 import { NEU_JE_IP_TAG, JE_ADRESSE_STUNDE } from '../src/anmeldung.js';
 import { leereLager } from '../src/oidc.js';
@@ -155,4 +156,14 @@ test('Wer aus personen gelöscht ist, kommt auch über verbundene Wege nicht meh
 test('Die Sperre öffnet nur nach einer gerade erst geprüften Anmeldung', async () => {
   const { env, ruf, perMail } = await aufbau(), { s } = await perMail(MAIL), eben = async () => (await ruf('GET /ich', null, { s, 'x-ich': 'jemand-anderes' })).o.eben;
   assert.equal(await eben(), true); env.DB.roh.exec('UPDATE sitzungen SET bis=bis-120000'); assert.equal(await eben(), false);
+});
+test('Wer für den Code zur Mail wechselt, findet beim Zurückkommen das Feld noch vor', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /await db\.start\(abgemeldet\)/); // läuft bei jedem 401 des Abgleichs, auch nach einem Tabwechsel
+  const quelle = js.match(/const abgemeldet = (\(\) => \{.*\});/)[1];
+  const neuGezeichnet = (da, steht) => { let n = 0; new Function('S', '$', 'tuer', `(${quelle})()`)({ da }, wahl => wahl.split(', ').includes(steht), () => { n++; }); return n === 1; };
+  assert.equal(neuGezeichnet(false, '.tor form'), false, 'die Tür steht schon da');
+  assert.equal(neuGezeichnet(false, '[data-lokalstart]'), false, 'Start ohne Konto steht da');
+  assert.equal(neuGezeichnet(false, ''), true, 'nach „Kein Netz“ kommt die Tür');
+  assert.equal(neuGezeichnet(true, ''), true, 'unterwegs abgemeldet kommt die Tür');
 });
