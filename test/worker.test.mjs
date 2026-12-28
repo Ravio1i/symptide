@@ -249,3 +249,12 @@ test('Passkeys: Der Server nennt nur die eigenen, damit ein Gerät keinen zweite
   assert.deepEqual((await ruf('POST /passkey/start', {}, { s: fremd })).o.ids, ['fremder']);
   assert.equal((await ruf('POST /passkey/start')).st, 401);
 });
+test('Eine abgebrochene erste Anfrage hält die nächsten nicht auf, danach werden die Tabellen nicht nochmal angelegt', async () => {
+  const db = d1(), batch = db.batch.bind(db); let n = 0;
+  db.batch = l => ++n === 1 ? new Promise(() => {}) : batch(l);
+  const hol = () => worker.fetch(new Request(O + '/api/all', { headers: { origin: O } }), { ...env, DB: db });
+  hol();
+  let uhr; const zweite = await Promise.race([hol(), new Promise(ok => { uhr = setTimeout(ok, 1000, { status: 'hängt' }); })]); clearTimeout(uhr);
+  assert.equal(zweite.status, 401);
+  const danach = n; assert.equal((await hol()).status, 401); assert.equal(n, danach);
+});
