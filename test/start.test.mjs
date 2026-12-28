@@ -67,6 +67,12 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
     rufe.length = 0; globalThis.Konto.mailLogin = async (c, code) => { rufe.push(code); await new Promise(r => setTimeout(r, 0)); throw Object.assign(new Error('code'), { status: 400 }); };
     feld.value = '111111'; m.form.oninput({ target: feld }); feld.value = '222222'; m.form.oninput({ target: feld }); await new Promise(r => setTimeout(r, 20));
     assert.deepEqual(rufe, ['111111', '222222'], 'der falsche Code wird nicht wiederholt');
+    // Beim Verbinden ändert der Code das Konto: Dort schickt ihn erst der Knopf ab
+    const vb = await wege({ email: true }, { verbinden: true }), vrufe = []; Object.assign(globalThis.Konto, { mailStart: async () => ({ challenge: 'c2' }), mailVerbinden: async (c, code) => { vrufe.push(code); } });
+    const vf = { id: 'mailcode', value: 'post@example.com' }, valt = vb.form.querySelector; vb.form.querySelector = was => was === 'input' || was === '#mailcode' ? vf : valt(was);
+    vb.form.onsubmit({ preventDefault() {}, stopPropagation() {} }); await new Promise(r => setTimeout(r, 0));
+    vf.value = '123456'; vb.form.oninput({ target: vf }); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(vrufe, []);
+    vb.form.onsubmit({ preventDefault() {}, stopPropagation() {} }); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(vrufe, ['123456']);
     // Ohne Antwort vom Server steht das da
     const { form } = await wege(null); assert.equal(form.meldung.textContent, 'Keine Verbindung.');
   } finally { globalThis.window = vorher; }
