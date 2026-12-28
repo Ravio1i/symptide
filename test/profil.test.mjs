@@ -26,3 +26,8 @@ test('Zurück geht im Profil eine Stufe zurück, auch von Zyklus und Schwangersc
   assert.match(js, /else if \('stufe' in d\) stufe\(\);/);
   for (const t of ['Dein Zyklus', 'Schwangerschaft', 'Der Modus ist aus']) assert.match(js, new RegExp('stufe = kontoBlatt;\\n  oeffne\\(T`' + t + '`'));
 });
+test('Auswahl anpassen: Eigenes nutzt dieselbe Liste wie das Eintragen und lässt sich ebenso ausblenden', () => {
+  const f = js.match(/function nimmEigenes\(\) \{[\s\S]*?\n\}/)[0];
+  assert.match(f, /db\.ergaenze\('meta\/eigene', \{ \[n\]: s \}\)/); assert.match(f, /db\.ergaenze\('meta\/aus', \{ \[s \+ n\]: null \}\)/);
+  assert.match(js, /\.\.\.eigene\(s\)\]\.filter\(n => !versteckt\(s \+ n\)/);
+});

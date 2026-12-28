@@ -921,7 +921,7 @@ function startSeite() {
     + (arten.length ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}</div></div>` : '');
 }
 function auswahl() {
-  const alle = s => [...new Set([...D[s === 'k' ? 'koerper' : 'gefuehl'].filter(n => !versteckt(s + n) || B.mehr?.some(x => x.name === n && x.side === s)), ...eigene(s), ...(B.name && B.side === s ? [B.name] : [])])];
+  const alle = s => [...new Set([...[...D[s === 'k' ? 'koerper' : 'gefuehl'], ...eigene(s)].filter(n => !versteckt(s + n) || B.mehr?.some(x => x.name === n && x.side === s)), ...(B.name && B.side === s ? [B.name] : [])])];
   const extra = lauf() ? G.SYMPTOME : [], chips = (s, l = alle(s).filter(n => s === 'g' || !extra.includes(n))) => l.map(n => {
     const eig = eigene(s).includes(n) ? ` data-eig="${E(s + n)}"` : '';
     if (B.id) return radio('sym', s + n, B.name === n && B.side === s, E(nenne(n))).replace('<label', '<label' + eig);
@@ -1241,6 +1241,14 @@ blatt.addEventListener('input', ev => {
   else if (name === 'note') B.note = v;
   stelleFuss();
 });
+// Eigenes im Profil ergänzen, in derselben Liste wie beim Eintragen. Gibt es das schon, kommt es nur zurück in die Auswahl
+function nimmEigenes() {
+  const s = kNeu, v = $('[name=eigenneu]')?.value.trim(); if (!s) return; kNeu = '';
+  const l = D[s === 'k' ? 'koerper' : 'gefuehl'], n = v && ([...l, ...eigene(s)].find(x => x.toLowerCase() === v.toLowerCase()) || Sprachen.kanon(v, s));
+  if (n) { if (!l.includes(n)) db.ergaenze('meta/eigene', { [n]: s }); if (meta('aus')[s + n]) db.ergaenze('meta/aus', { [s + n]: null }); }
+  kontoBlatt('auswahl'); return n && s + n;
+}
+blatt.addEventListener('change', e => { if (e.target.name === 'eigenneu') nimmEigenes(); });
 blatt.addEventListener('change', e => { if (e.target.name === 'teil' && !tauscht) nimmTeil(); });
 let ruht = 0;
 blatt.addEventListener('scroll', ev => { if (ev.target.classList?.contains('rad')) { clearTimeout(ruht); ruht = setTimeout(liesRaeder, 130); } }, true);
@@ -1248,6 +1256,7 @@ blatt.addEventListener('keydown', e => {
   if (['Enter', ' '].includes(e.key) && e.target.type === 'range') { e.preventDefault(); e.target.dispatchEvent(new Event('input', { bubbles: true })); return; } // die Mitte wählen, ohne zu ziehen
   const r = e.target.closest('.rad'), n = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
   if (r && n) { e.preventDefault(); r.scrollTo({ top: (stand(r) + n) * REIHE }); }
+  if (e.key === 'Enter' && e.target.name === 'eigenneu') { e.preventDefault(); const s = kNeu, k = nimmEigenes(); (k && blatt.querySelector(`[data-aus="${CSS.escape(k)}"]`) || $(`[data-eigneu=${s}]`))?.focus(); }
   if (e.key === 'Enter' && e.target.name === 'teil') { e.preventDefault(); nimmTeil(); $('[data-teilneu]')?.focus(); }
   else if (e.key === 'Enter' && B?.mehr && e.target.matches('input.feld')) { e.preventDefault(); (e.target.name === 'mname' && blatt.querySelector('[name=mdose]') || e.target)[e.target.name === 'mname' ? 'focus' : 'blur'](); }
   else if (e.key === 'Enter' && e.target.matches('input.feld') && !e.target.form) { e.preventDefault(); $('[data-ok]:not(:disabled)')?.click(); } });
@@ -1440,7 +1449,7 @@ async function holeTipps(z, neu) {
   if (da()) zeigeTipps();
 }
 // Vorn stehen nur die Schalter, Seltenes und Folgenreiches liegt auf zwei Unterseiten: 'zugang' und 'daten'
-let kSeite = '', M = null; // M: die Erinnerung, die gerade entsteht oder geändert wird
+let kSeite = '', kNeu = '', M = null; // M: die Erinnerung, die gerade entsteht oder geändert wird
 // Trägt deploy/stand.sh beim Deploy ein, auf main leer
 const VERSION = $('meta[name=version]')?.content || '';
 const ez = (attr, text, cap = '', ic = '', kl = '') => `<button type="button" class="ez${kl}" ${attr}><span class="name">${text}${cap ? `<span class="cap">${cap}</span>` : ''}</span>${ic && icon(ic)}</button>`;
@@ -1557,7 +1566,7 @@ async function nachKauf() {
   if (kPrem.vertrag) await db.sync();
 }
 function kontoBlatt(seite = '') {
-  B = null; kSeite = seite; profil = true;
+  B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
   if (seite === 'mail') {
     oeffne(T`E-Mail verbinden`, '', `<p class="body">${T`Danach kannst du dich mit einem Code anmelden, den wir dir schicken. Gespeichert wird von der Adresse nur ein Prüfwert.`}</p><form class="gr"></form>`, '', zurueck.replace('data-konto', 'data-konto="zugang"'));
@@ -1578,10 +1587,11 @@ function kontoBlatt(seite = '') {
   if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, musst du dich neu anmelden. Sieh vorher nach, dass du dafür einen Weg hast.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
   if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
   if (seite === 'auswahl') {
-    const aus = meta('aus'), teil = (titel, l) => `<section class="kat"><h3 class="lab">${titel}</h3>${block(l.map(([k, n]) => schalter(`data-aus="${E(k)}"`, E(n), aus[k] !== true)).join(''))}</section>`;
+    const aus = meta('aus'), pos = $('.binnen .bubbles') ? $('.binnen').scrollTop : 0, teil = (titel, innen) => `<section class="kat"><h3 class="lab">${titel}</h3>${innen}</section>`;
     // In der Schwangerschaft fehlen hier die Beschwerden mit Warnhinweis, denn sie stehen dann immer zur Auswahl
-    const namen = s => D[s === 'k' ? 'koerper' : 'gefuehl'].filter(n => !lauf() || !warntBei(n)).map(n => [s + n, nenne(n)]);
-    return oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, ANDERE.map(k => [k, T(TITEL[k])]))}${teil(T`Körper`, namen('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, namen('g'))}`, '', zurueck);
+    const bubbles = s => `<div class="reihe bubbles">${[...new Set([...D[s === 'k' ? 'koerper' : 'gefuehl'], ...eigene(s)])].filter(n => !lauf() || !warntBei(n)).map(n => { const k = E(s + n), an = aus[s + n] !== true; return `<button type="button" class="c${an ? ' on' : ''}" data-aus="${k}"${eigene(s).includes(n) ? ` data-eig="${k}"` : ''} aria-pressed="${an}">${E(nenne(n))}</button>`; }).join('')}${kNeu === s ? `<input class="card feld" name="eigenneu" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="${s === 'k' ? T`Was spürst du im Körper?` : T`Was fühlst du?`}" aria-label="${s === 'k' ? T`Eigenes, Körper` : T`Eigenes, Gefühl`}">` : `<button type="button" class="c" data-eigneu="${s}">${T`+ Eigenes`}</button>`}</div>`;
+    oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, block(ANDERE.map(k => schalter(`data-aus="${k}"`, T(TITEL[k]), aus[k] !== true)).join('')))}${teil(T`Körper`, bubbles('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, bubbles('g'))}<p class="cap">${T`Hell heißt: steht zur Auswahl. Tippe zum Umschalten.`}${eigene('k').length + eigene('g').length ? ' ' + T`Eigene lange drücken, um sie zu löschen.` : ''}</p>`, '', zurueck);
+    $('.binnen').scrollTop = pos; return;
   }
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
@@ -1716,7 +1726,8 @@ addEventListener('click', async ev => {
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
   else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
-  else if (d.aus) { const an = meta('aus')[d.aus] === true; db.ergaenze('meta/aus', { [d.aus]: an ? null : true }); k.setAttribute('aria-checked', an); }
+  else if (d.aus) { const an = meta('aus')[d.aus] === true; db.ergaenze('meta/aus', { [d.aus]: an ? null : true }); if (k.role === 'switch') k.setAttribute('aria-checked', an); else { k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); } }
+  else if (d.eigneu) { kNeu = d.eigneu; kontoBlatt('auswahl'); $('[name=eigenneu]').focus(); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
@@ -1824,10 +1835,10 @@ function frageNach(eig) {
   nachfrage.showModal(); $('#fragetitel').focus();
 }
 function loescheEigenes(eig) {
-  const side = eig[0], name = eig.slice(1), neu = () => { if (blatt.open && B?.kind === 'symptom') zeigeBlatt(); };
+  const side = eig[0], name = eig.slice(1), aus = !!meta('aus')[eig], neu = () => { if (blatt.open && B?.kind === 'symptom') zeigeBlatt(); else if (blatt.open && !B && kSeite === 'auswahl') kontoBlatt('auswahl'); };
   if (B?.mehr) B.mehr = B.mehr.filter(x => x.name !== name || x.side !== side);
-  db.ergaenze('meta/eigene', { [name]: null }); neu();
-  toast(T`„${nenne(name)}“ gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/eigene', { [name]: side }); neu(); });
+  db.ergaenze('meta/eigene', { [name]: null }); if (aus) db.ergaenze('meta/aus', { [eig]: null }); neu();
+  toast(T`„${nenne(name)}“ gelöscht`, T`Rückgängig`, () => { db.ergaenze('meta/eigene', { [name]: side }); if (aus) db.ergaenze('meta/aus', { [eig]: true }); neu(); });
 }
 blatt.addEventListener('contextmenu', ev => { if (ev.target.closest('[data-eig]')) ev.preventDefault(); });
 const los_ = () => { clearTimeout(halten); start = null; document.querySelector('.halt')?.classList.remove('halt'); };
