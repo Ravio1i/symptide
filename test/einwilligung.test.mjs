@@ -63,3 +63,9 @@ test('Die Einwilligung nennt die KI für Mahlzeiten und den Ort, aber keinen Anb
   // Wer Sprechen oder Empfehlungen schon anhat, erfährt beim neuen Ja, dass es auch dafür gilt
   assert.match(text, /meta\('ki'\)\.frei \|\| meta\('ki'\)\.ton \|\| meta\('ki'\)\.tipps/);
 });
+test('Ein neues Ja schützt die Einträge vor einem hängengebliebenen Widerruf, auch wenn es zu einer anderen Fassung gehört', async () => {
+  const { env, sql, ruf, a } = await aufbau(), weg = () => ruf('DELETE /eintraege', { sicher: 'ja' }, a);
+  await ruf('POST /einwilligung', JA, a); await ruf('PUT /doc', eintrag, a);
+  for (const f of [FASSUNG - 1, FASSUNG, FASSUNG + 1]) { env.DB.roh.prepare('UPDATE einwilligungen SET fassung=?').run(f); assert.equal((await weg()).st, 409); assert.equal(sql('SELECT * FROM eintraege').length, 1); }
+  await ruf('DELETE /einwilligung', { sicher: 'ja' }, a); assert.equal((await weg()).st, 200); assert.equal(sql('SELECT * FROM eintraege').length, 0);
+});

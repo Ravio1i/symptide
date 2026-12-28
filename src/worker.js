@@ -546,11 +546,12 @@ async function api(req, env) {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       await db.batch([...['einwilligungen', 'push'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)), ...Verbindung.kontoWeg(db, ich)]);
       return json({ ok: true });
-    // Danach holt das Gerät alles zu sich und ruft dies hier. Gilt inzwischen wieder ein Ja, etwa von einem anderen Gerät, wird nichts gelöscht
+    // Danach holt das Gerät alles zu sich und ruft dies hier. Gilt inzwischen wieder ein Ja, etwa von einem anderen Gerät, wird nichts gelöscht.
+    // Jede Fassung zählt: Der Widerruf entfernt die Zeile, steht wieder eine da, kam das Ja danach
     case 'DELETE /eintraege':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.prepare('DELETE FROM eintraege WHERE nutzer=?1 AND NOT EXISTS (SELECT 1 FROM einwilligungen WHERE nutzer=?1 AND fassung=?2)').bind(ich, FASSUNG).run();
-      return await eingewilligt(db, ich) ? json({ fehler: 'eingewilligt' }, 409) : json({ ok: true });
+      await db.prepare('DELETE FROM eintraege WHERE nutzer=?1 AND NOT EXISTS (SELECT 1 FROM einwilligungen WHERE nutzer=?1)').bind(ich).run();
+      return await db.prepare('SELECT 1 da FROM einwilligungen WHERE nutzer=?').bind(ich).first('da') ? json({ fehler: 'eingewilligt' }, 409) : json({ ok: true });
     // Widerruft die Einwilligung und löscht das Konto mit allem, was dazugehört. personen zuletzt, daran hängt jede Anmeldung
     case 'POST /konto/loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
