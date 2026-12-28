@@ -646,7 +646,7 @@ const vertragLinks = () => kuendbar ? `<br><a href="/kuendigen" target="_blank" 
 const pruefeKuendbar = () => Anmelden.anbieter().then(x => { if (!kuendbar && x?.kuendbar) { kuendbar = true; document.querySelectorAll('.recht').forEach(p => p.insertAdjacentHTML('beforeend', vertragLinks())); } });
 const rechtliches = () => `<p class="cap recht"><a href="${SEITEN}datenschutz/" target="_blank" rel="noopener">${T`Datenschutzerklärung`}</a> · <a href="${SEITEN}impressum/" target="_blank" rel="noopener">${T`Impressum`}</a>${vertragLinks()}</p>`;
 // Ohne Ja kommt nichts auf den Server. Wer nicht will, behält alles auf dem Gerät und kommt immer an die eigenen Daten und an das Löschen.
-// S.will: Hier liegt alles nur auf dem Gerät, und die Person kann dabei bleiben. 'neu' gleich nach dem Anmelden, true vom Schalter in den Einstellungen
+// S.halb: Ein Ja ist beim Übertragen abgebrochen, der Server kann schon etwas haben. S.will: Hier liegt alles nur auf dem Gerät, und die Person kann dabei bleiben. 'neu' gleich nach dem Anmelden, true vom Schalter in den Einstellungen
 function einwilligung() {
   if ($('#einwilligung')) return;
   blatt.close(); himmel();
@@ -1901,12 +1901,12 @@ addEventListener('click', async ev => {
   else if ('kontoweg' in d) erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true);
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein
-    try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) throw e; S.will = false; male(); kontoBlatt('anmelden'); return $('#titel').focus(); }
-    S.will = false; male();
+    try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) { S.halb = db.lokal(); throw e; } S.will = false; male(); kontoBlatt('anmelden'); return $('#titel').focus(); }
+    S.will = S.halb = false; male();
   }, T`Das hat nicht geklappt.`);
   else if ('verbja' in d || 'verbnein' in d) versuch(k, () => antworteVerb('verbja' in d), T`Das hat nicht geklappt.`);
   else if (d.trenneapp) { const n = APPS[d.trenneapp]; erstFragen(T`${n} trennen?`, T`Was schon da ist, bleibt.`, T`Trennen`, () => versuch(k, async () => { await db.trenneApp(d.trenneapp); kontoBlatt(); $('#titel').focus(); toast(T`Getrennt. Was schon da ist, bleibt.`); }, T`Das hat nicht geklappt.`)); }
-  else if ('willnicht' in d) { S.will = false; male(); toast(T`Deine Einträge bleiben auf diesem Gerät`); }
+  else if ('willnicht' in d) { S.will = false; male(); toast(S.halb ? T`Das Speichern wurde unterbrochen, ein Teil kann schon auf dem Server liegen. Schalte es ein und wieder aus, um ihn dort zu löschen.` : T`Deine Einträge bleiben auf diesem Gerät`); }
   else if ('ohnekonto' in d) ohneKonto();
   else if ('zurtuer' in d) los();
   else if ('lokalstart' in d) versuch(k, async () => { db.ohneKonto(); await los(); if (S.sprache) { db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; } }, T`Das hat nicht geklappt.`);

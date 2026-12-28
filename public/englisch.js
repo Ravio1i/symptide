@@ -201,6 +201,7 @@ globalThis.ENGLISCH = {
     'Mit einem Konto kannst du deine Einträge über Geräte hinweg speichern. Beim Anmelden wird noch keiner übertragen, danach fragt Symptide dich erst.': 'With an account you can save your entries across devices. Signing in does not transfer any of them, Symptide asks you first.',
     'Neue Konten sind zurzeit noch nicht offen. Ohne Konto trägst du einfach weiter auf diesem Gerät ein.': 'New accounts are not open yet. Without an account you simply keep logging on this device.',
     'Dazu gibt es noch kein Konto. Du kannst ohne Konto auf diesem Gerät weitermachen.': 'There is no account for this yet. You can carry on without an account on this device.',
+    'Das Speichern wurde unterbrochen, ein Teil kann schon auf dem Server liegen. Schalte es ein und wieder aus, um ihn dort zu löschen.': 'Saving was interrupted, some of it may already be on the server. Turn it on and off again to delete it there.',
     'Um über Geräte hinweg zu speichern': 'To save across devices',
     'Du bist angemeldet. Deine Einträge liegen weiter nur auf diesem Gerät.': 'You are signed in. Your entries are still only on this device.',
     'Dafür musst du dich anmelden und deine Einträge über Geräte hinweg speichern. Bisher liegen sie nur auf diesem Gerät.': 'For this, you need to sign in and save your entries across devices. So far they are only on this device.',

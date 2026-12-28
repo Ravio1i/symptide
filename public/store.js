@@ -92,7 +92,9 @@ window.Konto = (() => {
   const drin = async r => {
     // Was nur hier liegt, darf eine fremde Anmeldung nicht löschen
     if (lokal && ich && ich.id !== r.ich) { await fetch('/api/logout', { method: 'POST' }).catch(() => {}); throw Object.assign(new Error('fremd'), { status: 409 }); }
-    const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
+    const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU);
+    // Gleich merken: Lokal fragt kein Abgleich danach, und ohne die Person blieben ihre neuen Einträge nach dem Neuladen verdeckt
+    ich ??= { id: r.ich }; merke(ICH, ich); return anders; };
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   addEventListener('storage', e => { if (e.key === LOKAL && !!e.newValue !== lokal) return location.reload(); if (e.key?.startsWith(W) && e.newValue) { const w = JSON.parse(e.newValue); if (!w.ich || w.ich === ich?.id) { setze(w); hoerer.forEach(f => f()); } } });
@@ -121,13 +123,13 @@ window.Konto = (() => {
       catch (e) { if (zu(e)) { sperre(); return false; } return null; }
     },
     // Ein Zugangscode von früher (ADR-0024)
-    async code(code) { const r = await ruf('POST', '/code', { code }); await drin(r); ich ??= { id: r.ich }; },
+    async code(code) { const r = await ruf('POST', '/code', { code }); await drin(r); },
     // Welche Wege es gibt, als { email, google, apple, zugangscode }
     anbieter: () => ruf('GET', '/auth/providers', null, 5000),
     mailStart: (email, sprache) => ruf('POST', '/auth/email/start', { email, sprache }),
-    async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); ich ??= { id: r.ich }; },
+    async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); },
     // Zurück von Google oder Apple: übernimmt die Person der neuen Anmeldung. true, wenn sie höchstens eine Minute alt ist
-    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); ich ??= { id: r.ich }; return r.eben; },
+    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); return r.eben; },
     // Verbundene Wege als { wege: ['google', …] }
     wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }),
     // Andere Apps verbinden (ADR-0025): Antwort auf die Frage, liefert die Adresse, zu der es zurückgeht
