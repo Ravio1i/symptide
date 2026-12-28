@@ -228,6 +228,7 @@ let mahnStand = '';
 const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
 // Der Kopf der Karte öffnet den Eintrag dazu, der Stift die Erinnerung selbst
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" data-genommen="${E(x.id)}">${x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
+const frische = () => Melden.frische(Erinnern.faellig(meta('erinnern'), log()).length > 0);
 const dran = id => Erinnern.faellig(meta('erinnern'), log()).find(x => x.id === id);
 // Hakt eine fällige Erinnerung ab und gibt zurück, wie man es zurücknimmt. Eine einmalige ist damit fertig und verschwindet aus der Liste
 function hakeAb(x) {
@@ -1450,7 +1451,7 @@ blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck'
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
-const drin = async () => { S.da = true; await db.sync(); Melden.frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
+const drin = async () => { S.da = true; await db.sync(); frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
 const sicher = (k, text) => { if (k.dataset.sicher) return true; k.dataset.sicher = 1; k.querySelector('.name').textContent = text; setTimeout(() => { if (k.isConnected) kontoBlatt(kSeite); }, 5000); return false; };
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
@@ -1563,8 +1564,10 @@ addEventListener('click', async ev => {
   else if ('ja' in d) { merkePeriode(P.von, P.raum ? P.bis : null); P = null; db.ergaenze('meta/zyklus', { an: true }); }
   else if ('nein' in d) { P = null; db.ergaenze('meta/zyklus', { an: false }); }
   else if ('melden' in d) versuch(k, async () => {
-    if (Melden.an()) await Melden.aus(); else if (!await Melden.ein()) return toast(T`Dein Gerät lässt keine Mitteilungen zu. Erlaube sie in den Einstellungen.`);
+    const an = Melden.an();
+    if (an) await Melden.aus(); else if (!await Melden.ein()) return toast(T`Dein Gerät lässt keine Mitteilungen zu. Erlaube sie in den Einstellungen.`);
     kontoBlatt('erinnern'); $('[data-melden]').focus();
+    if (!an) toast(await Melden.teste() ? T`Eine Testnachricht ist unterwegs.` : T`Eingeschaltet, aber der Test ging nicht raus.`);
   }, T`Das hat nicht geklappt.`);
   else if (d.meldeart) versuch(k, async () => { await Melden.ein(d.meldeart === '1'); kontoBlatt('erinnern'); $(`[data-meldeart="${d.meldeart}"]`).focus(); }, T`Das hat nicht geklappt.`);
   else if (d.genommen) beantworte(d.genommen, 'genommen');
@@ -1669,7 +1672,7 @@ blatt.addEventListener('pointerup', zugEnde); blatt.addEventListener('pointercan
 // Bildschirmtastatur: Knopf darüber halten
 visualViewport?.addEventListener('resize', () => { document.documentElement.style.setProperty('--tast', Math.max(0, innerHeight - visualViewport.height) + 'px'); document.documentElement.classList.toggle('tippt', innerHeight - visualViewport.height > 120); if (blatt.open) document.activeElement?.scrollIntoView?.({ block: 'nearest' }); });
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.da) Melden.frische(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.da) frische(); });
 // Die Uhr läuft mit
 let minute = '', tagJetzt = heute();
 setInterval(() => {
@@ -1683,7 +1686,7 @@ setInterval(() => {
 
 async function los(hinweis = '') {
   const r = await db.start(() => tuer());
-  if (r) { S.da = true; male(); Melden.frische(); } else tuer(r !== null, hinweis);
+  if (r) { S.da = true; male(); frische(); } else tuer(r !== null, hinweis);
 }
 // Nach einer neuen Anmeldung geht der Privatmodus aus: Wer sie braucht, dem fehlt der Passkey, und sonst stünde man jedes Mal wieder davor
 async function neuAngemeldet(code) {

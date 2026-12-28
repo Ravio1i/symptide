@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
 // Mitteilung zu einer Erinnerung. Safari verlangt, dass jede sichtbar wird, darum kommt auch ohne lesbaren Inhalt eine
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) {}
-  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: 'erinnerung', renotify: true, icon: '/icon-192.png' }));
+  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: d.art || 'erinnerung', renotify: true, icon: '/icon-192.png' }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

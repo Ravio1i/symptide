@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDecipheriv, createECDH, createHash, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
 import { erinnere, gueltig, inhalt, neuFaellig, schluessel } from '../src/mitteilung.js';
@@ -87,4 +88,22 @@ test('Es gilt die Ortszeit des Geräts, und mehrere stehen in einer Mitteilung',
   const m = { a: { um: '08:00', name: 'A' }, b: { um: '08:10', name: 'B' } }, t = Date.UTC(2026, 11, 27, 13, 0); // 8 Uhr in New York
   assert.equal(neuFaellig(m, [], t, t - 6e4, 'Europe/Berlin'), null); assert.deepEqual(neuFaellig(m, [], t, t - 6e4, 'America/New_York').map(x => x.name), ['A']);
   const l = neuFaellig(m, [], t + 6e5, t + 54e4, 'America/New_York'); assert.equal(inhalt(l, 1, 'de').text, 'A, B'); assert.equal(inhalt(l, 0, 'de').text, 'Du hast eine Erinnerung');
+});
+test('Testnachricht geht nur an das eigene, angemeldete Gerät und verrät nichts', async t => {
+  const { ruf, rein, env } = await neu(), s = await rein(), g = geraet('a'), raus = []; let st = 201;
+  t.mock.method(globalThis, 'fetch', async (u, o) => { raus.push({ u, ...o }); return new Response(null, { status: st }); });
+  await ruf('PUT /doc', meta(), s); const test = x => ruf('POST /push/test', { endpoint: g.abo.endpoint }, x);
+  assert.equal((await test(s)).o.ok, false); assert.equal((await test()).st, 401); assert.equal(raus.length, 0);
+  await ruf('POST /push', { ...g.abo, offen: true }, s); assert.equal((await test(s)).o.ok, true);
+  assert.equal(raus[0].u, g.abo.endpoint); assert.deepEqual(g.lies(raus[0].body), { titel: 'Es klappt', text: 'So sehen deine Erinnerungen aus.', art: 'test' });
+  env.DB.roh.exec("UPDATE push SET nutzer='andere'"); assert.equal((await test(s)).o.ok, false); assert.equal(raus.length, 1);
+  env.DB.roh.exec("UPDATE push SET nutzer='test'"); st = 403; assert.equal((await test(s)).o.ok, false);
+  st = 410; assert.equal((await test(s)).o.ok, false); assert.equal(env.DB.roh.prepare('SELECT count(*) n FROM push').get().n, 0);
+});
+test('Beim Öffnen bleibt die Mitteilung stehen, solange etwas dran ist', async () => {
+  let zu = 0; const abo = { toJSON: () => ({ endpoint: 'x', keys: {} }) }, w = {};
+  const navigator = { serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => abo }, getNotifications: async () => [{ close: () => zu++ }] }) } };
+  const Notification = { permission: 'granted' }; Object.assign(w, { PushManager: 1, Notification });
+  new Function('window', 'navigator', 'localStorage', 'Notification', 'Konto', readFileSync(new URL('../public/melden.js', import.meta.url), 'utf8'))(w, navigator, { getItem: () => '{"offen":false}' }, Notification, { pushAn: async () => {} });
+  await w.Melden.frische(true); assert.equal(zu, 0); await w.Melden.frische(false); assert.equal(zu, 1);
 });

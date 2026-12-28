@@ -168,7 +168,7 @@ window.Konto = (() => {
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: (zeilen, sprache) => ruf('POST', '/empfehlungen', { zeilen, sprache }, 20000),
     // Mitteilungen: öffentlicher Schlüssel des Servers als { k }, dieses Gerät an- und abmelden
-    pushKey: () => ruf('GET', '/push'), pushAn: x => ruf('POST', '/push', x), pushAus: endpoint => ruf('DELETE', '/push', { endpoint }),
+    pushKey: () => ruf('GET', '/push'), pushAn: x => ruf('POST', '/push', x), pushTest: endpoint => ruf('POST', '/push/test', { endpoint }), pushAus: endpoint => ruf('DELETE', '/push', { endpoint }),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
     // Danach geht alles hinaus, was bis dahin gewartet hat. Lag es nur hier, kommt zuerst dazu, was dem Server fehlt.
