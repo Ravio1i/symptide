@@ -436,6 +436,7 @@ dialog[open]::backdrop{opacity:1}
 .rad{position:relative;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;padding:68px 0;scrollbar-width:none;touch-action:pan-y;-webkit-mask-image:linear-gradient(transparent,#000 42%,#000 58%,transparent);mask-image:linear-gradient(transparent,#000 42%,#000 58%,transparent)}
 .rad::-webkit-scrollbar{display:none}
 .rad div{height:34px;display:grid;place-items:center;scroll-snap-align:center;font-size:var(--t4);font-weight:600;cursor:pointer;user-select:none;-webkit-user-select:none}
+.radjetzt{flex:none;align-self:center}
 .rad:focus-visible{outline-offset:-2px;border-radius:10px}
 
 /* Rückblick */
