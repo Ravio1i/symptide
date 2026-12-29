@@ -52,7 +52,12 @@ test('Heiligabend 2026 ist Vollmond: Der Tag zählt ab Mitternacht, nicht ab Mit
 test('Bleibt die App offen, ziehen Mond, Meer und die offene Seite nach, und jeder Tag hat einen Namen zum Vorlesen', () => {
   const uhr = js.match(/minute = jetzt;[\s\S]*?\}, 1000\)/)[0];
   assert.match(uhr, /meer\(\)[\s\S]*ichInnen\(\)[\s\S]*mondNeu\(\)[\s\S]*S\.tab !== 'zeit'/);
-  assert.match(js, /function mondNeu\(\) \{ if \(!blatt\.open \|\|/); // eine geschlossene Seite bleibt zu, ihr Inhalt steht noch im Blatt
   assert.match(js, /class="vh">\$\{lang\(Z\.datum\(t\)\)\}, \$\{T\(mondTag\(t\)\)\}/);
+});
+test('Um Mitternacht rückt nur eine offene Mondseite weiter, eine geschlossene bleibt zu', () => {
+  const quelle = js.match(/function mondNeu\(\) \{.*\}/)[0];
+  const lauf = (open, vom) => { const rufe = []; new Function('blatt', '$', 'kontoBlatt', quelle + '; mondNeu();')({ open }, s => s === '.bkopf .zurueck' && vom !== 'profil' ? null : { scrollTop: 0, focus() {} }, (...a) => rufe.push(a)); return rufe; };
+  assert.deepEqual(lauf(false), []); // ihr Inhalt steht noch im Blatt
+  assert.deepEqual(lauf(true), [['mond', true]]); assert.deepEqual(lauf(true, 'profil'), [['mond', false]]); // Zurück führt weiter dorthin, woher man kam
 });
 test('Alle Namen gibt es auch auf Englisch', () => { const e = lies('englisch.js'); for (const n of [...M.HAUPT.map(x => x[1]), ...M.ZWISCHEN]) assert.ok(e.includes(`'${n}': '`), n); });
