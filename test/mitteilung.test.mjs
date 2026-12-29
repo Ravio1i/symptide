@@ -48,7 +48,7 @@ test('Fällige Erinnerung kommt einmal, verschlüsselt, voreingestellt ohne das 
   await ruf('PUT /doc', meta(), s); assert.equal((await ruf('POST /push', g.abo, s)).st, 200); frueher();
   assert.equal((await lauf(um(7, 59))).length, 0);
   const [p, ...rest] = await lauf(um(8, 0) + 5000); assert.equal(rest.length, 0);
-  assert.equal(p.u, g.abo.endpoint); assert.deepEqual(g.lies(p.body), { titel: 'Symptide', text: 'Du hast eine Erinnerung' });
+  assert.equal(p.u, g.abo.endpoint); assert.deepEqual(g.lies(p.body), { titel: 'Symptide', text: 'Du hast eine Erinnerung', ja: 'Erledigt', id: 'a', um: '08:00', tag: '2026-12-27' });
   assert.equal((await lauf(um(8, 1))).length, 0);
   // Der Ausweis passt zum öffentlichen Schlüssel, den die App bekommt
   const [, t, k] = p.headers.authorization.match(/^vapid t=(.+), k=(.+)$/), [a, b, sig] = t.split('.'), { offen, jwk } = await schluessel(env.DB);
@@ -56,7 +56,7 @@ test('Fällige Erinnerung kommt einmal, verschlüsselt, voreingestellt ohne das 
   assert.ok(verify('sha256', Buffer.from(a + '.' + b), { key: createPublicKey({ key: { ...jwk, d: undefined }, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, un(sig)));
   // Mit Namen, gleich lang wie ohne, auf Englisch
   await ruf('POST /push', { ...g.abo, offen: true }, s); await ruf('PUT /doc', { path: 'meta/sprache', teil: { wert: 'en' } }, s); frueher();
-  const [q] = await lauf(um(8, 5)); assert.deepEqual(g.lies(q.body), { titel: 'Reminder', text: 'Testmittel 5 mg' }); assert.equal(q.body.length, p.body.length);
+  const [q] = await lauf(um(8, 5)); assert.deepEqual(g.lies(q.body), { titel: 'Reminder', text: 'Testmittel 5 mg', ja: 'Done', id: 'a', um: '08:00', tag: '2026-12-27' }); assert.equal(q.body.length, p.body.length);
 });
 test('Schon genommen, Heute nicht und Später gelten auch für Mitteilungen', async () => {
   const { ruf, rein, um, lauf, frueher } = await neu(), s = await rein(), heute = x => ruf('PUT /doc', { path: 'meta/erinnern', teil: { a: { heute: x } } }, s);
@@ -90,6 +90,13 @@ test('Es gilt die Ortszeit des Geräts, und mehrere stehen in einer Mitteilung',
   const m = { a: { um: '08:00', name: 'A' }, b: { um: '08:10', name: 'B' } }, t = Date.UTC(2026, 11, 27, 13, 0); // 8 Uhr in New York
   assert.equal(neuFaellig(m, [], t, t - 6e4, 'Europe/Berlin'), null); assert.deepEqual(neuFaellig(m, [], t, t - 6e4, 'America/New_York').map(x => x.name), ['A']);
   const l = neuFaellig(m, [], t + 6e5, t + 54e4, 'America/New_York'); assert.equal(inhalt(l, 1, 'de').text, 'A, B'); assert.equal(inhalt(l, 0, 'de').text, 'Du hast eine Erinnerung');
+  // Der Knopf „Erledigt“ kommt nur bei genau einer Erinnerung ohne Eintrag mit, sein Wort nennt nie ein Mittel
+  assert.equal(inhalt(l, 0, 'de').ja, undefined);
+  // Kennung, Uhrzeit und Tag binden ihn an genau diese Erinnerung. Fehlt davon etwas, kommt er nicht mit
+  const eine = [{ id: 'r1', name: 'A', art: 'med', um: '08:00', wann: new Date(2026, 11, 28, 8) }];
+  assert.deepEqual(inhalt(eine, 0, 'de'), { titel: 'Symptide', text: 'Du hast eine Erinnerung', ja: 'Erledigt', id: 'r1', um: '08:00', tag: '2026-12-28' }); assert.equal(inhalt(eine, 1, 'en').ja, 'Done');
+  assert.equal(inhalt([{ ...eine[0], name: 'Wie geht es dir?', art: 'frei' }], 0, 'de').ja, undefined); assert.equal(inhalt([{ name: 'A', art: 'med' }], 0, 'de').ja, undefined);
+  assert.doesNotMatch(JSON.stringify(inhalt(eine, 0, 'de')), /"A"/);
 });
 test('Testnachricht geht nur an das eigene, angemeldete Gerät und verrät nichts', async t => {
   const { ruf, rein, env } = await neu(), s = await rein(), g = geraet('a'), raus = []; let st = 201;

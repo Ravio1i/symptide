@@ -94,11 +94,30 @@ test('Gehört ein Eintrag dazu? Festgelegt, sonst am Namen erkannt, nie bei eine
 });
 test('Tipp auf die Mitteilung: offene App bekommt Bescheid, sonst öffnet sie sich mit dem Wunsch', async () => {
   const { readFileSync } = await import('node:fs'), vm = await import('node:vm'), q = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
-  const tippe = async fenster => {
+  const ziel = { id: 'r1', um: '08:00', tag: '2026-12-28' }, wunsch = { art: 'erledigt', ...ziel }, klar = x => JSON.parse(JSON.stringify(x));
+  const tippe = async (fenster, action = '', data = ziel) => {
     const da = {}, tat = []; let fertig;
-    const self = { addEventListener: (n, f) => { da[n] = f; } };
-    vm.runInNewContext(q, { self, clients: { matchAll: async () => fenster ? [{ postMessage: x => tat.push(x), focus: () => tat.push('vorn') }] : [], openWindow: x => tat.push(x) } });
-    da.notificationclick({ notification: { close: () => tat.push('zu') }, waitUntil: p => { fertig = p; } }); await fertig; return tat;
+    const self = { addEventListener: (n, f) => { da[n] = f; } }, neu = { postMessage: x => tat.push(['neu', x]) };
+    vm.runInNewContext(q, { self, clients: { matchAll: async () => fenster ? [{ postMessage: x => tat.push(x), focus: () => tat.push('vorn') }] : [], openWindow: async x => { tat.push(x); return neu; } } });
+    da.notificationclick({ action, notification: { data, close: () => tat.push('zu') }, waitUntil: p => { fertig = p; } }); await fertig; return klar(tat);
   };
   assert.deepEqual(await tippe(true), ['zu', 'erinnerung', 'vorn']); assert.deepEqual(await tippe(false), ['zu', '/#erinnerung']);
+  // Der Knopf „Erledigt“ gibt der App als Nachricht mit, welche Erinnerung gemeint war. In der Adresse steht davon nie etwas
+  assert.deepEqual(await tippe(true, 'erledigt'), ['zu', wunsch, 'vorn']); assert.deepEqual(await tippe(false, 'erledigt'), ['zu', '/#erinnerung', ['neu', wunsch]]);
+  assert.deepEqual(await tippe(false, 'anderes'), ['zu', '/#erinnerung']); assert.deepEqual(await tippe(true, 'erledigt', null), ['zu', 'erinnerung', 'vorn']);
+  // Die Mitteilung zeigt den Knopf nur, wenn der Server Wort, Kennung, Uhrzeit und Tag mitschickt
+  const zeige = async d => { const da = {}; let opt, fertig; vm.runInNewContext(q, { self: { addEventListener: (n, f) => { da[n] = f; } }, registration: { showNotification: async (_, o) => { opt = o; } } }); da.push({ data: { json: () => d }, waitUntil: p => { fertig = p; } }); await fertig; return klar([opt.actions, opt.data]); };
+  assert.deepEqual(await zeige({ titel: 'Symptide', text: 'x', ja: 'Erledigt', ...ziel }), [[{ action: 'erledigt', title: 'Erledigt' }], ziel]);
+  for (const d of [{ text: 'x' }, { ja: 7, ...ziel }, { ja: 'Erledigt' }, { ja: 'Erledigt', ...ziel, id: '' }, { ja: 'Erledigt', ...ziel, tag: 5 }]) assert.deepEqual(await zeige({ titel: 'Symptide', ...d }), [null, null]);
+  // In der App: Die Adresse öffnet nur die Karten. Abgehakt wird allein auf die Nachricht hin und nur genau diese Erinnerung
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /#erledigt/); assert.match(app, /if \(location\.hash === '#erinnerung'\) \{ S\.push = true;/);
+  assert.match(app, /haken = d\?\.art === 'erledigt' && typeof d\.id === 'string' && typeof d\.um === 'string' && typeof d\.tag === 'string'/);
+  assert.match(app, /if \(x && x\.um === haken\.um && Z\.tag\(x\.wann\) === haken\.tag && !Erinnern\.istEintrag\(x\)\) return beantworte\(x\.id, 'genommen'\);/);
+  assert.match(app, /\{ if \(!haken\) S\.push = false; return; \}/, 'der Haken wartet, bis das Blatt zu ist');
+  assert.match(app, /return beantworte\(x\.id, 'genommen'\);\n[^\n]*\n  if \(haken\) return;\n  const l = Erinnern\.faellig/);
+  // Auch nach Sprechen und Drift kommt ein wartender Haken dran, und der bloße Wunsch nach den Karten verdrängt ihn nicht
+  assert.match(app, /zeigeRede\(\); if \(S\.push\) setTimeout\(ausMitteilung\); \}/); assert.match(app, /\$\('#fahrtein'\)\?\.focus\(\{ preventScroll: true \}\); if \(S\.push\) setTimeout\(ausMitteilung\); \}/);
+  assert.match(app, /if \(haken\) S\.push = \{ id: d\.id, um: d\.um, tag: d\.tag \}; else if \(typeof S\.push !== 'object'\) S\.push = true; ausMitteilung\(\);/);
+  assert.match(app, /blatt\.addEventListener\('close', \(\) => \{ blattRaus\(\); setTimeout\(\(\) => \{ if \(S\.push\) ausMitteilung\(\); pruefeMuster\(\); \}\);/);
 });

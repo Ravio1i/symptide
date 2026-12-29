@@ -18,9 +18,14 @@ self.addEventListener('fetch', e => {
 // Mitteilung zu einer Erinnerung. Safari verlangt, dass jede sichtbar wird, darum kommt auch ohne lesbaren Inhalt eine
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) {}
-  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: d.art || 'erinnerung', renotify: true, icon: '/icon-192.png' }));
+  // Der Knopf „Erledigt“ kommt nur, wenn der Server sagt, zu welcher Erinnerung und Uhrzeit die Mitteilung gehört
+  const ziel = [d.ja, d.id, d.um, d.tag].every(x => typeof x === 'string' && x) ? { id: d.id, um: d.um, tag: d.tag } : null;
+  e.waitUntil(registration.showNotification(d.titel || 'Symptide', { body: d.text || '', tag: d.art || 'erinnerung', renotify: true, icon: '/icon-192.png', ...(ziel && { data: ziel, actions: [{ action: 'erledigt', title: d.ja.slice(0, 30) }] }) }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l.length ? (l[0].postMessage('erinnerung'), l[0].focus()) : clients.openWindow('/#erinnerung')));
+  // „Erledigt“ (wo das Gerät Knöpfe zeigt, etwa Android): Die App hakt ab, sobald sie offen und entsperrt ist. Der Wunsch
+  // geht nur als Nachricht an die App, nie über die Adresse: Die könnte jede fremde Seite verlinken
+  const z = e.action === 'erledigt' && e.notification.data, was = z ? { art: 'erledigt', id: z.id, um: z.um, tag: z.tag } : 'erinnerung';
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(async l => { if (l.length) { l[0].postMessage(was); return l[0].focus(); } const neu = await clients.openWindow('/#erinnerung'); if (z) neu?.postMessage(was); }));
 });

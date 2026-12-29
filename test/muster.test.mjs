@@ -68,3 +68,31 @@ test('Abgehakte Erinnerungen ändern keinen Fund', () => {
   const l = reihe(80, i => i % 5 ? [iss(i, 9, 'Brot')] : [iss(i, 9, 'Milch'), ...(i % 25 ? [s(i, 13, 'Blähbauch')] : [])]), haken = reihe(120, i => i % 3 ? [] : [{ t: um(i, 10), kind: 'erledigt', name: 'Wasser trinken' }]);
   assert.deepEqual(suche([...l, ...haken]), suche(l)); assert.equal(M.seit([...l, ...haken], H, []), M.seit(l, H, []));
 });
+
+test('Ein neuer Zusammenhang fällt einmal auf, gemerkt sind nur Kennzahlen', () => {
+  const a = { was: 'Kopfschmerz', wann: 'am Tag nach Wein' }, b = { was: 'Blähbauch', wann: 'abends' }, c = { was: 'Übelkeit', wann: 'morgens' };
+  // Beim ersten Mal gilt alles als bekannt
+  const erst = M.neu([a], null, 'de'); assert.equal(erst.neu, null); assert.equal(erst.kennt.kennt.length, 1);
+  assert.doesNotMatch(JSON.stringify(erst.kennt), /Kopf|Wein/);
+  assert.equal(M.neu([a], erst.kennt, 'de').neu, null);
+  // Kommen zwei dazu, bekommt der deutlichste die Karte. Bekannt ist danach nur er, der zweite hat seine Karte noch vor sich
+  const dann = M.neu([b, c, a], erst.kennt, 'de'); assert.equal(dann.neu, b); assert.equal(dann.kennt.kennt.length, 2);
+  const drauf = M.neu([b, c, a], dann.kennt, 'de'); assert.equal(drauf.neu, c); assert.equal(M.neu([b, c, a], drauf.kennt, 'de').neu, null);
+  // Fällt ein bekannter Fund aus der Liste und kommt wieder, ist er nicht noch einmal neu
+  const ohne = M.neu([b], dann.kennt, 'de'); assert.equal(ohne.neu, null); assert.equal(M.neu([b, a], ohne.kennt, 'de').neu, null);
+  // Andere Sprache: andere Wörter, also nichts als neu melden. Kaputt Gemerktes zählt wie keins
+  assert.equal(M.neu([b, a], erst.kennt, 'en').neu, null); assert.equal(M.neu([a], { sprache: 'de', kennt: 'x' }, 'de').neu, null);
+  assert.equal(M.neu([a], { sprache: 'de', kennt: [7, null] }, 'de').neu, a);
+  // Die Karte steht im Zeitstrahl, rechnet nur auf dem Gerät und sagt, dass es keine Ursache sein muss
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /\$\{rueckKarte\(\)\}\$\{musterKarte\(\)\}/); assert.match(app, /T`Fällt oft zusammen\. Muss nicht die Ursache sein\.`/);
+  assert.match(app, /x\.med \? ' ' \+ T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis\.`/);
+  assert.match(app, /g\?\.tag === heute\(\)/, 'höchstens einmal am Tag');
+  // Gemerkt wird erst mit dem Tipp, die Karte ist weg, bevor der Rückblick aufgeht, und Löschen nimmt das Gemerkte mit
+  assert.match(app, /if \(r\.neu\) \{ musterNeu = \{ fund: r\.neu, stand \}; if \(S\.tab === 'zeit' && !blatt\.open\) zeitstrahl\(\); \} else merkeMuster\(stand\);/);
+  assert.match(app, /if \(musterOffen\(\)\) merkeMuster\(musterNeu\.stand\); musterNeu = null; zeitstrahl\(\);\n    if \(auf\) \{ R = null; rueckBlatt\('woche'\); \}/);
+  assert.match(app, /musterNeu\.stand\.wer !== \(db\.ich\(\)\.id \|\| ''\) \|\| musterNeu\.stand\.sprache !== Sprachen\.ist\(\)/, 'andere Person oder Sprache: der wartende Fund verfällt');
+  // Abmelden vergisst den Stand, eine verzögerte Prüfung gilt nur für die Person, für die sie begann, und eine abgeglichene Sprache prüft neu
+  assert.match(app, /await db\.abmelden\(\); vergissMuster\(\);/); assert.match(app, /musterOffen\(\) \|\| \(db\.ich\(\)\.id \|\| ''\) !== wer\) return;/); assert.match(app, /Sprachen\.setze\(s\); app\.innerHTML = ''; pruefeMuster\(\); \}/);
+  assert.match(app, /await db\.allesLoeschen\(\); vergissMuster\(\);/); assert.match(app, /await db\.kontoLoeschen\(\); vergissMuster\(\);/);
+});
