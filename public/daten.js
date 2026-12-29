@@ -27,6 +27,12 @@ globalThis.DATEN = {
   seiten: [['Körper', 'Gefühl', 'alles'], ['Essen', 'Trinken', 'essen'], ['Medizin', 'Verdauung', 'medizin'], ['Stimmung', 'Gefühl', 'stimmung']],
   // Welche Seiten sind an? aus ist meta/seiten, etwa { essen: false }. Die vordere bleibt immer
   an: aus => DATEN.seiten.map((_, i) => i).filter(i => !i || aus?.[DATEN.seiten[i][2]] !== false),
+  // Im Kalender: links und rechts ein Tag, hoch und runter eine Woche
+  kalPfeil: e => e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key] || 0,
+  // Der Tag, bei dem die Tabtaste hält: der gewählte, sonst heute, sonst der erste des Monats, den man antippen kann
+  kalHalt: (tage, wahl, heute) => tage.includes(wahl) ? wahl : tage.includes(heute) ? heute : tage[0] || null,
+  // Wohin ein Pfeil führt. Gibt es den Tag im Monat nicht oder ist er gesperrt, bleibt man stehen
+  kalZiel: (tage, von, n, plus) => { const z = plus(von, n); return tage.includes(z) ? z : null; },
   // Die nächste eingeschaltete Seite in Drehrichtung r
   // Pfeiltasten am Computer: rechts dreht weiter wie Wischen nach links. Mit Alt, Strg oder Cmd gehören sie dem Browser
   pfeil: e => e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : { ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0,
