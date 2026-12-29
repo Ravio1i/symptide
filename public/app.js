@@ -1469,7 +1469,7 @@ async function fuelle() {
   if (b.wlauf !== lauf) return; b.wlauf = null; b.wstand = mehr.stand || (mehr.liste.length || mehr.stim || mehr.rest ? '' : 'nichts');
   if (B !== b) return; // inzwischen geschlossen, der Text bleibt im Entwurf
   if (b.wstand) return zeigeWort();
-  liesRaeder(); const vorher = structuredClone({ ...b, vorher: null, ton: null });
+  liesRaeder(); const vorher = b.vorher && b.geblieben === text ? b.vorher : structuredClone({ ...b, vorher: null, ton: null }); // derselbe Rest nochmal: „Text ändern“ führt weiter zum ganzen Text zurück
   const alle = [...(mehr.stim ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT }] : []), ...mehr.liste.filter(x => !mehr.rest || x.kind !== 'offen')], v = Gesagt.verteile(alle, b, mittelArt, !anzahl() && !b.zeitFest);
   if (v.t !== b.t) Object.assign(b, { t: v.t, zeitFest: true });
   if (v.stim && !b.stimFest) b.stim = v.stim; // ein selbst angetipptes Gesicht hat Vorrang
@@ -1480,7 +1480,7 @@ async function fuelle() {
   Object.assign(b, { liste: [...(b.liste || []), ...v.rest], dran: null, wort: '', wstand: 'gefuellt', vorher, notiert: mehr.rest || '', nurNotiz: !alle.length });
   // Was sich nicht eintragen lässt. Passt es nicht mehr in die Notiz, bleibt es im Feld stehen statt gekürzt zu werden
   const note = [b.note?.trim(), mehr.rest].filter(Boolean).join('\n');
-  if (mehr.rest) Object.assign(b, note.length > NOTIZ_MAX ? { wort: mehr.rest, wstand: 'voll', notiert: '' } : { note });
+  if (mehr.rest) Object.assign(b, note.length > NOTIZ_MAX ? { wort: mehr.rest, geblieben: mehr.rest, wstand: 'voll', notiert: '' } : { note });
   gezeigt = null; zeigeBlatt(true); $('.binnen').classList.add('gefuellt'); $('#wortdazu').focus({ preventScroll: true });
 }
 async function werteAus() {
