@@ -57,3 +57,18 @@ test('Die Gesichter stehen über dem Feld, „Wie gestern“ darunter, und ein s
   assert.match(js, /return stimmReihe\(true\) \+ wortFeld\(\) \+ [^\n]*kurz_\(\)\)/); assert.match(js, /const kurz_ = [^\n]*wieGestern\(\)/);
   assert.match(js, /if \(v\.stim && !b\.stimFest\) b\.stim = v\.stim;/); assert.match(js, /B\.stimFest = !!B\.stim;/); assert.match(js, /B\.stim \|\|= g\.stim;/);
 });
+test('Was in kein Feld passt, landet in der Notiz: hinter dem, was dort schon steht, und die Zeile am Feld sagt es', async () => {
+  const lauf = async (B, mehr) => { const b = { wort: 'x', t: T0, mehr: [], ...B };
+    await new Function('B', 'freiAn', 'deute', 'zeigeWort', 'liesRaeder', 'Gesagt', 'mittelArt', 'anzahl', 'LEER', 'zeigeBlatt', '$', 'NOTIZ_MAX', 'gezeigt', js.match(/async function fuelle\(\) \{[\s\S]*?\n\}/)[0] + 'return fuelle();')(b, () => true, async () => ({ stand: '', liste: [], stim: null, ...mehr }), () => {}, () => {}, Gesagt, art, () => 0, () => ({}), () => {}, () => ({ classList: { add() {} }, focus() {} }), 5000, null);
+    return b; };
+  let b = await lauf({ note: 'Schon da ' }, { liste: [kopf, { kind: 'offen', worte: 'arzttermin' }], rest: 'Um 10 Uhr Arzttermin' });
+  assert.equal(b.note, 'Schon da\nUm 10 Uhr Arzttermin'); assert.equal(b.vorher.note, 'Schon da ', '„Text ändern“ nimmt es zurück'); assert.deepEqual(b.liste, [], 'nicht zusätzlich als unverstandene Karte'); assert.equal(b.wstand, 'gefuellt');
+  b = await lauf({}, { rest: 'Gut geschlafen' }); assert.equal(b.note, 'Gut geschlafen'); assert.equal(b.wstand, 'gefuellt'); assert.ok(b.nurNotiz);
+  b = await lauf({ note: 'Schon da' }, { liste: [kopf], rest: '' }); assert.equal(b.note, 'Schon da');
+  assert.equal((await lauf({}, {})).wstand, 'nichts');
+  b = await lauf({ note: 'x'.repeat(4995) }, { liste: [kopf], rest: 'Gut geschlafen' }); assert.equal(b.note.length, 4995); assert.equal(b.wort, 'Gut geschlafen', 'in eine volle Notiz wird nichts halb geschrieben'); assert.equal(b.wstand, 'voll'); assert.match(feld({ wort: 'x', wstand: 'voll' }), /Notiz ist voll/); assert.match(feld({ wort: 'x', wstand: 'voll', vorher: {} }), /data-fuell[^]*data-wortweg/, 'auch dann geht es zurück'); assert.doesNotMatch(feld({ wort: 'x', vorher: {} }), /data-wortweg/);
+  const voll = await lauf(b, { rest: 'Gut geschlafen' }); assert.equal(voll.vorher.wort, 'x', 'nochmal Ausfüllen ändert nicht, wohin es zurück geht'); assert.deepEqual(voll.vorher.mehr, []);
+  b = await lauf({ ...voll, note: 'Gekürzt' }, { rest: 'Gut geschlafen' }); assert.equal(b.note, 'Gekürzt\nGut geschlafen'); assert.equal(b.vorher.note, 'Gekürzt', 'die selbst gekürzte Notiz bleibt'); assert.equal(b.vorher.wort, 'x'); assert.match(js, /B = b\.wstand === 'voll' \? \{ \.\.\.b\.vorher, note: b\.note \} : b\.vorher/);
+  assert.equal((await lauf({ ...voll, wort: 'Neu', vorher: null }, { rest: 'Neu' })).vorher.wort, 'Neu', 'neuer Text, neuer Stand');
+  assert.match(js, /B\.notiert \?/); assert.doesNotMatch(feld({ wstand: 'gefuellt' }), /Notiz/);
+});

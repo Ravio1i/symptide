@@ -902,7 +902,9 @@ function diktiere(feld, erlaubt) {
 const NOTIZ_MAX = 5000;
 const notizFeld = () => `<textarea id="note" class="card feld" name="note" maxlength="${NOTIZ_MAX}" placeholder="${T`Was war los?`}" aria-labelledby="notelab">${E(B.note)}</textarea>`;
 const notiz = () => B.kind === 'notiz' ? '' : B.id || B.kind === 'erledigt' ? `<div class="gr">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${T`Notiz`}</label>`)}${notizFeld()}</div>`
-  : `<button type="button" class="card nkarte" data-art="notiz">${icon('notiz')}<span class="${B.note?.trim() ? '' : 'leise'}">${B.note?.trim() ? E(B.note.trim().slice(0, 300)) : T`Notiz schreiben`}</span>${icon('re')}</button>`;
+  // Leer nur ein kleiner Knopf, sonst sähe er neben „Schreib oder sprich“ wie ein zweites Textfeld aus. Geschriebenes steht als Karte da
+  : B.note?.trim() ? `<button type="button" class="card nkarte" data-art="notiz">${icon('notiz')}<span>${E(B.note.trim().slice(0, 300))}</span>${icon('re')}</button>`
+  : `<button type="button" class="c nneu" data-art="notiz">${T`+ Notiz`}</button>`;
 // Vorlagen sind selbst geschriebene Texte aus dem Profil. Jede hat ihr eigenes Dokument, denn eines allein darf auf dem Server nicht zu groß werden
 const vorlagen = () => db.sammlung('meta').filter(x => x.id.startsWith('vorlage-') && x.text).sort((a, b) => a.id < b.id ? -1 : 1);
 const notizSeite = () => { const l = vorlagen(); return `<div class="gr nseite">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${T`Einfach drauflos schreiben`}</label>`)}${l.length ? `<div class="reihe" role="group" aria-label="${T`Vorlagen`}">${l.map(x => `<button type="button" class="c" data-vorlage="${E(x.id)}">${E(x.name)}</button>`).join('')}</div>` : ''}${notizFeld()}${l.length ? '' : `<p class="cap">${T`Schreibst du oft dasselbe? In den Einstellungen kannst du dir Vorlagen anlegen.`}</p>`}</div>`; };
@@ -1084,9 +1086,10 @@ const wortDazu = () => {
   const cap = s => `<span class="cap">${s}</span>`, s = B.wstand;
   if (s === 'hoert') return `<span class="cap hoerzu"><i aria-hidden="true"></i>${T`Ich höre zu. Loslassen oder nochmal tippen, wenn du fertig bist.`}</span><button type="button" class="link" data-worttonweg>${T`Verwerfen`}</button>`;
   const laeuft = { oeffnet: T`Einen Moment …`, schreibt: T`Schreibe mit …`, laeuft: T`Fülle aus …` }[s]; if (laeuft) return cap(laeuft);
-  const m = { nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
-  return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>` : m ? cap(m)
-    : s === 'gefuellt' ? `${cap(T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`)}<button type="button" class="link" data-wortweg>${T`Text ändern`}</button>` : '';
+  const m = { nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, voll: T`Die Notiz ist voll. Dieser Rest passt nicht mehr hinein, kürze ihn oder die Notiz.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
+  const zurueck = `<button type="button" class="link" data-wortweg>${T`Text ändern`}</button>`; // auch wenn ein Rest im Feld blieb: Unten ist schon ausgefüllt
+  return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>${s === 'voll' && B.vorher ? zurueck : ''}` : m ? cap(m)
+    : s === 'gefuellt' ? `${cap(B.notiert ? (n => B.nurNotiz ? T`Als Notiz übernommen: „${n}“` : T`Unten ausgefüllt. Der Rest steht in der Notiz: „${n}“`)(E(anfang_(B.notiert)) + (B.notiert.length > 120 ? ' …' : '')) : T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`)}${zurueck}` : '';
 };
 const zeigeWort = () => {
   const x = $('#wortdazu'), f = blatt.querySelector('[name=wort]'), k = $('[data-wortton]'), an = B.wstand === 'hoert';
@@ -1336,7 +1339,7 @@ function ausFrei(fokus = '#titel') { liesRaeder(); const { ton } = B; B = davor(
 const zeigeFrei = () => { const x = $('#freiliste'); if (x) { x.innerHTML = B.kind === 'frei' ? freiInnen() : listeInnen(); stile(x); stelleFuss(); stelleRaeder(); } zeigeTon(); };
 function freiBlatt(fokus) {
   const pos = $('.binnen')?.scrollTop || 0;
-  if (!freiAn()) { oeffne(T`Einfach erzählen`, '', `<p class="body">${T`Sag oder schreib in deinen Worten, wie es dir geht, zum Beispiel: „Ich habe leichte Kopfschmerzen, hab Nudeln gegessen und mir geht’s gut.“ Daraus werden fertige Einträge, die du vor dem Speichern prüfst.`}</p><div class="card infos"><b>${T`Wohin das Gesagte geht`}</b><span class="cap">${kannTon ? `${T`Deine Aufnahme geht an Mistral, eine KI-Firma aus Frankreich, und wird dort zu Text. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Aus dem Text macht dort dann eine zweite KI die Einträge, auch ihn kann Mistral so lange aufbewahren. Deinen Namen schickt Symptide nicht mit, und die Aufnahme behält es nicht.`} ` : `${T`Den Text liest eine KI von Mistral, einer Firma aus Frankreich, ohne deinen Namen. Mistral kann ihn bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen.`} `}${T`Darin ist alles, was du sagst oder schreibst, also auch Beschwerden, Mahlzeiten, Medikamente und Sex. Symptide speichert nur die Einträge, die du bestätigst. In den Einstellungen kannst du es wieder ausschalten.`}</span></div>`, `<button type="button" class="btn" data-freija>${T`Verstanden, einschalten`}</button><button type="button" class="btn2" ${B.davor ? 'data-heim' : 'data-zu'}>${T`Lieber nicht`}</button>`, B.davor ? `<button type="button" class="rund zurueck" data-heim aria-label="${T`Zurück`}">${icon('li')}</button>` : ''); blatt.classList.toggle('neu', !!B.davor); if (typeof fokus === 'string') $('#titel').focus(); return; }
+  if (!freiAn()) { oeffne(T`Einfach erzählen`, '', `<p class="body">${T`Sag oder schreib in deinen Worten, wie es dir geht, zum Beispiel: „Ich habe leichte Kopfschmerzen, hab Nudeln gegessen und mir geht’s gut.“ Daraus werden fertige Einträge, die du vor dem Speichern prüfst.`}</p><div class="card infos"><b>${T`Wohin das Gesagte geht`}</b><span class="cap">${kannTon ? `${T`Deine Aufnahme geht an Mistral, eine KI-Firma aus Frankreich, und wird dort zu Text. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Aus dem Text macht dort dann eine zweite KI die Einträge, auch ihn kann Mistral so lange aufbewahren. Deinen Namen schickt Symptide nicht mit, und die Aufnahme behält es nicht.`} ` : `${T`Den Text liest eine KI von Mistral, einer Firma aus Frankreich, ohne deinen Namen. Mistral kann ihn bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen.`} `}${T`Darin ist alles, was du sagst oder schreibst, also auch Beschwerden, Mahlzeiten, Medikamente und Sex. Symptide speichert nur, was du bestätigst: die Einträge und als Notiz, was sich nicht eintragen lässt. In den Einstellungen kannst du es wieder ausschalten.`}</span></div>`, `<button type="button" class="btn" data-freija>${T`Verstanden, einschalten`}</button><button type="button" class="btn2" ${B.davor ? 'data-heim' : 'data-zu'}>${T`Lieber nicht`}</button>`, B.davor ? `<button type="button" class="rund zurueck" data-heim aria-label="${T`Zurück`}">${icon('li')}</button>` : ''); blatt.classList.toggle('neu', !!B.davor); if (typeof fokus === 'string') $('#titel').focus(); return; }
   oeffne(T`Einfach erzählen`, `<button type="button" class="link num" data-zeit aria-expanded="${!!B.zeit}">${wann()}${B.zeit ? '' : ' ' + T`ändern`}</button>`, `${B.zeit ? raeder() : ''}<div class="gr"><div class="feldkopf"><label class="lab" for="freitext">${T`Was ist gerade los?`}</label>${kannTon ? '<button type="button" class="c" data-ton></button>' : ''}</div><textarea id="freitext" class="card feld" name="frei" maxlength="1500" placeholder="${T`Zum Beispiel leichte Kopfschmerzen, Nudeln gegessen, mir geht’s gut`}">${E(B.text)}</textarea></div><div class="gr" id="freiliste" aria-live="polite">${freiInnen()}</div>`, '<button type="button" class="btn" data-ok></button>');
   zeigeTon(); stelleFuss(); $('.binnen').scrollTop = pos; stelleRaeder();
   if (typeof fokus === 'string') blatt.querySelector(fokus)?.focus();
@@ -1426,7 +1429,7 @@ async function schreibeMit(b, blob) {
 // Text zu Einträgen, wie sie im Blatt stehen
 async function deute(text, t) {
   if (db.offen()) await db.sync(); // das Einschalten muss beim Server angekommen sein
-  const { eintraege } = await db.verstehe(text, Sprachen.ist()), da = new Date(t);
+  const { eintraege, rest = '' } = await db.verstehe(text, Sprachen.ist()), da = new Date(t);
   // Eigene Symptome so schreiben wie in der Auswahl
   const l = eintraege.map(({ wann, nach, worte, ...x }) => ({ ...x, t: Gesagt.danach(Gesagt.zeit(wann, da, Sprachen.ist()), nach, da)?.toISOString(), ...(x.kind === 'stuhl' && { typ: Gesagt.typ(worte, Sprachen.ist()) }), ...(x.kind === 'sex' && Gesagt.sex(worte, Sprachen.ist())), ...(x.kind === 'offen' && { worte }), ...(x.kind === 'symptom' && { name: eigene(x.side).find(n => n.toLowerCase() === x.name.toLowerCase()) || x.name }) }));
   // Eine genannte Mahlzeit legt die Art fest. Getränke dazu werden ein eigener Eintrag zur selben Zeit
@@ -1437,7 +1440,7 @@ async function deute(text, t) {
   }
   l.sort((x, y) => new Date(x.t || t) - new Date(y.t || t)); // in der Reihenfolge des Tages
   const s = l.find(x => x.kind === 'stimmung');
-  return { stand: '', liste: l.filter(x => x !== s), stim: s?.level || null, stimT: s?.t, hatte: !!s };
+  return { stand: '', liste: l.filter(x => x !== s), stim: s?.level || null, stimT: s?.t, hatte: !!s, rest };
 }
 // Sprechen im Eintragen-Blatt: halten und loslassen, oder antippen und nochmal antippen, wie beim Mikrofon neben dem Plus.
 // b.wlauf gehört zum laufenden Vorgang. Ist es ein anderes, zählt das Ergebnis nicht mehr
@@ -1463,18 +1466,21 @@ async function fuelle() {
   if (!freiAn()) { B = { ...freiLeer(), text, t: b.t, davor: b }; return freiBlatt('#titel'); }
   const lauf = b.wlauf = {}; b.wstand = 'laeuft'; zeigeWort(); let mehr;
   try { mehr = await deute(text, b.t); } catch (e) { mehr = { stand: standNach(e, 'fehler') }; }
-  if (b.wlauf !== lauf) return; b.wlauf = null; b.wstand = mehr.stand || (mehr.liste.length || mehr.stim ? '' : 'nichts');
+  if (b.wlauf !== lauf) return; b.wlauf = null; b.wstand = mehr.stand || (mehr.liste.length || mehr.stim || mehr.rest ? '' : 'nichts');
   if (B !== b) return; // inzwischen geschlossen, der Text bleibt im Entwurf
   if (b.wstand) return zeigeWort();
-  liesRaeder(); const vorher = structuredClone({ ...b, vorher: null, ton: null });
-  const alle = [...(mehr.stim ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT }] : []), ...mehr.liste], v = Gesagt.verteile(alle, b, mittelArt, !anzahl() && !b.zeitFest);
+  liesRaeder(); const vorher = b.vorher && b.geblieben === text ? { ...b.vorher, note: b.note } : structuredClone({ ...b, vorher: null, ton: null }); // derselbe Rest nochmal: „Text ändern“ führt weiter zum ganzen Text zurück, die inzwischen gekürzte Notiz bleibt
+  const alle = [...(mehr.stim ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT }] : []), ...mehr.liste.filter(x => !mehr.rest || x.kind !== 'offen')], v = Gesagt.verteile(alle, b, mittelArt, !anzahl() && !b.zeitFest);
   if (v.t !== b.t) Object.assign(b, { t: v.t, zeitFest: true });
   if (v.stim && !b.stimFest) b.stim = v.stim; // ein selbst angetipptes Gesicht hat Vorrang
   b.mehr = [...b.mehr.filter(x => !v.symptome.some(y => y.name === x.name && y.side === x.side)), ...v.symptome.map(x => ({ name: x.name, side: x.side, level: x.level || 2 }))];
   for (const [k, x] of Object.entries(v.dazu)) b.dazu = { ...b.dazu, [k]: { ...LEER(), ...(k === 'essen' ? { name: x.teile.join(', '), teile: x.teile, art: x.art || null, artFest: !!x.art }
     : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) }
     : { name: x.name, dose: x.dose || '', neuMed: !mittelVon(k, 5).some(e => e.name === x.name && (e.dose || '') === (x.dose || '')) }) } };
-  Object.assign(b, { liste: [...(b.liste || []), ...v.rest], dran: null, wort: '', wstand: 'gefuellt', vorher });
+  Object.assign(b, { liste: [...(b.liste || []), ...v.rest], dran: null, wort: '', wstand: 'gefuellt', vorher, notiert: mehr.rest || '', nurNotiz: !alle.length });
+  // Was sich nicht eintragen lässt. Passt es nicht mehr in die Notiz, bleibt es im Feld stehen statt gekürzt zu werden
+  const note = [b.note?.trim(), mehr.rest].filter(Boolean).join('\n');
+  if (mehr.rest) Object.assign(b, note.length > NOTIZ_MAX ? { wort: mehr.rest, geblieben: mehr.rest, wstand: 'voll', notiert: '' } : { note });
   gezeigt = null; zeigeBlatt(true); $('.binnen').classList.add('gefuellt'); $('#wortdazu').focus({ preventScroll: true });
 }
 async function werteAus() {
@@ -1928,7 +1934,7 @@ function kontoBlatt(seite = '') {
   <div class="gr"><label class="lab" for="vortext">${T`Text`}</label><textarea id="vortext" class="card feld" name="vortext" maxlength="2000" placeholder="${T`Was war heute gut?&#10;Was war schwer?`}">${E(V.text)}</textarea></div>`,
   `<button type="button" class="btn" data-vorok${vorGeht() ? '' : ' disabled'}>${T`Speichern`}</button>`, zurueck.replace('data-konto', 'data-konto="vorlagen"'));
   if (seite === 'daten') return oeffne(T`Daten und Datenschutz`, '', `${block(ez('data-sichern', T`Daten herunterladen`) + ez('data-alles', T`Alle Einträge löschen`, db.ich().id ? T`Dein Konto bleibt` : '', '', ' weg') + (db.ich().id ? ez('data-kontoweg', T`Konto löschen`, kontoWeg(), '', ' weg') : '') + (offen ? ez('data-raus', T`Abmelden`) : ''))}
-  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral in Europa. Sie bekommt nur den Text der Mahlzeit. Mistral kann Texte für die KI bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen.`}</p><p class="cap">${T`Beim freien Sprechen gehen Aufnahme und Text an Mistral, das beides bis zu 30 Tage aufbewahren kann. Das passiert nur, wenn du es einschaltest. Symptide speichert davon nur die Einträge, die du bestätigst.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
+  <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral in Europa. Sie bekommt nur den Text der Mahlzeit. Mistral kann Texte für die KI bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen.`}</p><p class="cap">${T`Beim freien Sprechen gehen Aufnahme und Text an Mistral, das beides bis zu 30 Tage aufbewahren kann. Das passiert nur, wenn du es einschaltest. Symptide speichert davon nur, was du bestätigst: die Einträge und als Notiz, was sich nicht eintragen lässt.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
   // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
   const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, weg = Object.keys(meta('aus')).filter(versteckt).length, rolle = kRoll;
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${konto ? '' : block(ez('data-konto="anmelden"', T`Anmelden`, T`Um über Geräte hinweg zu speichern`, 're'))}${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
@@ -1994,7 +2000,7 @@ addEventListener('click', async ev => {
   else if ('fuell' in d) fuelle();
   else if ('wortton' in d) { if (wortFrisch && ev.detail) wortFrisch = false; else if (B.ton) stoppe(B.ton); else wortAuf(); }
   else if ('worttonweg' in d) { wortStopp(); zeigeWort(); $('[data-wortton]').focus(); }
-  else if ('wortweg' in d) { const b = B; B = B.vorher; gezeigt = null; zeigeBlatt(true); $('#wort').focus(); toast(T`Zurückgenommen`, T`Rückgängig`, () => { if (blatt.open && B?.mehr) { B = b; gezeigt = null; zeigeBlatt(true); } }); }
+  else if ('wortweg' in d) { const b = B; B = b.wstand === 'voll' ? { ...b.vorher, note: b.note } : b.vorher; gezeigt = null; zeigeBlatt(true); $('#wort').focus(); toast(T`Zurückgenommen`, T`Rückgängig`, () => { if (blatt.open && B?.mehr) { B = b; gezeigt = null; zeigeBlatt(true); } }); }
   else if ('wort' in d) { if (!freiAn()) { B = { ...freiLeer(), t: B.t, davor: B, mikro: d.wort === 'ton' }; freiBlatt('#titel'); } else { if (hatInhalt()) entwurf = { b: B, seit: Date.now() }; premiumBlatt('erzaehlen'); } }
   else if ('redeweg' in d) redeWeg();
   else if ('redetipp' in d) { redeWeg(); freiTippen(); }
