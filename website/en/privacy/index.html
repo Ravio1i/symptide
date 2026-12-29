@@ -23,7 +23,7 @@
   </header>
   <main id="inhalt" class="recht">
     <h1>Privacy</h1>
-    <p>As of 28 December 2026. This policy applies to the website get.sympti.de and to the app Symptide at app.sympti.de. It is a translation. If the two versions differ, the German one applies.</p>
+    <p>As of 29 December 2026. This policy applies to the website get.sympti.de and to the app Symptide at app.sympti.de. It is a translation. If the two versions differ, the German one applies.</p>
 
     <h2>Controller</h2>
     <p>{{NAME}}, {{STRASSE}}, {{ORT}}, Germany. Email: <a href="mailto:{{MAIL}}">{{MAIL}}</a></p>
@@ -38,7 +38,7 @@
 
     <h2>The app</h2>
     <h3>Your account</h3>
-    <p>We store an identifier, the name your access was created under, and of a passkey only the public key. If your account has an access code, we store that too, but only as a hash. It still works for signing in for now. If it is the code your account was created with, it works at most until you connect Apple, Google or email. A cookie keeps you signed in for up to 390 days. It is strictly necessary for signing in (section 25(2) no. 2 TDDDG). The legal basis is Art. 6(1)(b) GDPR.</p>
+    <p>We store an identifier, the name your access was created under, and of a passkey only the public key. If your account used to have an access code, its hash is still stored. It only works for signing in in the app up to and including version 0.9.0, not after that. A cookie keeps you signed in for up to 390 days. It is strictly necessary for signing in (section 25(2) no. 2 TDDDG). The legal basis is Art. 6(1)(b) GDPR.</p>
     <h3>Signing in with email, Google or Apple</h3>
     <p>The sign-in page shows which of these ways are available. You do not have to use any of them. We store your email address and your identifier at the provider only as a hash from which the address cannot be read, and only for as long as that way is connected to your account. You can disconnect it in the settings. The legal basis is Art. 6(1)(b) GDPR.</p>
     <p>For the code by email, Scaleway sends the email and receives your address and the text with the code for this. The code is valid for 10 minutes, we store it only as a hash. To prevent abuse we count requested codes and new accounts using hashes of your email address and your IP address. After one day they no longer count and are deleted at the next request. The legal basis for this is Art. 6(1)(f) GDPR, our interest is protection against abuse.</p>
@@ -84,7 +84,7 @@
     <p>With providers based in the USA, a transfer to that country cannot be ruled out. It is based on the EU-US Data Privacy Framework where the provider is certified under it, otherwise on the standard contractual clauses of the European Commission (Art. 46(2)(c) GDPR). We do not sell data and do not pass it on for advertising.</p>
 
     <h2>How long we store data</h2>
-    <p>Entries and settings stay until you delete them or turn off "Save across devices". Under settings, "Data and privacy", "Delete all entries" you remove all entries, settings, passkeys, notifications and sign-ins at once. Your account remains. If you have not connected a way to sign in yet, passkeys and sign-ins may stay so that you can get back in. With "Delete account" in the same place you remove everything stored about you at once: name, entries, settings, access code, passkeys, connected sign-in ways, notifications, sign-ins and the consent. Deleted data disappears from the database recovery at Cloudflare after 30 days at most.</p>
+    <p>Entries and settings stay until you delete them or turn off "Save across devices". Under settings, "Data and privacy", "Delete all entries" you remove all entries, settings, passkeys, notifications and sign-ins at once. Your account remains. If you have not connected a way to sign in yet, passkeys and sign-ins may stay so that you can get back in. With "Delete account" in the same place you remove everything stored about you at once: name, entries, settings, the hash of a former access code, passkeys, connected sign-in ways, notifications, sign-ins and the consent. Deleted data disappears from the database recovery at Cloudflare after 30 days at most.</p>
 
     <h2>Your rights</h2>
     <p>You have the right to access, rectification, erasure, restriction of processing and portability of your data. You can download your entries yourself in the app.</p>

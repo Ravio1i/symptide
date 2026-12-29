@@ -1603,7 +1603,7 @@ async function ladeWege() {
   try { [kWege, kAnbieter] = await Promise.all([db.wege(), Anmelden.anbieter().then(x => x || {})]); } catch (_) { return; }
   if (blatt.open && !B && kSeite === 'zugang') { const f = document.activeElement?.id === 'titel'; kontoBlatt('zugang'); if (f) $('#titel').focus(); }
 }
-// Ohne verbundenen Weg führt nach dem Abmelden bald höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
+// Ohne verbundenen Weg führt nach dem Abmelden höchstens noch ein Passkey zurück. Das wissen Konten aus der Zeit der Zugangscodes nicht.
 // Ob es hier überhaupt Wege gibt, sagt auch der Server: kAnbieter ist leer, wenn die Abfrage scheiterte
 const ohneWeg = () => kWege?.wege.length ? false : !!db.ich().ohneWeg || !!kWege && Object.keys(Anmelden.NAMEN).some(n => kAnbieter[n]);
 const wegeBlock = block => {
@@ -1693,7 +1693,7 @@ function kontoBlatt(seite = '') {
   if (seite === 'premium') return premiumSeite(zurueck);
   if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
-  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Den Zugangscode gibt es bald nicht mehr, dann kommst du sonst nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
+  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Sonst kommst du nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
@@ -1969,7 +1969,7 @@ addEventListener('click', async ev => {
   else if ('abgleich' in d) { if (!db.lokal()) { kontoBlatt('lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
     // Wer sich aussperren würde, kann gleich hier einen Weg verbinden
-    if (ohneWeg() && !('rausja' in d)) return rueckfrage(T`Ohne Weg zurück abmelden?`, T`Verbinde erst einen Weg. Den Zugangscode gibt es bald nicht mehr, dann kommst du sonst nicht mehr in dein Konto.`, `${wegeBlock(h => `<div class="card block">${h}</div>`)}<button type="button" class="btn" data-behalten>${T`Angemeldet bleiben`}</button><button type="button" class="btn2 warn" data-raus data-rausja>${T`Trotzdem abmelden`}</button>`);
+    if (ohneWeg() && !('rausja' in d)) return rueckfrage(T`Ohne Weg zurück abmelden?`, T`Verbinde erst einen Weg. Sonst kommst du nicht mehr in dein Konto.`, `${wegeBlock(h => `<div class="card block">${h}</div>`)}<button type="button" class="btn" data-behalten>${T`Angemeldet bleiben`}</button><button type="button" class="btn2 warn" data-raus data-rausja>${T`Trotzdem abmelden`}</button>`);
     nachfrage.close();
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);

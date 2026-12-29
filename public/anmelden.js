@@ -1,5 +1,5 @@
 // Das Formular zum Anmelden: an der Tür, als Ersatz hinter der Sperre des Privatmodus und zum Verbinden einer E-Mail-Adresse.
-// Welche Wege es gibt, sagt der Server. Der Zugangscode von früher steht klein darunter, bis alle einen Weg verbunden haben (ADR-0024)
+// Welche Wege es gibt, sagt der Server.
 window.Anmelden = (() => {
   const NAMEN = { google: 'Google', apple: 'Apple', email: 'E-Mail' }, E = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   // Die Zeichen von Apple und Google in ihren eigenen Farben und Formen, so verlangen es beide
@@ -20,7 +20,7 @@ window.Anmelden = (() => {
   // Was in ?login= steht, wenn Google oder Apple zurückschicken
   const meldung = grund => ({
     verbunden: T`Verbunden`, vergeben: T`Damit ist schon ein anderes Konto verbunden.`, 'schon-da': T`Davon ist schon eines verbunden. Trenne es erst.`,
-    'kein-konto': Konto.lokal() ? T`Dazu gibt es noch kein Konto. Du kannst ohne Konto auf diesem Gerät weitermachen.` : T`Dazu gibt es noch kein Konto. Hast du einen Zugangscode, melde dich damit an und verbinde den Weg in den Einstellungen. Sonst kannst du ohne Konto starten.`, 'zu-oft': T`Zu viele Versuche. Probier es später nochmal.`, fehler: T`Die Anmeldung hat nicht geklappt.`,
+    'kein-konto': Konto.lokal() ? T`Dazu gibt es noch kein Konto. Du kannst ohne Konto auf diesem Gerät weitermachen.` : T`Dazu gibt es noch kein Konto. Bist du auf einem anderen Gerät noch angemeldet, verbinde den Weg dort in den Einstellungen. Sonst kannst du ohne Konto starten.`, 'zu-oft': T`Zu viele Versuche. Probier es später nochmal.`, fehler: T`Die Anmeldung hat nicht geklappt.`,
   })[grund];
   const fehlerText = e => !e.status ? T`Keine Verbindung.` : ({
     code: T`Der Code stimmt nicht.`, adresse: T`Das ist keine E-Mail-Adresse.`, mail: T`Die Mail ließ sich gerade nicht verschicken. Versuch es gleich nochmal.`, passkey: T`Diesen Passkey kenne ich nicht. Nimm einen anderen Weg.`,
@@ -39,9 +39,8 @@ window.Anmelden = (() => {
     // Der Passkey ist nur dann der große Knopf, wenn dieses Gerät schon einen kennt. Beim ersten Besuch kann er nicht gehen
     const gross = passkey && kennt();
     const INNEN = {
-      wahl: () => `${err}${gross ? `<button type="button" class="btn" data-an="passkey">${T`Mit Passkey anmelden`}</button>` : ''}${wege.map(n => `<button type="button" class="btn weg ${n}" data-an="${n}">${ZEICHEN[n]}${n === 'email' ? T`Mit E-Mail anmelden` : T`Mit ${NAMEN[n]} anmelden`}</button>`).join('')}<div class="neben">${passkey && !gross ? `<button type="button" class="btn2" data-an="passkey">${T`Mit Passkey anmelden`}</button>` : ''}${w?.zugangscode ? `<button type="button" class="btn2" data-an="zugangscode">${T`Zugangscode`}</button>` : ''}${neben}${zurueck ? zu : ''}</div>`,
+      wahl: () => `${err}${gross ? `<button type="button" class="btn" data-an="passkey">${T`Mit Passkey anmelden`}</button>` : ''}${wege.map(n => `<button type="button" class="btn weg ${n}" data-an="${n}">${ZEICHEN[n]}${n === 'email' ? T`Mit E-Mail anmelden` : T`Mit ${NAMEN[n]} anmelden`}</button>`).join('')}<div class="neben">${passkey && !gross ? `<button type="button" class="btn2" data-an="passkey">${T`Mit Passkey anmelden`}</button>` : ''}${neben}${zurueck ? zu : ''}</div>`,
       adresse: () => `<label class="lab" for="email">${T`E-Mail-Adresse`}</label><input id="email" class="card feld" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" value="${E(email)}">${err}<button class="btn">${T`Code schicken`}</button>${verbinden ? '' : zu}`,
-      zugangscode: () => `<label class="lab" for="code">${T`Zugangscode`}</label><input id="code" class="card feld" autocomplete="off" autocapitalize="characters" spellcheck="false">${err}<button class="btn">${T`Anmelden`}</button>${zu}`,
       mail: () => `<p class="body">${T`Der Code ist unterwegs an ${E(email)}. Er gilt zehn Minuten.`}</p><label class="lab" for="mailcode">${T`Code aus der Mail`}</label><input id="mailcode" class="card feld" inputmode="numeric" autocomplete="one-time-code" maxlength="12">${err}<button class="btn">${verbinden ? T`Verbinden` : T`Anmelden`}</button>${zu}`,
     };
     const geh = (s, fokus = true) => { schritt = s; form.innerHTML = INNEN[s](); if (fokus) form.querySelector('input,button')?.focus(); };
@@ -60,7 +59,6 @@ window.Anmelden = (() => {
       const k = ev.target.closest('[data-an]'); if (!k) return;
       ev.stopPropagation(); const was = k.dataset.an;
       if (was === 'email') geh('adresse');
-      else if (was === 'zugangscode') geh('zugangscode');
       else if (was === 'zurueck') { if (schritt === 'wahl') zurueck(); else geh(schritt === 'mail' ? 'adresse' : 'wahl'); }
       else if (was === 'passkey') versuch(async () => { await Konto.login(); merkePasskey(); await fertig(); });
       else location.href = `/api/auth/${was}/start`;
@@ -68,7 +66,6 @@ window.Anmelden = (() => {
     const ab = () => {
       const wert = form.querySelector('input')?.value.trim(); if (!wert) return;
       versuch(async () => {
-        if (schritt === 'zugangscode') { await Konto.code(wert); return fertig(); }
         if (schritt === 'adresse') { email = wert; challenge = (await Konto.mailStart(wert, Sprachen.ist())).challenge; return geh('mail'); }
         gesendet = ziffern(wert); await (verbinden ? Konto.mailVerbinden(challenge, gesendet) : Konto.mailLogin(challenge, gesendet)); await fertig();
       });

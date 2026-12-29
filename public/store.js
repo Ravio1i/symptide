@@ -122,9 +122,7 @@ window.Konto = (() => {
       try { await versuch(); return true; }
       catch (e) { if (zu(e)) { sperre(); return false; } return null; }
     },
-    // Ein Zugangscode von früher (ADR-0024)
-    async code(code) { const r = await ruf('POST', '/code', { code }); await drin(r); },
-    // Welche Wege es gibt, als { email, google, apple, zugangscode }
+    // Welche Wege es gibt, als { email, google, apple }
     anbieter: () => ruf('GET', '/auth/providers', null, 5000),
     mailStart: (email, sprache) => ruf('POST', '/auth/email/start', { email, sprache }),
     async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); },
