@@ -82,7 +82,7 @@ const FUELL = new RegExp('^(?:' + [
   'today|yesterday|now|currently|earlier|later|ago|recently|morning|noon|midday|afternoon|evening|tonight|night|last|monday|tuesday|wednesday|thursday|friday|saturday|sunday|o|clock|pm|half|quarter|past|hours?|minutes?|days?|shortly|while|breakfast|lunch|dinner',
   'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|mg|ml|g|tablets?|pills?|type'].join('|') + ')$', 'u');
 export const FREI = {
-  teiler: TEILER, fuell: FUELL, nein: / (?:no|not|never|without|t) /, regel: REGEL, beispiele: BEISPIELE,
+  teiler: TEILER, fuell: FUELL, nein: / (?:no|not|nothing|never|without|t) /, regel: REGEL, beispiele: BEISPIELE,
   // 9.30 am und 8 p.m. in eine Schreibweise bringen
   vorher: t => t.replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m)/gi, '$1:$2').replace(/(\d) ?([ap])\.?m\b\.?/gi, (_, z, x) => `${z} ${x.toLowerCase()}m`),
   arten: { Body: 'k', Feeling: 'g', Mood: 'stimmung', Food: 'essen', Medicine: 'med', Digestion: 'stuhl', Sex: 'sex' },

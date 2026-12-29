@@ -261,7 +261,8 @@ const FREI_FUELL = new RegExp('^(?:' + [
   'eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|mg|ml|g|tabletten?|typ'].join('|') + ')$', 'u');
 function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
   const leer = w => /^[\d:]*$/.test(w) || fuell.test(w), satz = x => (x = x.trim().replace(/[,;]$/, '')) && x[0].toUpperCase() + x.slice(1);
-  if (!l.length) return glatt(text).split(' ').every(leer) ? '' : satz(text); // gar nichts zum Eintragen: alles, was etwas sagt
+  const verneint = w => nein.test(` ${w.join(' ')} `) && !w.some(x => /^(?:sonst|else)$/.test(x)); // „nichts gegessen“ sagt etwas, „sonst nichts“ nicht
+  if (!l.length) return (w => w.every(leer) && !verneint(w))(glatt(text).trim().split(' ')) ? '' : satz(text); // gar nichts zum Eintragen: alles, was etwas sagt
   const gesagt = new Set(glatt([...zeiten, ...l.flatMap(x => x.kind === 'offen' ? [] : [x.name, x.dose, ...(x.belegt || []), ...(x.teile || [])])].filter(Boolean).join(' ')).trim().split(' '));
   const gleich = w => [...gesagt].some(v => aehnlich(w, v)), stellen = l.filter(x => x.kind !== 'offen' && x.pos >= 0), offen = l.filter(x => x.kind === 'offen');
   let von = 0, pos = 0; const teile = [];
@@ -269,7 +270,7 @@ function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
     const worte = glatt(text.slice(von, bis[0])).trim().split(' ').filter(Boolean), a = pos, hier = [];
     for (const w of worte) { hier.push([w, pos, pos + w.length + 2]); pos += w.length + 1; } // glatt trennt mit genau einem Leerzeichen
     const in_ = (x, y) => stellen.some(s => s.pos < y - 1 && s.ende - 1 > x), belegt = hier.some(([, x, y]) => in_(x, y)) || ![nichtUhr, nein].some(r => r.test(` ${worte.join(' ')} `));
-    const da_ = offen.some(o => o.pos < pos && o.ende - 1 > a) || hier.some(([w, x, y]) => !in_(x, y) && !leer(w) && !(belegt && gleich(w)));
+    const da_ = offen.some(o => o.pos < pos && o.ende - 1 > a) || hier.some(([w, x, y]) => !in_(x, y) && !leer(w) && !(belegt && gleich(w))) || worte.every(leer) && verneint(worte) && !hier.some(([, x, y]) => in_(x, y));
     if (worte.length) teile.push({ von, bis: bis[0], da_, leer: worte.every(leer) && !hier.some(([, x, y]) => in_(x, y)) });
     von = bis[1];
   }
