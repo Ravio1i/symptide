@@ -1889,7 +1889,7 @@ addEventListener('click', async ev => {
   else if (d.periode) { B.periode = B.periode ? null : d.periode; k.classList.toggle('on', !!B.periode); k.setAttribute('aria-pressed', !!B.periode); stelleFuss(); }
   else if ('termin' in d) { terminBlatt(d.termin); $(`.rueck [data-termin=${terminSpanne}]`)?.focus({ preventScroll: true }); }
   else if ('drucken' in d) druckeTermin();
-  else if (d.rueckan) { merkeRueck(); R = null; rueckBlatt(d.rueckan === 'zyklus' ? 'zyklus' : 'woche'); }
+  else if (d.rueckan) { merkeRueck(); zeitstrahl(); R = null; rueckBlatt(d.rueckan === 'zyklus' ? 'zyklus' : 'woche'); }
   else if ('musteran' in d || 'musterweg' in d) {
     const auf = 'musteran' in d; if (musterOffen()) merkeMuster(musterNeu.stand); musterNeu = null; zeitstrahl();
     if (auf) { R = null; rueckBlatt('woche'); } else $('[data-neu]')?.focus({ preventScroll: true });

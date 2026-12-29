@@ -75,7 +75,7 @@ test('der Rückblick meldet sich nach sieben Tagen mit Einträgen oder am ersten
 test('die Karte zum Rückblick steht leise über „Jetzt“, merkt sich nur auf dem Gerät und schickt nie eine Mitteilung', async () => {
   const { readFileSync } = await import('node:fs'), lies = p => readFileSync(new URL(p, import.meta.url), 'utf8'), js = lies('../public/app.js');
   assert.match(js, /<div class="jetzt" data-tag="\$\{heute\(\)\}">\$\{rueckKarte\(\)\}/);
-  assert.match(js, /else if \(d\.rueckan\) \{ merkeRueck\(\);/); assert.match(js, /else if \('rueckweg' in d\) \{ merkeRueck\(\); zeitstrahl\(\);/);
+  assert.match(js, /else if \(d\.rueckan\) \{ merkeRueck\(\); zeitstrahl\(\); R = null; rueckBlatt\(/, 'auch nach dem Ansehen ist die Karte weg'); assert.match(js, /else if \('rueckweg' in d\) \{ merkeRueck\(\); zeitstrahl\(\);/);
   assert.match(js, /merkeRueck = \(\) => \{ try \{ localStorage\.setItem\(RUECK_DA, heute\(\)\); \}/, 'nur auf dem Gerät');
   const karte = js.slice(js.indexOf('const RUECK_DA'), js.indexOf('const mahnInnen'));
   assert.ok(!/db\.|Melden|push/i.test(karte), 'nichts geht an den Server, keine Mitteilung');
