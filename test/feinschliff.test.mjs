@@ -141,3 +141,27 @@ test('Das Gesicht für „Ok“ hat einen geraden Mund, die anderen vier bleiben
   assert.ok(mund[1].includes('c3.500-4.600') && mund[3].includes('c3.700 4.800'), 'Schlecht und Gut behalten ihre Bögen');
   assert.equal(new Set(mund).size, 5);
 });
+
+test('Im Kalender ist die Phase das Muster der Linie, die Farbe gehört der Stimmung, die Legende zeigt beides', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../public/app.css', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+  const { DATEN } = await import('../public/daten.js').then(() => globalThis);
+  // Keine Linie unter der Woche und im Rückblick trägt noch eine Phasenfarbe
+  for (const art of ['m', 'v', 'f', 'o', 'l']) {
+    const regel = css.match(new RegExp(`\\.woche \\.${art}:after\\{([^}]*)\\}`))[1];
+    assert.match(regel, /var\(--zl\)/);
+    for (const [, akzent] of Object.values(DATEN.phasen)) assert.ok(!regel.toUpperCase().includes(akzent));
+  }
+  for (const art of ['m', 'f', 'o', 'l']) assert.match(css.match(new RegExp(`\\.zlinie \\.${art}\\{([^}]*)\\}`))[1], /var\(--zl\)/);
+  // Vier Phasen, vier verschiedene Muster
+  const muster = ['m', 'f', 'o', 'l'].map(a => css.match(new RegExp(`\\.woche \\.${a}:after\\{([^}]*)\\}`))[1].replace(/bottom:[^;]*;?/, ''));
+  assert.equal(new Set(muster).size, 4);
+  // Die Legende: Linien für die Phasen, Punkte in den Farben der Stimmung, so wie in daten.js
+  assert.match(js, /const legende = arten => [^\n]*farben\(arten, 1\)[^\n]*launen\(\)/);
+  assert.equal(js.match(/\$\{legende\(/g).length, 2);
+  DATEN.stimmen.forEach(([, f], i) => assert.ok(css.includes(`.lg .g${i + 1}{background:${f}}`)));
+  for (const art of ['m', 'f', 'o', 'l']) assert.match(css, new RegExp(`\\.lg\\.zl \\.${art}\\{[^}]*var\\(--zl\\)`));
+  // Kein style-Attribut: die Seite erlaubt nur Stile aus der Datei
+  assert.ok(!/const launen[^\n]*style=/.test(js));
+});
