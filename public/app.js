@@ -12,7 +12,7 @@ const mitJahr = o => { const ohne = fmt(o), mit = fmt({ ...o, year: 'numeric' })
 const kurz = mitJahr({ weekday: 'short', day: 'numeric', month: 'short' }), langOhne = fmt({ day: 'numeric', month: 'long' }), lang = mitJahr({ day: 'numeric', month: 'long' }), knapp = mitJahr({ day: 'numeric', month: 'short' });
 const vonBis = (a, b) => (a.slice(0, 4) === b.slice(0, 4) ? langOhne : lang)(Z.datum(a)) + ' ' + T`bis` + ' ' + lang(Z.datum(b));
 const I = {
-  plus: '<path d="M12 5v14M5 12h14"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>', ab: '<path d="M12 5v14M6 13l6 6 6-6"/>', li: '<path d="M15 5l-7 7 7 7"/>', re: '<path d="M9 5l7 7-7 7"/>',
+  achtung: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.01"/>', plus: '<path d="M12 5v14M5 12h14"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>', ab: '<path d="M12 5v14M6 13l6 6 6-6"/>', li: '<path d="M15 5l-7 7 7 7"/>', re: '<path d="M9 5l7 7-7 7"/>',
   stift: '<path d="M4 20l1-4.5L16.3 4.2a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7L8.5 19 4 20zM14.5 6l3.5 3.5"/>',
   konto: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
   med: '<rect x="2.5" y="7.5" width="19" height="9" rx="4.5" transform="rotate(-35 12 12)"/><path d="M12 7.5v9" transform="rotate(-35 12 12)"/>',
@@ -328,7 +328,7 @@ function zeitstrahl() {
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
-    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
+    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
     schaetze(f.hoehen); const s = $('#strahl'); s.scrollTop = s.scrollHeight;
     s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(true); }); }, { passive: true });
     drehZug(s);
@@ -714,7 +714,7 @@ app.addEventListener('change', ev => { if (ev.target.closest('.haken')) $('[data
 function frage() {
   if (!P || P.fest) neuerPicker(); himmel();
   if ($('#picker')) return;
-  seite(`<div class="lab ac">Symptide</div><h1 class="h1">${T`Möchtest du deinen Zyklus mittracken?`}</h1><p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}<section class="card picker"><h2 class="h2">${T`Letzte Periode`}</h2><div id="picker" class="gr">${picker()}</div><p class="cap">${T`Ungefähr reicht. Später geht das direkt in der Timeline.`}</p></section>
+  seite(`<div class="lab ac">Symptide</div><h1 class="h1">${T`Möchtest du deinen Zyklus dazunehmen?`}</h1><p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}<section class="card picker"><h2 class="h2">${T`Letzte Periode`}</h2><div id="picker" class="gr">${picker()}</div><p class="cap">${T`Ungefähr reicht. Später geht das direkt in der Timeline.`}</p></section>
   <div class="unten"><button type="button" class="btn" data-ja data-pok disabled>${T`Ja, mit Zyklus`}</button><button type="button" class="btn2" data-nein>${T`Nein, nur Einträge`}</button></div>`);
 }
 // Die Sprache gehört zur Person, das Gerät merkt sie sich für die Anmeldung. Was in meta/sprache steht, gilt
@@ -1468,7 +1468,7 @@ function zyklusBlatt() {
   ${Z.starts(p).length ? `<div class="gr"><div class="lab">${T`Eingetragen`}</div><div class="liste">${Z.starts(p).reverse().slice(0, 12).map(s => `<div class="card rc"><b>${p[s].ende && p[s].ende !== s ? vonBis(s, p[s].ende) : lang(Z.datum(s))}</b><button type="button" class="link" data-pweg="${s}" aria-label="${T`Periode vom ${lang(Z.datum(s))} löschen`}">${T`Löschen`}</button></div>`).join('')}</div></div>` : ''}
   ${fruehere()}<p class="cap">${T`Gerechnet mit ${Z.laenge(p, zeiten())} Tagen Zyklus und ${Z.blutung(p)} Tagen Periode, aus deinen Einträgen oder üblichen Werten.`} ${T`Die Phasen sind geschätzt und taugen nicht zur Verhütung.`}</p>
   ${profil ? '' : sReihe('data-schwanger', T`Ich bin schwanger`, T`Wochen zählen, Vorhersage pausieren`)}
-  <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus nicht mehr mittracken`}</button>` : `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus mittracken`}</button>`);
+  <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus wieder herausnehmen`}</button>` : `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus dazunehmen`}</button>`);
 }
 /* ---------- Rückblick ---------- */
 // Ausgezählt wird auf dem Gerät. Zur KI gehen nur die Zeilen in r.zeilen und r.ausblick, und nur, wenn die Person es eingeschaltet hat
@@ -1644,18 +1644,19 @@ const wegeVersuch = async (k, f) => {
 };
 /* ---------- Premium ---------- */
 // kPrem: was der Server zu Premium sagt, null solange unbekannt. W: die Bestellung, die gerade entsteht
-// kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
-let kPrem = null, W = null, kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
+// kNr: die Bestellung, von der die Person gerade zurückkommt. kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
+let kPrem = null, W = null, kNr = '', kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
   try { kPrem = await f(); if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
 }
-function premiumBlatt(grund = '') { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }
+function premiumBlatt(grund = '', f) { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); return ladePremium(f); }
 function premiumSeite(zurueck) {
   const x = kPrem, v = x?.vertrag, P2 = globalThis.Bedingungen;
   const g = ki()?.grenzen;
-  const was = (kGrund && uebrig(kGrund) < 1 ? `<div class="card infos"><b>${ausSatz(kGrund)}</b><span class="cap">${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>` : '')
+  const was = (x?.gescheitert ? `<div class="card infos fehl" role="alert"><b>${icon('achtung')}${T`Die Zahlung hat nicht geklappt`}</b><span class="cap">${T`Es wurde nichts abgebucht. Du kannst es gleich nochmal versuchen, auch mit einer anderen Karte.`}</span></div>` : '')
+    + (kGrund && uebrig(kGrund) < 1 ? `<div class="card infos"><b>${ausSatz(kGrund)}</b><span class="cap">${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>` : '')
     + `<p class="body">${T`Mit Premium nutzt du die KI ohne die Grenzen je Tag und Woche: frei erzählen, Empfehlungen im Rückblick und Mahlzeiten trennen.`} ${T`Alles andere ist für alle kostenlos, auch der Rückblick selbst, Zusammenhänge und Warnhinweise.`}</p>${g ? `<p class="cap">${T`Gegen Missbrauch gelten für alle höchstens ${g.alles} Anfragen am Tag.`}</p>` : ''}`;
   const zeile = (name, k, wann) => `<li><b>${name}</b><span class="num">${T`noch ${uebrig(k)} von ${g[k]}`}</span><span class="cap">${wann}</span></li>`;
   const stufe = ki()?.stufe === 'test' ? `<div class="card infos"><b>${ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`}</b><span class="cap">${T`Bis dahin sind alle KI-Funktionen frei. Danach geht es mit kleinen Mengen weiter. Du musst nichts kündigen und zahlst nichts.`}</span></div>`
@@ -1706,10 +1707,12 @@ async function bestelle() {
 }
 const kaufFehler = e => ({ adresse: T`Das ist keine E-Mail-Adresse.`, preis: T`Der Preis hat sich geändert. Sieh ihn dir nochmal an.`, 'schon da': T`Du hast Premium schon.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Die Bestellung hat nicht geklappt. Es wurde nichts abgebucht.` : T`Keine Verbindung.`);
 // Zurück von Mollie: Ob bezahlt wurde, weiß nur der Server
-async function nachKauf() {
-  premiumBlatt(); await ladePremium(db.pruefeKauf);
+async function nachKauf(nr = kNr) {
+  kNr = nr; await premiumBlatt('', () => db.pruefeKauf(nr));
   if (kPrem.vertrag) await db.sync();
 }
+// Bezahlen dauert oft länger, als der Privatmodus offen bleibt. Dann geht es nach dem Entsperren weiter
+function ausKauf() { if (!S.gekauft || !S.da || db.lokal() || Schloss.zu()) return; const nr = S.gekauft; S.gekauft = ''; nachKauf(nr); }
 function kontoBlatt(seite = '') {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
@@ -2091,23 +2094,23 @@ async function los(hinweis = '') {
 async function neuAngemeldet() {
   Schloss.aus();
   if (db.ich().id !== S.wer) return location.reload();
-  await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`); ausMitteilung();
+  await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`); ausKauf(); ausMitteilung();
 }
 // Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
 async function anfang() {
-  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.has('premium'); let hinweis = liesVerb();
+  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.get('premium'); let hinweis = liesVerb();
   if (gekauft) history.replaceState(null, '', '/');
   if (grund) {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
     if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis && 'neu'; }
   }
-  const selbst = Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
+  const selbst = Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausKauf(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
   S.mond = !selbst && !grund && !gekauft && !verbinde();
   // Liegt hier keine Kopie, dauert es bis zur Antwort des Servers. So lange hängt der Mond schon da
   if (S.mond) setTimeout(() => { if (S.mond && !S.da && !Schloss.zu()) Startbild.an(); });
   db.beobachte(male); await los(hinweis);
   if (hinweis && S.da) toast(hinweis);
-  if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf();
+  S.gekauft = gekauft; ausKauf();
   ausMitteilung(); pruefeMuster();
   if (S.kurz && S.da && !Schloss.zu() && !blatt.open && (db.lokal() || db.ich().einwilligung !== false)) { S.kurz = false; neuerEintrag(); }
 }

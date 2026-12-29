@@ -89,8 +89,8 @@ test('12 Monate: Erst die bezahlte Zahlung schaltet frei, einmal, ohne Abo', asy
   a.m.zahle(k.zahlung); await a.meldung(k.zahlung); const bis = a.sql('SELECT bis FROM kaeufe')[0].bis;
   assert.equal(await a.ki(a.neu), 200); assert.ok(Math.abs(bis - plus(Date.now(), 12)) < 6e4);
   await a.meldung(k.zahlung); assert.deepEqual([a.sql('SELECT bis FROM kaeufe')[0].bis, a.mails.length, Object.keys(a.m.abos).length], [bis, 2, 0]);
-  const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL); assert.ok(!('html' in mail)); // bleibt reiner Text
-  for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x), x);
+  const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL); assert.ok(mail.html.includes('href="https://app.sympti.de/kuendigen"'));
+  for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x) && mail.html.includes(x), x);
   assert.equal(a.sql('SELECT mail FROM kaeufe')[0].mail, null);
   assert.equal(await voll(a.env, 'neu', bis + 1), false); assert.equal((await a.kaufe('jahr')).st, 409);
   assert.equal((await status(a.env, 'neu', bis - 20 * TAG)).kaufbar, true);
@@ -137,6 +137,17 @@ test('Kündigen verrät nicht, ob es einen Vertrag gibt. Was ein Mensch prüfen 
   for (const { name } of a.sql("SELECT name FROM sqlite_master WHERE type='table'")) assert.doesNotMatch(JSON.stringify(a.sql(`SELECT * FROM ${name}`)), /geheimer Grund|@example/, name);
   assert.equal((await a.ruf('POST /kuendigen', { art: 'constructor', email: MAIL })).st, 400);
 });
+test('Mails: Text und HTML sagen dasselbe, Eingaben bleiben Text, nichts wird nachgeladen', async () => {
+  const a = await aufbau(); await a.fertig('monat');
+  await a.ruf('POST /kuendigen', { art: 'wichtig', email: MAIL, name: '<img src="https://example.com/x">', grund: 'Zeile 1\nA & B </td><script>' });
+  const klar = h => h.replace(/^[\s\S]*<\/h1>/, '').replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)), worte = t => t.replace(/https:\/\/|:(?=\s|$)/g, '').split(/\s+/).filter(Boolean).join(' ');
+  assert.equal(a.mails.length, 4);
+  for (const { text, html } of a.mails) {
+    assert.equal(worte(klar(html)), worte(text));
+    assert.doesNotMatch(html, /<img|<script|<link|url\(|<[^>]*\ssrc=/i);
+  }
+  assert.ok(a.mails.at(-1).html.includes('Zeile 1<br>A &#38; B &#60;/td&#62;'));
+});
 test('Der Betreiber erfährt von Kauf, Kündigung und Widerruf, aber nicht, wer es war', async () => {
   const a = await aufbau(), k = await a.fertig('monat'), ich = () => a.mails.filter(m => m.to[0].email === 'laden@example.com').map(m => [m.subject, m.text]);
   await a.meldung(k.zahlung); const tag = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'long' }).format(k.bis);
@@ -179,6 +190,23 @@ test('Nach der Rückkehr sieht die App selbst nach, und Mollie bekommt auf Unbek
   const spaet = await status(a.env, 'neu', Date.now() + 2 * 36e5); assert.deepEqual([spaet.wartet, spaet.offen], [false, true]); a.m.zahle(k.zahlung);
   const { o } = await a.ruf('POST /premium/pruefen', {}, a.neu); assert.deepEqual([o.wartet, o.offen, o.vertrag.nummer], [false, false, k.id]);
   for (const id of ['', 'tr_gibtesnicht', '../customers']) assert.equal(await a.meldung(id), 200);
+});
+test('Zurück von Mollie: Scheitert die Zahlung, sagt der Server das, sonst nicht', async () => {
+  const a = await aufbau(), letzte = () => a.sql('SELECT * FROM kaeufe ORDER BY rowid DESC')[0], sieh = async nr => (await a.ruf('POST /premium/pruefen', { nr }, a.neu)).o.gescheitert;
+  for (const [status, frueher] of [['failed', false], ['canceled', false], ['expired', true]]) { // frueher: Mollies Meldung war schneller als die Rückkehr
+    await a.kaufe('jahr'); const k = letzte(); assert.equal(new URL(a.m.zahlungen[k.zahlung].redirectUrl).searchParams.get('premium'), k.id);
+    assert.equal(await sieh(k.id), false); a.m.zahlungen[k.zahlung].status = status; if (frueher) await a.meldung(k.zahlung);
+    assert.equal(await sieh(k.id), true, status);
+  }
+  // Die älteste von vier offenen Bestellungen: Gefragt wird zuerst nach ihr
+  await a.kaufe('jahr'); const alt = letzte(); for (let i = 0; i < 3; i++) await a.kaufe('jahr'); a.sql('UPDATE kaeufe SET t=t-1000 WHERE id=?', alt.id);
+  a.m.zahlungen[alt.zahlung].status = 'failed'; assert.equal(await sieh(alt.id), true);
+  const k = await a.fertig('jahr'); assert.equal(await sieh(k.id), false);
+  // Konto gelöscht, danach doch noch bezahlt: Das Geld geht zurück, gescheitert ist die Zahlung nicht
+  const b = await aufbau(); await b.kaufe('jahr'); const w = b.sql('SELECT * FROM kaeufe')[0]; await b.ruf('POST /konto/loeschen', { sicher: 'ja' }, b.neu);
+  b.m.zahle(w.zahlung); await b.meldung(w.zahlung); assert.equal(b.m.zahlungen[w.zahlung].amountRefunded.value, '24.99');
+  assert.equal((await b.ruf('POST /premium/pruefen', { nr: w.id }, b.alt)).o.gescheitert, false);
+  for (const nr of [undefined, 'zurueck', { a: 1 }]) assert.equal(await sieh(nr), false);
 });
 test('Monate rechnen: den 31. gibt es nicht überall', () => {
   const p = (d, n) => new Date(plus(Date.parse(d + 'T10:00:00Z'), n)).toISOString().slice(0, 10);

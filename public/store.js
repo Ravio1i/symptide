@@ -178,7 +178,7 @@ window.Konto = (() => {
     // Geschenkcode einlösen, liefert den neuen Stand. Erstellen und Zurückziehen darf nur der Betreiber
     loeseEin: code => ruf('POST', '/premium/code', { code }), schenke: tage => ruf('POST', '/geschenke', { tage }), schenkeZurueck: () => ruf('DELETE', '/geschenke', {}),
     // Premium: Stand, bestellen (führt zu Mollie, liefert { url }) und nach der Rückkehr nachsehen, ob die Zahlung da ist
-    premium: () => ruf('GET', '/premium'), kaufe: x => ruf('POST', '/premium/kaufen', x, 25000), pruefeKauf: () => ruf('POST', '/premium/pruefen', {}, 25000),
+    premium: () => ruf('GET', '/premium'), kaufe: x => ruf('POST', '/premium/kaufen', x, 25000), pruefeKauf: nr => ruf('POST', '/premium/pruefen', { nr }, 25000),
     // Adresse der Bestellung, nur auf diesem Gerät: kuendigen.js setzt sie ein, denn der Server kennt danach nur noch ihren Prüfwert. null löscht sie
     merkeKaufmail: x => { x ? merke(KAUFMAIL, x) : weg(KAUFMAIL); },
     // Mitteilungen: öffentlicher Schlüssel des Servers als { k }, dieses Gerät an- und abmelden
