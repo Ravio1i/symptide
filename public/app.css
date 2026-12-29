@@ -640,7 +640,8 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .plan b{font-size:var(--t3);line-height:1.4;font-weight:600;letter-spacing:-.01em}
 .plan:has(input:checked){border-color:var(--ac)}
 .plan:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
-.zeilen{white-space:pre-line}
+.zeilen{white-space:pre-line;overflow-wrap:anywhere}.beleg{gap:12px}.beleg span{display:block}
+.seite a.btn,.seite a.btn2{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .vertrag select.feld{color-scheme:dark}
 .vertrag form{display:flex;flex-direction:column;gap:12px}
 .reste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}

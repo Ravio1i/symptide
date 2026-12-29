@@ -34,10 +34,18 @@
   function beleg({ eingang, mail }) {
     const zeit = new Date(eingang).toLocaleString(Sprachen.gebiet(), { dateStyle: 'long', timeStyle: 'medium' });
     const l = [[T`Eingegangen`, zeit], [T`Art der Erklärung`, ARTEN()[X.art]], [T`Vertrag`, 'Symptide Premium'], [T`Name`, X.name], [T`Vertragsnummer`, X.nummer], [T`E-Mail-Adresse`, X.email], [T`Kündigen zum`, X.art === 'ordentlich' && (X.zum || T`so früh wie möglich`)], [T`Grund`, X.art === 'wichtig' && X.grund]].filter(x => x[1]);
-    main.innerHTML = `<h1 class="h1" tabindex="-1">${X.art === 'widerruf' ? T`Dein Widerruf ist da` : T`Deine Kündigung ist da`}</h1><p class="body">${mail ? T`Die Bestätigung ist unterwegs an ${E(X.email)}. Darin steht, wann dein Vertrag endet.` : T`Die Bestätigung per E-Mail ließ sich gerade nicht verschicken. Heb diese Seite auf.`}</p>
-    <div class="card infos">${l.map(([a, b]) => `<span class="cap">${a}</span><span class="zeilen">${E(b)}</span>`).join('')}</div><div class="unten"><button type="button" class="btn" data-sichern>${T`Speichern`}</button></div><p class="cap recht"><a href="/">${T`Zur App`}</a></p>`;
+    const w = X.art === 'widerruf', titel = w ? T`Dein Widerruf ist da` : T`Deine Kündigung ist da`, datei = w ? 'symptide-widerruf.txt' : 'symptide-kuendigung.txt';
+    // Kam die Mail nicht weg, ist die Datei der einzige Beleg und steht darum vorn
+    const app = art => `<a class="${art}" href="/">${T`Zur App`}</a>`, sichern = art => `<button type="button" class="${art}" data-sichern>${T`Als Datei herunterladen`}</button>`;
+    main.innerHTML = `<h1 class="h1" tabindex="-1">${titel}</h1><p class="body">${!mail ? T`Die Bestätigung per E-Mail ließ sich gerade nicht verschicken. Lade deine Erklärung darum als Datei herunter.`
+      : w ? T`Du musst nichts mehr tun. Die Bestätigung ist unterwegs an ${E(X.email)}. Darin steht, wie es weitergeht.` : T`Du musst nichts mehr tun. Die Bestätigung ist unterwegs an ${E(X.email)}. Darin steht, wann dein Vertrag endet.`}</p>
+    <h2 class="lab">${T`Das hast du geschickt`}</h2><div class="card infos beleg">${l.map(([a, b]) => `<div><span class="cap">${a}</span><span class="zeilen">${E(b)}</span></div>`).join('')}</div>
+    <div class="unten">${mail ? app('btn') + sichern('btn2') : sichern('btn') + app('btn2')}<p class="cap recht" role="status"></p></div>`;
     main.querySelector('h1').focus();
-    main.querySelector('[data-sichern]').onclick = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([l.map(x => x.join(': ')).join('\n') + '\n'], { type: 'text/plain' })), download: 'symptide-premium.txt' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
+    main.querySelector('[data-sichern]').onclick = () => {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([[titel, '', ...l.map(x => x.join(': '))].join('\n') + '\n'], { type: 'text/plain' })), download: datei }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+      main.querySelector('[role=status]').textContent = T`Die Datei ${datei} liegt bei deinen Downloads.`;
+    };
   }
   main.addEventListener('input', ev => { if (ev.target.name in X) X[ev.target.name] = ev.target.value.trim(); if (ev.target.name === 'art') { male(); main.querySelector('#art').focus(); } });
   main.addEventListener('submit', ev => { ev.preventDefault(); sende(ev.target.querySelector('.btn')); });

@@ -121,7 +121,7 @@ test('Abgebrochene Bestellungen verschwinden, zwei bezahlte zugleich ergeben ein
   await raeume(a.env); assert.deepEqual(a.m.kunden, {});
 });
 test('Kündigen ohne Anmeldung mit Nummer oder Adresse, Premium bleibt bis zum Ende, Mollie bucht nicht mehr ab', async () => {
-  for (const wie of [k => ({ nummer: k.id.toLowerCase(), email: 'andere@example.com' }), () => ({ email: MAIL })]) {
+  for (const wie of [k => ({ nummer: k.id.toLowerCase(), email: 'andere@example.com' }), k => ({ nummer: `Vertrag ${k.id} `, email: 'andere@example.com' }), () => ({ email: MAIL })]) {
     const a = await aufbau(), k = await a.fertig('monat'), r = await a.ruf('POST /kuendigen', { art: 'ordentlich', name: 'Test', ...wie(k) });
     assert.equal(r.st, 200); assert.ok(Date.parse(r.o.eingang)); assert.match(a.mails.at(-1).text, /ist gekündigt und endet am/);
     await raeume(a.env); assert.equal(Object.values(a.m.abos)[0].status, 'canceled'); assert.equal(await a.ki(a.neu), 200);
