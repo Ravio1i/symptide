@@ -714,7 +714,7 @@ async function antworteVerb(ja) {
 }
 const codeText = c => c.match(/.{5}/g).join('-');
 // Muss zu FASSUNG in src/fassung.js passen, ein Test prüft das
-const FASSUNG = 2, SEITEN = 'https://get.sympti.de/';
+const FASSUNG = 3, SEITEN = 'https://get.sympti.de/';
 // Kündigen und widerrufen geht ohne Anmeldung (§§ 312k, 356a BGB). Die Links stehen überall, wo auch das Impressum steht, sobald es Premium zu kaufen gab
 let kuendbar = false;
 const vertragLinks = () => kuendbar ? `<br><a href="/kuendigen" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a>` : '';
@@ -726,7 +726,7 @@ function einwilligung() {
   if ($('#einwilligung')) return;
   blatt.close(); himmel();
   const haken = (id, text) => `<label class="haken"><input type="checkbox" id="${id}"><span>${text}</span></label>`;
-  seite(`<h1 class="h1" id="einwilligung">${S.will ? T`Über Geräte hinweg speichern` : T`Bevor du etwas einträgst`}</h1>${S.will === 'neu' ? `<p class="body"><b>${T`Du bist angemeldet. Deine Einträge liegen weiter nur auf diesem Gerät.`}</b></p>` : ''}<p class="body">${T`Damit deine Einträge auf allen deinen Geräten da sind, speichert Symptide sie: Symptome, Gefühle, Medikamente, Verdauung, Essen, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
+  seite(`<h1 class="h1" id="einwilligung">${S.will ? T`Über Geräte hinweg speichern` : T`Bevor du etwas einträgst`}</h1>${S.will === 'neu' ? `<p class="body"><b>${T`Du bist angemeldet. Deine Einträge liegen weiter nur auf diesem Gerät.`}</b></p>` : ''}<p class="body">${T`Damit deine Einträge auf allen deinen Geräten da sind, speichert Symptide sie: Symptome, Gefühle, Krankheiten, Medikamente, Supplements, Verdauung, Essen, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
   <p class="body">${T`Die Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Eine KI in Europa teilt den Text einer Mahlzeit in Zutaten auf. Sprechen, Empfehlungen und Mitteilungen schaltest du selbst ein.`}</p>${meta('ki').frei || meta('ki').ton || meta('ki').tipps ? `<p class="body">${T`Sprechen oder Empfehlungen hast du schon eingeschaltet. Dein Ja gilt auch dafür: Aufnahme und Text gehen an dieselbe KI, die sie bis zu 30 Tage aufbewahren kann, um Missbrauch zu erkennen. Ausschalten kannst du beides jederzeit.`}</p>` : ''}
   <p class="body">${T`Du kannst jederzeit widerrufen: Schalte in den Einstellungen „Über Geräte hinweg speichern“ aus. Dann löscht Symptide die Einträge vom Server, und sie bleiben auf deinem Gerät. Was bis dahin passiert ist, bleibt erlaubt.`}</p>${hinweis()}
   <div class="unten">${haken('ja-daten', T`Ich willige ein, dass Symptide die Daten über meine Gesundheit und mein Sexualleben so verarbeitet, wie es hier und in der Datenschutzerklärung steht.`)}${haken('ja-alter', T`Ich bin mindestens 16 Jahre alt.`)}
@@ -1574,7 +1574,7 @@ function rueckTipps(z) {
   if (db.lokal()) return ''; // nichts verlässt das Gerät
   if (lauf()) return `<h3 class="h3">${T`Empfehlungen sind aus`}</h3><p class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</p>`;
   const was = `<details id="gesendet"><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
-  if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral, einer Firma aus Frankreich, schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Notizen, Mahlzeiten, Medikamente und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
+  if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral, einer Firma aus Frankreich, schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Notizen, Mahlzeiten, Krankheiten, Medikamente, Supplements und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
   const aus = `<button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button>`;
   // Wer nur wenige hat, bekommt sie nicht schon beim Öffnen, sondern auf Wunsch, und kann die letzten hier nachlesen
   if (basis() && !R.stand && !R.tipps) {
