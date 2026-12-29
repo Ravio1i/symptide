@@ -614,6 +614,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .neu .bkopf>.rund{position:absolute;top:0;right:14px}.neu .bkopf>.zurueck{right:auto;left:10px}
 /* Notiz: auf den anderen Seiten eine Karte mit dem Anfang des Textes, auf ihrer eigenen füllt das Feld den Platz bis zum Knopf */
 .nkarte{flex:none;width:100%;min-height:48px;padding:10px 12px 10px 14px;display:flex;align-items:center;gap:10px;text-align:left}
+.nneu{flex:none;align-self:flex-start}
 .nkarte svg{flex:none;color:var(--ac)}.nkarte svg:last-child{width:16px;height:16px;color:var(--mute)}
 .nkarte span{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;white-space:pre-line}
 /* Lostippen ganz oben: eine Zeile, die mit dem Text wächst. Als Knopf sieht sie gleich aus */

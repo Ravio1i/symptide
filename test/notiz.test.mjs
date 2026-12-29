@@ -40,3 +40,9 @@ test('Jede Vorlage hat ein eigenes Dokument, das der Server annimmt', () => {
   assert.match('meta/vorlage-' + Date.now().toString(36) + 'abcd', /^(log|meta)\/[\w-]{1,60}$/);
   assert.match(js, /db\.setze\('meta\/' \+ \(V\.id \|\| 'vorlage-' \+ neueId\(\)\)/);
 });
+test('Die leere Notiz ist nur ein kleiner Knopf, damit im Blatt nichts wie ein zweites Textfeld aussieht. Geschriebenes steht da', () => {
+  const bau = new Function('B', 'T', 'E', 'icon', 'kopfOhr', 'notizFeld', js.match(/^const notiz = [\s\S]*?;$/m)[0] + ' return notiz();'), zeig = B => bau(B, s => s[0], x => x, () => '', () => '', () => '[Feld]');
+  for (const kind of ['symptom', 'essen', 'med']) assert.match(zeig({ kind, note: ' ' }), /^<button type="button" class="c nneu" data-art="notiz">\+ Notiz<\/button>$/);
+  assert.match(zeig({ kind: 'symptom', note: 'Langer Tag' }), /class="card nkarte" data-art="notiz"><span>Langer Tag<\/span>/);
+  assert.match(zeig({ kind: 'symptom', id: 'x', note: '' }), /\[Feld\]/, 'beim Bearbeiten steht das Feld gleich da'); assert.equal(zeig({ kind: 'notiz', note: '' }), '');
+});

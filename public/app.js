@@ -902,7 +902,9 @@ function diktiere(feld, erlaubt) {
 const NOTIZ_MAX = 5000;
 const notizFeld = () => `<textarea id="note" class="card feld" name="note" maxlength="${NOTIZ_MAX}" placeholder="${T`Was war los?`}" aria-labelledby="notelab">${E(B.note)}</textarea>`;
 const notiz = () => B.kind === 'notiz' ? '' : B.id || B.kind === 'erledigt' ? `<div class="gr">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${T`Notiz`}</label>`)}${notizFeld()}</div>`
-  : `<button type="button" class="card nkarte" data-art="notiz">${icon('notiz')}<span class="${B.note?.trim() ? '' : 'leise'}">${B.note?.trim() ? E(B.note.trim().slice(0, 300)) : T`Notiz schreiben`}</span>${icon('re')}</button>`;
+  // Leer nur ein kleiner Knopf, sonst sähe er neben „Schreib oder sprich“ wie ein zweites Textfeld aus. Geschriebenes steht als Karte da
+  : B.note?.trim() ? `<button type="button" class="card nkarte" data-art="notiz">${icon('notiz')}<span>${E(B.note.trim().slice(0, 300))}</span>${icon('re')}</button>`
+  : `<button type="button" class="c nneu" data-art="notiz">${T`+ Notiz`}</button>`;
 // Vorlagen sind selbst geschriebene Texte aus dem Profil. Jede hat ihr eigenes Dokument, denn eines allein darf auf dem Server nicht zu groß werden
 const vorlagen = () => db.sammlung('meta').filter(x => x.id.startsWith('vorlage-') && x.text).sort((a, b) => a.id < b.id ? -1 : 1);
 const notizSeite = () => { const l = vorlagen(); return `<div class="gr nseite">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${T`Einfach drauflos schreiben`}</label>`)}${l.length ? `<div class="reihe" role="group" aria-label="${T`Vorlagen`}">${l.map(x => `<button type="button" class="c" data-vorlage="${E(x.id)}">${E(x.name)}</button>`).join('')}</div>` : ''}${notizFeld()}${l.length ? '' : `<p class="cap">${T`Schreibst du oft dasselbe? In den Einstellungen kannst du dir Vorlagen anlegen.`}</p>`}</div>`; };
