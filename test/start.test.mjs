@@ -76,3 +76,20 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
     const { form } = await wege(null); assert.equal(form.meldung.textContent, 'Keine Verbindung.');
   } finally { globalThis.window = vorher; }
 });
+test('Mondfall: kurz gehalten, dann in unter einer halben Sekunde im Wasser', () => {
+  for (const h of [568, 844, 1200]) {
+    const s = { wartet: S.HALT, y: .231 * h, tempo: 0 }; let t = 0;
+    while (t < S.HALT - .02) { S.falle(s, 1 / 60, h); t += 1 / 60; } assert.equal(s.y, .231 * h, 'erst hängt er');
+    while (s.y < .52 * h) { S.falle(s, 1 / 60, h); t += 1 / 60; } assert.ok(t < .7, `${h}: ${t}`);
+  }
+});
+test('Mondfall: einmal je Start, erst nach dem Entsperren, nicht bei Kurzbefehl, Mitteilung oder ausgeschaltet', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = js.match(/function mondfall\(\) \{[\s\S]*?\n\}/)[0];
+  const lauf = (st, { zu = false, mond } = {}) => { const l = [], Startbild = { weg: () => l.push('weg'), aus: () => l.push('aus'), fall: () => l.push('fall') }; new Function('S', 'Schloss', 'Startbild', 'meta', quelle + 'mondfall();')(st, { zu: () => zu }, Startbild, () => ({ mond })); return l.join(); };
+  const st = { mond: true }; assert.equal(lauf(st, { zu: true }), '', 'hinter dem Schloss wartet er'); assert.equal(lauf(st), 'fall'); assert.equal(lauf(st), 'weg', 'nur einmal');
+  assert.equal(lauf({ mond: true }, { mond: false }), 'aus'); assert.equal(lauf({ mond: true }, { mond: true }), 'fall');
+  assert.equal(lauf({ mond: true, push: true }), 'aus'); assert.equal(lauf({ mond: true, kurz: true }), 'aus');
+  // Lädt die App sich selbst neu oder kommt man von einer Anmeldung, vom Kauf oder vom Verbinden zurück, bleibt er weg
+  assert.match(js, /S\.mond = !selbst && !grund && !gekauft && !verbinde\(\);/); assert.match(js, /const selbst = Schloss\.start\(/);
+  assert.match(js, /function tuer\([^\n]*\n  S\.da = S\.mond = false;/); // nach dem Anmelden geht das Bild wie bisher über
+});

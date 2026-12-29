@@ -10,7 +10,7 @@ test('Das Profil ist in Kategorien geordnet, leere fallen weg', () => {
     'Eintragen': ['data-konto="erinnern"', 'data-konto="auswahl"', 'data-konto="vorlagen"', 'data-freium'],
     'Verbindungen': ['data-unslip', 'data-trenneapp'],
     'Sicherheit und Daten': ['data-abgleich', 'data-privat', 'data-konto="zugang"', 'data-konto="daten"'],
-    'Darstellung': ['data-konto="seiten"', 'sprachWahl()'],
+    'Darstellung': ['data-konto="seiten"', 'data-mond', 'sprachWahl()'],
   };
   for (const [titel, zeilen] of Object.entries(soll)) { let ab = -1; for (const z of zeilen) { const i = kat(titel).indexOf(z, ab + 1); assert.ok(i > ab, titel + ': ' + z); ab = i; } }
   assert.match(js, /const kat = \(titel, zeilen\) => zeilen && /);

@@ -31,14 +31,17 @@ globalThis.Startbild = (() => {
       // Wellen laufen vom Mond weg, wenn er sinkt, und zu ihm hin, wenn er steigt
       + s * 15 * m.woge * Math.sin(d / 24 - m.lauf) * Math.exp(-d / 330) * Math.min(1, d / 45);
   }
-  if (!globalThis.document) return { misch, mondalter, anfang, schritt, zug };
+  // Start der App: Der Mond hängt kurz, dann lässt er los. s ist { wartet, y, tempo }, h die Höhe des Bildes
+  const HALT = .2;
+  function falle(s, dt, h) { const los = Math.min(dt, Math.max(0, dt - s.wartet)); s.wartet = Math.max(0, s.wartet - dt); s.y += s.tempo * los + 1.4 * h * los * los; s.tempo += 2.8 * h * los; return s; }
+  if (!globalThis.document) return { misch, mondalter, anfang, schritt, zug, falle, HALT };
 
   const wurzel = document.documentElement, still = matchMedia('(prefers-reduced-motion:reduce)');
   const box = Object.assign(document.createElement('div'), { id: 'start', hidden: true }), c = document.createElement('canvas'), g = c.getContext('2d');
   box.setAttribute('aria-hidden', 'true'); box.append(c); document.querySelector('.sky').after(box);
   const FARBEN = DATEN.stimmen.map(x => x[1]), farbe = () => FARBEN[Math.floor(Math.random() * FARBEN.length)];
-  let W, H, wl, m = anfang(), t0 = 0, ab = 0, takte = 0, vorher = 0, ringe = [], perlen = [], naechste = 0, finger = null, scheibe = null, wasser = NACHT, ende = 0, plus = 0, pausiert = false;
-  const zeit = () => performance.now() / 1000, dichte = () => Math.min(devicePixelRatio || 1, 2);
+  let W, H, wl, m = anfang(), t0 = 0, ab = 0, takte = 0, vorher = 0, ringe = [], perlen = [], naechste = 0, finger = null, scheibe = null, wasser = NACHT, ende = 0, plus = 0, pausiert = false, sturz = null, tropfen = [], versatz = 0;
+  const zeit = () => performance.now() / 1000 - versatz, dichte = () => Math.min(devicePixelRatio || 1, 2);
   const ring = o => { ringe.push(o); if (ringe.length > 6) ringe.shift(); };
 
   // Wasser: Reihen von hinten nach vorn. Kreise auf der Fläche werden in der Schräge zu Ellipsen
@@ -99,25 +102,42 @@ globalThis.Startbild = (() => {
   }
   function schreibe(text, x, y, px, seite) { g.font = `600 ${px}px Inter, system-ui, sans-serif`; g.textAlign = seite; if ('letterSpacing' in g) g.letterSpacing = -.045 * px + 'px'; g.fillText(text, x, y); }
 
+  // Der Mond trifft aufs Wasser: Ringe, Spritzer, und die App geht auf
+  function platsch(t, x, r) {
+    ab = t; m.woge = 1; ring({ x: 0, z: reihe(1).z, t, f: LICHT, w: 26 }); ring({ x: 0, z: reihe(1).z, t: t + .16, f: farbe(), w: 18 });
+    for (let i = 0; i < 18; i++) { const s = i % 2 ? 1 : -1; tropfen.push({ x: x + s * r * (.3 + .7 * Math.random()), y: wl, vx: s * W * (.05 + .3 * Math.random()), vy: -H * (.3 + .45 * Math.random()), r: 1.5 + 2.5 * Math.random(), f: i % 3 ? LICHT : farbe() }); }
+    wurzel.classList.replace('startfall', 'startauf');
+  }
+  function spritze(dt) {
+    tropfen = tropfen.filter(q => { q.vy += 1.9 * H * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.y > wl + 12) return false; g.fillStyle = q.f; g.beginPath(); g.arc(q.x, q.y, q.r, 0, TAU); g.fill(); return true; });
+  }
+
   function bild() {
-    const t = zeit(), ruhig = still.matches, da = ruhig ? 1 : 1 - (1 - Math.min(1, (t - t0) / 1.7)) ** 3, e = ab ? weich((t - ab) / 1.25) : 0, d = dichte();
-    if (ruhig) m.ort = m.hub = m.ziel; else schritt(m, Math.min(.05, t - vorher)); vorher = t;
-    if (m.weg > .16) { m.weg = 0; ring({ x: 0, z: reihe(1).z, t, f: LICHT, w: 8 + 12 * m.woge }); }
-    if (ab) { wasser = getComputedStyle(wurzel).getPropertyValue('--bg').trim() || wasser; plus ||= document.querySelector('.plus')?.getBoundingClientRect().top + 25 || 0; }
+    // Zeichnet die App nebenher ihre Einträge, stockt das Bild. Der Sturz hält dann kurz an, statt zu springen
+    if (sturz) versatz += Math.max(0, zeit() - vorher - .05);
+    const t = zeit(), dt = Math.min(.05, t - vorher), dauer = sturz ? .9 : 1.25;
+    if (sturz && ab && t - ab > 1.1) return aus();
+    const ruhig = still.matches, da = ruhig ? 1 : 1 - (1 - Math.min(1, (t - t0) / 1.7)) ** 3, e = ab ? weich((t - ab) / dauer) : 0, d = dichte();
+    if (sturz && !ab) { falle(sturz, dt, H); m.ort = m.ziel = Math.max(0, (mondUnten() - sturz.y) / (mondUnten() - mondOben())); m.tempo = -sturz.tempo / (mondUnten() - mondOben()); }
+    if (ruhig) m.ort = m.hub = m.ziel; else schritt(m, dt); vorher = t;
+    if (!sturz && m.weg > .16) { m.weg = 0; ring({ x: 0, z: reihe(1).z, t, f: LICHT, w: 8 + 12 * m.woge }); }
+    if (ab || sturz) { wasser = getComputedStyle(wurzel).getPropertyValue('--bg').trim() || wasser; plus ||= document.querySelector('.plus')?.getBoundingClientRect().top + 25 || 0; }
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
     const px = Math.min(W * .152, 108), r = Math.min(W * .064, 38), x = W / 2, fort = 1 - weich(e * 2.2), y = H * .345;
     wl = H * (.63 - .145 * m.hub); wl += e * (H - 150 - wl);
     let my = mondUnten() + (mondOben() - mondUnten()) * m.ort; my += e * ((plus || H - 125) - my);
+    if (sturz) { if (!ab && sturz.y >= wl - r * .3) platsch(t, x, r); my = ab ? wl + r * (2.3 * weich((t - ab) / .35) - .3) : sturz.y; } // danach geht er unter
     const platz = r * 1.12 * weich(1.6 * Math.max(0, 1 - Math.abs(my - (y - px * .28)) / (r + px * .75))); // das Wort macht dem Mond Platz
-    if (!ruhig && !e && t > naechste) { if (m.ort > .3) perlen.push({ t, y: my, f: farbe() }); naechste = t + 1.7 + Math.random() * 1.2; }
+    if (!ruhig && !e && !sturz && t > naechste) { if (m.ort > .3) perlen.push({ t, y: my, f: farbe() }); naechste = t + 1.7 + Math.random() * 1.2; }
     const l = g.createLinearGradient(0, 0, 0, wl); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(.25, 'rgba(255,255,255,.5)'); l.addColorStop(1, 'rgba(255,255,255,.75)');
     g.globalAlpha = 1 - e; g.strokeStyle = l; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, (wl + 12) * da); g.stroke(); g.globalAlpha = 1;
     perlen = perlen.filter(q => perle(q, x, t));
-    if (!e) mond(x, my, r, 1);
-    meer(t, da); strasse(t, da * fort * weich(m.ort * 3), x);
-    if (e) mond(x, my, r, 1 - weich((e - .7) / .3)); // beim Anmelden sinkt er hinab zum Plus
+    if (sturz) mond(x, my, r, ab ? 1 - weich((t - ab) / .5) : 1); else if (!e) mond(x, my, r, 1);
+    meer(t, da); if (tropfen.length) spritze(dt); strasse(t, da * fort * weich(m.ort * 3), x);
+    if (e && !sturz) mond(x, my, r, 1 - weich((e - .7) / .3)); // beim Anmelden sinkt er hinab zum Plus
     const luft = Math.max(px * .2, platz) + (1 - da) * 30 + e * 90; g.globalAlpha = da * fort; g.fillStyle = '#fff';
     schreibe('symp', x - luft - px * .045, y, px, 'right'); schreibe('tide', x + luft, y, px, 'left');
+    if (sturz) return;
     // Unten ruhiger, damit das Formular gut lesbar ist
     const u = g.createLinearGradient(0, H - 330, 0, H - 90); u.addColorStop(0, rgba(NACHT, 0)); u.addColorStop(1, rgba(NACHT, .82)); g.globalAlpha = 1 - e; g.fillStyle = u; g.fillRect(0, H - 330, W, 330); g.globalAlpha = 1;
   }
@@ -125,15 +145,26 @@ globalThis.Startbild = (() => {
   const los = () => { if (!takte) takte = requestAnimationFrame(takt); };
   function mass() { const d = dichte(); W = innerWidth; H = box.clientHeight || innerHeight; c.width = Math.round(W * d); c.height = Math.round(H * d); scheibe = null; }
 
-  const offen = () => !box.hidden && !ab;
+  const offen = () => !box.hidden && !ab && !sturz, KLASSEN = ['startweg', 'startfall', 'startauf'];
   function an() {
     if (offen()) return; // Sprache gewechselt oder nochmal gezeichnet, das Bild läuft weiter
-    clearTimeout(ende); ab = plus = 0; ringe = []; perlen = []; finger = null; m = anfang(); wasser = NACHT; t0 = vorher = zeit(); naechste = t0 + 1.8;
-    wurzel.classList.remove('startweg'); box.hidden = false; mass(); wl = H * .63; los();
+    clearTimeout(ende); ab = plus = 0; sturz = null; tropfen = []; ringe = []; perlen = []; finger = null; m = anfang(); wasser = NACHT; t0 = vorher = zeit(); naechste = t0 + 1.8;
+    wurzel.classList.remove(...KLASSEN); box.hidden = false; mass(); wl = H * .63; los();
   }
-  const aus = () => { clearTimeout(ende); box.hidden = true; ab = 0; perlen = []; ringe = []; c.width = c.height = 0; scheibe = null; wurzel.classList.remove('startweg'); };
+  const aus = () => { clearTimeout(ende); box.hidden = true; ab = 0; sturz = null; tropfen = []; perlen = []; ringe = []; c.width = c.height = 0; scheibe = null; wurzel.classList.remove(...KLASSEN); };
   // Angemeldet: Das Bild liegt noch kurz über der App und geht in sie über
   function weg() { if (!offen()) return; if (still.matches) return aus(); ab = zeit(); finger = null; wurzel.classList.add('startweg'); ende = setTimeout(aus, 1650); }
+
+  // Die App geht auf: Der Mond fällt ins Meer, und dahinter kommt die Timeline hervor. Hing er schon beim Laden da, fällt er von dort.
+  // Antippen oder eine Taste überspringt es. Ist er untergegangen, geht jeder Tipp schon an die App
+  function fall() {
+    if (still.matches) return aus(); if (ab || sturz) return;
+    if (!offen()) { an(); m.ort = m.hub = m.ziel; t0 -= 9; }
+    sturz = { wartet: HALT, y: mondUnten() + (mondOben() - mondUnten()) * m.ort, tempo: 0 }; finger = null; perlen = [];
+    wurzel.classList.add('startfall'); clearTimeout(ende); ende = setTimeout(aus, 5000); // falls das Fenster im Hintergrund nicht zeichnet
+  }
+  const ueberspringe = () => { if (sturz && !ab) aus(); };
+  c.addEventListener('click', ueberspringe); addEventListener('keydown', ueberspringe);
 
   // Für die Webseite: Dort folgt der Mond dem Scrollen, und das Bild steht still, solange es niemand sieht
   const stelle = o => { m.ziel = Math.max(0, Math.min(1, o)); }, pause = ja => { pausiert = ja; if (!ja && offen()) los(); };
@@ -157,5 +188,5 @@ globalThis.Startbild = (() => {
   // Die Bildschirmtastatur verkleinert manche Fenster, davon soll das Bild nicht springen
   addEventListener('resize', () => { if (offen() && (innerWidth !== W || !wurzel.classList.contains('tippt'))) { mass(); los(); } });
   document.fonts?.load('600 80px Inter', 'Symptide').then(() => { if (offen()) los(); }, () => {});
-  return { an, weg, aus, offen, stelle, pause, farben, misch, RUHE, mondalter, anfang, schritt, zug };
+  return { an, weg, fall, aus, offen, stelle, pause, farben, misch, RUHE, mondalter, anfang, schritt, zug, falle, HALT };
 })();

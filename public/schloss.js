@@ -69,11 +69,11 @@ window.Schloss = (() => {
     kann: async () => !!await window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false),
     // Lädt die App selbst neu, soll sie nicht gleich wieder fragen
     gleichWieder() { try { sessionStorage.setItem(GLEICH, Date.now()); } catch (_) {} },
-    // offen: nach dem Entsperren, neu: nach einer neuen Anmeldung über den Server statt mit dem Passkey
+    // Liefert true, wenn die App sich gerade selbst neu geladen hat. offen: nach dem Entsperren, neu: nach einer neuen Anmeldung über den Server statt mit dem Passkey
     start(t) {
       tun = t; let gleich = 0;
       try { gleich = +sessionStorage.getItem(GLEICH); sessionStorage.removeItem(GLEICH); } catch (_) {}
-      if (Math.abs(Date.now() - gleich) < 1e4) return;
+      if (Math.abs(Date.now() - gleich) < 1e4) return true;
       sperre(); vonSelbst();
     },
   };
