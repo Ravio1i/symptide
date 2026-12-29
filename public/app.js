@@ -328,7 +328,7 @@ function zeitstrahl() {
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
-    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
+    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
     schaetze(f.hoehen); const s = $('#strahl'); s.scrollTop = s.scrollHeight;
     s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(true); }); }, { passive: true });
     drehZug(s);
@@ -714,7 +714,7 @@ app.addEventListener('change', ev => { if (ev.target.closest('.haken')) $('[data
 function frage() {
   if (!P || P.fest) neuerPicker(); himmel();
   if ($('#picker')) return;
-  seite(`<div class="lab ac">Symptide</div><h1 class="h1">${T`Möchtest du deinen Zyklus mittracken?`}</h1><p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}<section class="card picker"><h2 class="h2">${T`Letzte Periode`}</h2><div id="picker" class="gr">${picker()}</div><p class="cap">${T`Ungefähr reicht. Später geht das direkt in der Timeline.`}</p></section>
+  seite(`<div class="lab ac">Symptide</div><h1 class="h1">${T`Möchtest du deinen Zyklus dazunehmen?`}</h1><p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}<section class="card picker"><h2 class="h2">${T`Letzte Periode`}</h2><div id="picker" class="gr">${picker()}</div><p class="cap">${T`Ungefähr reicht. Später geht das direkt in der Timeline.`}</p></section>
   <div class="unten"><button type="button" class="btn" data-ja data-pok disabled>${T`Ja, mit Zyklus`}</button><button type="button" class="btn2" data-nein>${T`Nein, nur Einträge`}</button></div>`);
 }
 // Die Sprache gehört zur Person, das Gerät merkt sie sich für die Anmeldung. Was in meta/sprache steht, gilt
@@ -1461,7 +1461,7 @@ function zyklusBlatt() {
   ${Z.starts(p).length ? `<div class="gr"><div class="lab">${T`Eingetragen`}</div><div class="liste">${Z.starts(p).reverse().slice(0, 12).map(s => `<div class="card rc"><b>${p[s].ende && p[s].ende !== s ? vonBis(s, p[s].ende) : lang(Z.datum(s))}</b><button type="button" class="link" data-pweg="${s}" aria-label="${T`Periode vom ${lang(Z.datum(s))} löschen`}">${T`Löschen`}</button></div>`).join('')}</div></div>` : ''}
   ${fruehere()}<p class="cap">${T`Gerechnet mit ${Z.laenge(p, zeiten())} Tagen Zyklus und ${Z.blutung(p)} Tagen Periode, aus deinen Einträgen oder üblichen Werten.`} ${T`Die Phasen sind geschätzt und taugen nicht zur Verhütung.`}</p>
   ${profil ? '' : sReihe('data-schwanger', T`Ich bin schwanger`, T`Wochen zählen, Vorhersage pausieren`)}
-  <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus nicht mehr mittracken`}</button>` : `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus mittracken`}</button>`);
+  <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus wieder herausnehmen`}</button>` : `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus dazunehmen`}</button>`);
 }
 /* ---------- Rückblick ---------- */
 // Ausgezählt wird auf dem Gerät. Zur KI gehen nur die Zeilen in r.zeilen und r.ausblick, und nur, wenn die Person es eingeschaltet hat
