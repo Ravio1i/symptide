@@ -118,3 +118,8 @@ test('Große Schrift: Im Eintragen-Blatt wird nichts mitten im Wort getrennt, Ze
   assert.match(css, /\.ab\{[^}]*flex-wrap:wrap/);
   assert.match(css, /\.ab b\{[^}]*overflow-wrap:break-word/, 'anywhere würde den Namen zerhacken, statt umzubrechen');
 });
+test('Supplement umbenennen: Es bleibt ein Supplement, bis man es umstellt', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), zeile = app.match(/const mittelJetzt = .*/)[0];
+  const jetzt = B => new Function('B', 'log', 'mittelArt', zeile + 'return mittelJetzt();')(B, () => [{ id: '1', name: 'Alt' }, { id: '2', name: 'Pille' }], n => n === 'Alt' ? 'supp' : 'med');
+  assert.equal(jetzt({ id: '1', name: 'Neu' }), 'supp'); assert.equal(jetzt({ id: '1', name: 'Neu', mart: 'med' }), 'med'); assert.equal(jetzt({ id: '2', name: 'Neu' }), 'med');
+});

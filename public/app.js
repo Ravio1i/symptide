@@ -175,7 +175,7 @@ function fluss(l) {
   const sicht = l.filter(e => Z.tag(e.t) >= ab), je = {};
   for (const e of sicht) (je[Z.tag(e.t)] ||= []).push(e);
   for (const s of Z.starts(p)) for (const x of [s, p[s].ende]) if (x && x >= ab && x <= heute()) je[x] ||= [];
-  const kr = Krank.zeiten(meta('krank')); for (const x of kr) for (const t of [x.von, x.bis]) if (t && t >= ab && t <= heute()) je[t] ||= [];
+  const kr = Krank.zeiten(meta('krank')); for (const t of Krank.grenzen(meta('krank'))) if (t >= ab && t <= heute()) je[t] ||= [];
   if (S.leer) je[S.leer] ||= [];
   const l_ = lauf(), woche = t => { const w = l_ && G.stand(l_, t); return w?.neu && w.woche > 1 ? w.woche : 0; };
   if (l_ && sicht.length) for (let t = Z.tag(sicht[0].t); t <= heute(); t = Z.plus(t, 1)) if (woche(t)) je[t] ||= [];
@@ -241,6 +241,8 @@ let mahnStand = '';
 // So gilt es auch für alte Einträge, ohne sie umzuschreiben, und Erinnerungen und „schon genommen“ zählen wie immer
 const mittelKey = name => String(name || '').trim().toLowerCase(), mittelArt = name => { const m = meta('supplemente'), k = mittelKey(name); return Object.hasOwn(m, k) && m[k] === true ? 'supp' : 'med'; };
 const merkeMittel = (name, art) => { if (mittelKey(name) && mittelArt(name) !== art) db.ergaenze('meta/supplemente', { [mittelKey(name)]: art === 'supp' ? true : null }); };
+// Beim Ändern eines Eintrags: Wer nur den Namen ändert, behält das Supplement
+const mittelJetzt = () => B.mart || ([B.name, log().find(e => e.id === B.id)?.name].some(n => mittelArt(n) === 'supp') ? 'supp' : 'med');
 const mittelVon = (art, n) => zuletzt('med', art ? 999 : n).filter(e => !art || mittelArt(e.name) === art).slice(0, n);
 const bildVon = e => e.art === 'Getränk' ? 'trinken' : e.kind === 'med' ? mittelArt(e.name) : e.kind;
 const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
@@ -439,7 +441,7 @@ function kopfzeile(t) {
 }
 // Oben angekommen kommen ältere Tage dazu
 function nachladen(s) {
-  if (s.scrollTop < 300 && S.tage < 9999 && [...log().map(e => Z.tag(e.t)), ...(mitZyklus() ? Z.starts(perioden()) : [])].some(t => t < Z.plus(heute(), -S.tage))) { S.tage = S.tage > 700 ? 9999 : S.tage * 2; zeitstrahl(); }
+  if (s.scrollTop < 300 && S.tage < 9999 && [...log().map(e => Z.tag(e.t)), ...(mitZyklus() ? Z.starts(perioden()) : []), ...Krank.grenzen(meta('krank'))].some(t => t < Z.plus(heute(), -S.tage))) { S.tage = S.tage > 700 ? 9999 : S.tage * 2; zeitstrahl(); }
 }
 function springe(t) {
   S.tab = 'zeit'; S.leer = null; S.wahl = null;
@@ -492,7 +494,7 @@ const farben = (nur, linie) => `<div class="cap lg${linie ? ' zl' : ''}">${Objec
 // Kalender und Rückblick: die Phase ist das Muster der Linie, die Farbe gehört allein der Stimmung. Die Legende zeigt beides
 const launen = () => `<div class="cap lg">${D.stimmen.map(([n], i) => `<span><i class="g${i + 1}"></i>${T(n)}</span>`).join('')}</div>`;
 const krankImMonat = (j, m) => Array.from({ length: raster(j, m).n }, (_, i) => schluessel(j, m, i + 1)).some(t => Krank.am(meta('krank'), t, heute()).length);
-const legende = arten => `<div class="lgs">${arten && [...arten].some(k => D.phasen[k]) ? farben(arten, 1) : ''}${launen()}${S.monat && krankImMonat(...S.monat) ? `<div class="cap lg"><span><i class="kr"></i>${T`krank`}</span></div>` : ''}</div>`;
+const legende = (arten, krank) => `<div class="lgs">${arten && [...arten].some(k => D.phasen[k]) ? farben(arten, 1) : ''}${launen()}${krank ? `<div class="cap lg"><span><i class="kr"></i>${T`krank`}</span></div>` : ''}</div>`;
 const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
 const launeFarbe = n => n ? D.stimmen[n - 1][1] : '#D9D4F5'; // ohne Stimmung bleibt die Welle hell
@@ -545,7 +547,7 @@ function kalender(rein) {
   const pos = $('.kal')?.scrollTop || 0, kurzVor = v && ['kommt', 'jetzt'].includes(v.lage), n = v && Z.abstand(h, v.mitte);
   const arten = new Set(Array.from({ length: raster(j, m).n }, (_, i) => schluessel(j, m, i + 1)).filter(t => t <= h).map(t => phase(t)?.art).filter(x => D.phasen[x]));
   app.innerHTML = `<header><div><h1 class="h1" aria-live="polite">${monat(new Date(j, m))}${j !== jetzt.getFullYear() ? `<span class="jahr">${j}</span>` : ''}</h1></div><div class="rechts">${dieser ? '' : `<button type="button" class="tag ac" data-monat="0">${T`Heute`}</button>`}<button type="button" class="rund" data-monat="-1" aria-label="${T`Monat zurück`}">${icon('li')}</button><button type="button" class="rund" data-monat="1" aria-label="${T`Monat vor`}"${schluessel(j, m + 1, 1) > letzterMonat() ? ' disabled' : ''}>${icon('re')}</button>${ichBubble()}</div></header>
-  <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${legende(mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) ? arten : null)}
+  <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${legende(mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) ? arten : null, krankImMonat(j, m))}
   <section id="ktag" aria-live="polite">${tagKarte()}</section>
   <div class="liste">${!dieser && !spaeter ? '' : lf ? terminKarten(lf) : kurzVor ? `<button type="button" class="card rc" data-zyklus><span><b>${T`Nächste Periode`}</b>${T`etwa ${spanne(v.von, v.bis)}`}</span>${icon('re')}</button>` : naechste(true)}${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>`}</div></main>${nav()}`;
   $('.kal').scrollTop = pos; kalHalt();
@@ -1101,7 +1103,7 @@ function innenteil() {
   // Aus der Rücken-App Unslip. Der Inhalt wird dort geändert, hier gehen Zeit und Notiz
   if (B.kind === 'unslip') return `<div class="gr"><div class="lab">${T`Aus Unslip`}</div><b>${E(B.name)}</b>${B.tags ? `<span class="cap">${E(B.tags.join(', '))}</span>` : ''}</div>`;
   if (B.kind === 'erledigt') return !B.id ? '' : `<div class="gr"><div class="lab">${T`Abgehakt`}</div><b>${E(B.name)}</b></div>`;
-  const supp = (B.id ? B.mart || mittelArt(B.name) : B.kind) === 'supp', l = B.id || B.mahn?.med && B.neuMed ? [] : mittelVon(B.kind, 5);
+  const supp = (B.id ? mittelJetzt() : B.kind) === 'supp', l = B.id || B.mahn?.med && B.neuMed ? [] : mittelVon(B.kind, 5);
   const wahl = B.id ? `<div class="seg" role="group" aria-label="${T`Art`}">${MITTEL.map(k => `<button type="button" data-mart="${k}" aria-pressed="${(k === 'supp') === supp}"${(k === 'supp') === supp ? ' class="on"' : ''}>${T(TITEL[k])}</button>`).join('')}</div><p class="cap">${T`Gilt für alle Einträge mit diesem Namen.`}</p>` : '';
   const aus = B.kind === 'supp' && !B.id && !B.mahn ? mittelVon('med', 8) : [], holen = aus.length ? `<div class="gr"><div class="lab">${T`Aus Medizin übernehmen`}</div><div class="reihe">${aus.map(e => e.name.trim()).filter((n, i, a) => a.findIndex(x => mittelKey(x) === mittelKey(n)) === i).map(n => `<button type="button" class="c" data-zusupp="${E(n)}">${E(n)}</button>`).join('')}</div><p class="cap">${T`Tippe an, was ein Supplement ist. Es zählt dann auch bei früheren Einträgen dazu.`}</p></div>` : '';
   return `${wahl}${l.length ? gruppe(T`Zuletzt genommen`, l.map((e, i) => radio('alt', i, !B.neuMed && B.name === e.name && B.dose === (e.dose || ''), `<b>${E(e.name)}</b><span class="num">${[e.dose && E(e.dose), Z.tag(e.t) === heute() ? T`heute ${uhr(new Date(e.t))}` : nah(Z.tag(e.t)) ? T`gestern` : kurz(new Date(e.t))].filter(Boolean).join(' · ')}</span>`, 'card rc')).join(''), 'liste') : ''}
@@ -1159,7 +1161,7 @@ function speichere() {
   if (!B.id) return speichereNeu();
   const { id, kind, t } = B, note = B.note?.trim(), x = { ...B, ...(B.frei && freie()[0]) };
   if (kind === 'symptom') merkeEigene([x]);
-  if (kind === 'med' && B.mart) merkeMittel(B.name, B.mart);
+  if (kind === 'med') merkeMittel(B.name, mittelJetzt());
   const e = { ...(kind === 'symptom' ? { kind, name: x.name, side: x.side, level: B.level } : alsEintrag()), t, ...(B.tags && { tags: B.tags }), ...(note && { note }) };
   const offen = kind === 'essen' && B.stand, warn = warnungen([e], log().find(e => e.id === id)); clearTimeout(teilUhr);
   S.wahl = null; S.neu = null; B = null; warn.length ? warnBlatt(warn) : zu();
@@ -1232,7 +1234,7 @@ function krankFeld(k) {
 }
 function krankSpeichern() {
   if (!krankOk()) return; const id = K.id || neueId(), alt = meta('krank')[id] || null, dauer = !!K.dauer;
-  db.ergaenze('meta/krank', { [id]: { name: K.name.trim(), dauer: dauer || null, von: K.von || (dauer ? null : heute()), bis: !dauer && K.bis || null } });
+  db.ergaenze('meta/krank', { [id]: { name: K.name.trim(), dauer: dauer || null, von: K.von || (dauer ? null : heute()), bis: Krank.ende(K) } });
   zu(); toast(alt ? T`Gespeichert` : T`Eingetragen`, T`Rückgängig`, () => krankZurueck(id, alt));
 }
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
@@ -1241,7 +1243,7 @@ function krankKlick(d) {
   if ('krank' in d) { if (B?.mehr && hatInhalt()) entwurf = { b: B, seit: Date.now() }; krankVon = () => neuerEintrag(); krankBlatt(); }
   else if (d.krauf) krankAuf(d.krauf);
   else if ('krneu' in d) { K = { name: d.krneu, fest: !!d.krneu, dauer: !!d.dauer, von: d.dauer ? null : heute(), bis: null }; krankForm(d.krneu ? '' : '[name=krname]'); }
-  else if ('krdauer' in d) { K.dauer = !!d.krdauer; K.offen = null; if (!K.dauer) K.von ||= heute(); krankForm(`[data-krdauer="${d.krdauer}"]`); }
+  else if ('krdauer' in d) { K.dauer = !!d.krdauer; K.offen = null; if (!K.dauer) { K.von ||= heute(); K.bis = Krank.ende(K); } krankForm(`[data-krdauer="${d.krdauer}"]`); }
   else if (d.krfeld) krankFeld(d.krfeld);
   else if ('krnoch' in d) { K.bis = null; K.offen = null; krankForm('[data-krfeld=bis]'); }
   else if ('krok' in d) krankSpeichern();

@@ -151,3 +151,10 @@ test('Seite Premium löscht die gemerkte Adresse nur ohne Vertrag und offene Bes
   const wirf = status => async () => { throw Object.assign(new Error('x'), { status }); };
   assert.deepEqual(await Promise.all([async () => ({ vertrag: null, offen: false }), async () => ({ vertrag: null, wartet: false, offen: true }), async () => ({ vertrag: { nummer: 'P-TEST' }, offen: false }), wirf(401), wirf(503), wirf()].map(nach)), [true, false, false, true, false, false]);
 });
+test('Auf einem anderen Gerät widerrufen: Auch wer nur Krankheiten eingetragen hat, behält sie hier', async () => {
+  const { geraet, server, sql } = await welt(), a = geraet(), b = geraet(), krank = { x: { name: 'Test', von: '2026-01-01' } };
+  await a.rein('a'); await a.db.einwilligen(FASSUNG); a.db.ergaenze('meta/krank', krank); await ruhe(a); await b.rein('a');
+  sql('DELETE FROM einwilligungen'); await b.db.sync(); assert.equal(b.db.ich().einwilligung, false); // b gleicht ab, bevor der Server leer ist
+  sql('DELETE FROM eintraege'); await b.db.sync();
+  assert.deepEqual([server(), b.db.lokal()], [[], true]); gleich(b.db.sammlung('meta'), [{ id: 'krank', ...krank }]);
+});

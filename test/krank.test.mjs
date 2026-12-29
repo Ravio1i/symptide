@@ -19,3 +19,12 @@ test('Chronisches markiert nur die Tage eines Schubs', () => {
 test('Nichts über Krankheiten steht in den Dateien, aus denen etwas an die KI geht', () => {
   for (const f of ['public/rueckblick.js', 'public/muster.js', 'public/gesagt.js']) assert.ok(!/meta\/krank|Krank\./.test(readFileSync(new URL('../' + f, import.meta.url), 'utf8')), f);
 });
+test('Beginn und Ende zählen für den Zeitstrahl, auch wenn sonst nichts eingetragen ist', () => {
+  assert.deepEqual(Krank.grenzen({ b: m.b }), ['2026-12-01', '2026-12-03']); assert.deepEqual(Krank.grenzen({}), []);
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app.match(/function nachladen\(s\) \{[\s\S]*?\n\}/)[0], /Krank\.grenzen\(meta\('krank'\)\)/);
+});
+test('Zurück auf vorübergehend: Ein Ende vor dem neuen Beginn fällt weg', () => {
+  assert.equal(Krank.ende({ von: '2026-12-20', bis: '2026-12-03' }), null); assert.equal(Krank.ende(m.b), '2026-12-03');
+  assert.equal(Krank.ende({ von: '2026-12-03', bis: '2026-12-03' }), '2026-12-03'); assert.equal(Krank.ende({ dauer: true, bis: '2026-12-03' }), null);
+});
