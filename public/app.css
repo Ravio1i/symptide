@@ -606,7 +606,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .kat .lab{margin:0;padding-left:14px}
 
 /* Eintragen: gleich hohes Blatt, damit beim Wechseln nichts springt. Unten die Ablage mit den Stärken, fest über dem Knopf */
-#blatt.neu{height:700px}
+#blatt.neu{height:calc(720px + env(safe-area-inset-bottom))}
 .neu .binnen{flex:1;min-height:0}
 /* Kopf bei großer Schrift: Das Kreuz bleibt oben rechts, die Zeit rutscht unter den Titel, statt ihn zu zerhacken */
 .neu .bkopf{position:relative;flex-wrap:wrap;row-gap:0;padding-right:66px}.neu .bkopf:has(.zurueck){padding-left:56px}
@@ -637,7 +637,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #vortext{height:200px}
 .ez.kurz .cap{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .neu .artzeile{align-self:flex-start;flex:none;margin:-10px 0 -14px}
-.gr.eng{gap:2px}.eng .link{padding:0 4px;margin:-8px -4px -8px 0}.eng>.reihe:has(#perchip:empty:only-child){display:none}.eng>.gr{margin-top:12px}.eng>.reihe+.cap{margin-top:8px}
+.gr.eng:has(.link){gap:2px}.eng .link{padding:0 4px;margin:-8px -4px -8px 0}.eng>.reihe:has(#perchip:empty:only-child){display:none}.eng>.gr{margin-top:12px}.eng>.reihe+.cap{margin-top:8px}
 #perchip{display:contents}
 .neu #toast{top:calc(env(safe-area-inset-top) + 8px)}
 .c.per{gap:5px;border-color:var(--ac)}.c.per svg{width:15px;height:15px;margin-left:-3px}
@@ -720,6 +720,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .c.gestern svg{flex:none;width:15px;height:15px;margin-right:6px;color:var(--ac)}
 .c.gestern span{flex:0 1 auto;min-width:0;margin-left:7px;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
 .c.gestern b{flex:none;margin-left:5px;font-weight:inherit;color:var(--mute)}
+.c.mehr{color:var(--ac)}
 .c[data-mittel] svg{width:15px;height:15px;margin-right:5px}
 
 /* Krankheiten: im Kalender ein ruhiges Band hinter den Tagen, weder Phase (Linie) noch Stimmung (Farbe) */

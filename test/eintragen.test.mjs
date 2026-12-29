@@ -103,7 +103,7 @@ test('„Wie gestern“ ist eine Bubble vor den häufigen Symptomen: kürzt lang
   const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(css, /\.c\.gestern\{max-width:100%;white-space:nowrap\}/);
   assert.match(css, /\.c\.gestern span\{[^}]*min-width:0;[^}]*overflow:hidden;text-overflow:ellipsis/);
-  assert.equal(js.match(/<div class="reihe">\$\{wieGestern\(\)\}/g).length, 2, 'auch hinter „Alle“');
+  assert.equal(js.match(/<div class="reihe">\$\{wieGestern\(\)\}/g).length, 2, 'auch hinter „Mehr zeigen“');
   const bau = (g, weg = [], b = {}) => new Function('B', 'T', 'E', 'D', 'Z', 'log', 'heute', 'versteckt', 'nenne', 'mittelArt', 'icon',
     js.match(/const gesternListe = .*\n/)[0] + js.match(/const wieGestern = .*\n.*\n/)[0] + ' return wieGestern();')(
     { mehr: [], ...b }, s => Array.isArray(s) ? s[0] : s, x => x, { stimmen: [['Lausig'], ['Schlecht'], ['Ok'], ['Gut'], ['Super']], wieTag: () => g }, { tag: () => 1, plus: () => 0 }, () => [], () => 1, k => weg.includes(k), n => n, () => 'med', () => '');
@@ -115,13 +115,21 @@ test('„Wie gestern“ ist eine Bubble vor den häufigen Symptomen: kürzt lang
   assert.equal(bau({ stim: 0, mehr: mehr.slice(0, 1) }, ['kEins']), ''); assert.equal(bau(null), '');
   assert.equal(bau(lang, [], { liste: [{}] }), '', 'nicht, wenn schon etwas erkannt wurde');
 });
-test('Eigenes lässt sich schon auf der Startseite tippen, nicht erst hinter „Alle“', () => {
+test('„Mehr zeigen“ klappt den Rest auf: vorn bleiben wenige, alles Ausgewählte, „+ Eigenes“ und die Warnzeichen', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /lauf\(\) \|\| innerHeight < 700 \|\| zyklusChips\(\) \? 3 : 4\);/);
+  assert.match(js, /rest = B\.mehr\.map\(x => x\.side \+ x\.name\)\.filter\(k => !l\.includes\(k\) && !warn\.includes\(k\)\)/, 'Ausgewähltes steht auch eingeklappt da');
+  assert.match(js, /const kurz_ = [^\n]*\$\{eigenesStart\(\)\}\$\{mehrChip\(\)\}<\/div><\/div>` \+ \(warn\.length \? gruppe\(/);
+  const mittel = (alle, an) => new Function('B', 'chipMittel', 'mittelAn', 'icon', 'mittelArt', 'E', js.match(/const mittelChips = .*/)[0] + ' return mittelChips();')({ alle }, () => [{ name: 'Eins' }, { name: 'Zwei' }], m => m.name === an, () => '', () => 'med', x => x);
+  assert.equal(mittel(false), ''); assert.match(mittel(false, 'Zwei'), /^<button[^>]*data-mittel="1"[^>]*>Zwei<\/button>$/); assert.match(mittel(true), /Eins[\s\S]*Zwei/);
+});
+test('Eigenes lässt sich schon auf der Startseite tippen, nicht erst hinter „Mehr zeigen“', () => {
   const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(js, /\$\{mittelChips\(\)\}\$\{eigenesStart\(\)\}/, 'steht bei den häufigen Symptomen');
   const bau = new Function('B', 'T', 'freiFeld', js.match(/const eigenesStart = .*/)[0] + ' return eigenesStart();'), T = s => s[0], feld = s => `[${s}]`;
   const x = s => ({ name: 'Test', side: s, level: 2 });
   assert.match(bau({}, T, feld), /^<button[^>]* data-frei="kg">/, 'ein Knopf öffnet beide Felder');
-  assert.match(bau({ frei: { k: x('k') } }, T, feld), /^\[k\]<button[^>]* data-frei="g">/, 'was hinter „Alle“ getippt wurde, bleibt sichtbar');
+  assert.match(bau({ frei: { k: x('k') } }, T, feld), /^\[k\]<button[^>]* data-frei="g">/, 'was hinter „Mehr zeigen“ getippt wurde, bleibt sichtbar');
   assert.equal(bau({ frei: { k: x('k'), g: x('g') } }, T, feld), '[k][g]');
 });
 test('Große Schrift: Im Eintragen-Blatt wird nichts mitten im Wort getrennt, Zeit und Stärke rutschen in eine eigene Zeile', () => {
