@@ -1,6 +1,6 @@
 /* Look of the app (trashures/symptide, public/app.css): night sky, every day a wave in the colour of its mood. */
 @font-face{font-family:Inter;src:url(assets/inter.woff2) format("woff2");font-weight:500 600;font-display:swap}
-:root{--bg:#14113A;--tief:color-mix(in srgb,var(--bg) 72%,#000);--ac:#B3A6FF;--mute:#D5D1EC;--rand:rgba(255,255,255,.16);--gut:#B8E986;color-scheme:dark}
+:root{--bg:#14113A;--tief:color-mix(in srgb,var(--bg) 72%,#000);--ac:#B3A6FF;--mute:#D5D1EC;--rand:rgba(255,255,255,.16);color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:#fff;font:500 17px/1.6 Inter,system-ui,sans-serif;hyphens:auto;overflow-wrap:break-word}

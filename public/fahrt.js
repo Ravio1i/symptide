@@ -67,7 +67,7 @@ globalThis.Fahrt = (() => {
     document.body.append(el); document.body.classList.add('faehrt');
     const cv = el.querySelector('canvas'), c = cv.getContext('2d', { alpha: false }), hol = s => el.querySelector(s);
     const start = tage.find(x => x.t <= o.start) || tage[tage.length - 1];
-    let b = 0, h = 0, dpr = 1, F = 300, hor = 300, cx = 150, W = 180, cam = Math.min(max, Math.max(0, start.s - VORN)), v = 0, zieht = null, laeuft = false, rahmen = 0, zuletzt = 0, tag = null, gefaerbt = null, farbZeit = 0, wahl = null, treffer = [], kopfUnten = 100, woge = 0, schwenk = 0, neig = 0, grund = null;
+    let b = 0, h = 0, dpr = 1, F = 300, hor = 300, cx = 150, W = 180, cam = Math.min(max, Math.max(0, start.s - VORN)), v = 0, zieht = null, laeuft = false, rahmen = 0, zuletzt = 0, tag = null, gefaerbt = null, wahl = null, treffer = [], kopfUnten = 100, woge = 0, schwenk = 0, neig = 0, grund = null;
     if (!ruhig && cam > .3) { cam -= .25; v = .4; }
 
     const sterne = Array.from({ length: 150 }, () => ({ x: Math.random() * 10 - 5, y: Math.random() * 5 - 4.6, z: Math.random() * 24, g: Math.random() < .25 ? 1.6 : 1 }));
