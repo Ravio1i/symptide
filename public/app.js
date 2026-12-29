@@ -1697,6 +1697,8 @@ async function nachKauf(nr = kNr) {
   kNr = nr; await premiumBlatt('', () => db.pruefeKauf(nr));
   if (kPrem.vertrag) await db.sync();
 }
+// Bezahlen dauert oft länger, als der Privatmodus offen bleibt. Dann geht es nach dem Entsperren weiter
+function ausKauf() { if (!S.gekauft || !S.da || db.lokal() || Schloss.zu()) return; const nr = S.gekauft; S.gekauft = ''; nachKauf(nr); }
 function kontoBlatt(seite = '') {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
@@ -2076,7 +2078,7 @@ async function los(hinweis = '') {
 async function neuAngemeldet() {
   Schloss.aus();
   if (db.ich().id !== S.wer) return location.reload();
-  await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`); ausMitteilung();
+  await drin(); Schloss.oeffne(); toast(T`Privatmodus ist aus`); ausKauf(); ausMitteilung();
 }
 // Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
 async function anfang() {
@@ -2086,10 +2088,10 @@ async function anfang() {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
     if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis && 'neu'; }
   }
-  Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
+  Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausKauf(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
   db.beobachte(male); await los(hinweis);
   if (hinweis && S.da) toast(hinweis);
-  if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf(gekauft);
+  S.gekauft = gekauft; ausKauf();
   ausMitteilung(); pruefeMuster();
   if (S.kurz && S.da && !Schloss.zu() && !blatt.open && (db.lokal() || db.ich().einwilligung !== false)) { S.kurz = false; neuerEintrag(); }
 }

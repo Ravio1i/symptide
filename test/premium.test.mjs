@@ -187,7 +187,14 @@ test('Zurück von Mollie: Scheitert die Zahlung, sagt der Server das, sonst nich
     assert.equal(await sieh(k.id), false); a.m.zahlungen[k.zahlung].status = status; if (frueher) await a.meldung(k.zahlung);
     assert.equal(await sieh(k.id), true, status);
   }
+  // Die älteste von vier offenen Bestellungen: Gefragt wird zuerst nach ihr
+  await a.kaufe('jahr'); const alt = letzte(); for (let i = 0; i < 3; i++) await a.kaufe('jahr'); a.sql('UPDATE kaeufe SET t=t-1000 WHERE id=?', alt.id);
+  a.m.zahlungen[alt.zahlung].status = 'failed'; assert.equal(await sieh(alt.id), true);
   const k = await a.fertig('jahr'); assert.equal(await sieh(k.id), false);
+  // Konto gelöscht, danach doch noch bezahlt: Das Geld geht zurück, gescheitert ist die Zahlung nicht
+  const b = await aufbau(); await b.kaufe('jahr'); const w = b.sql('SELECT * FROM kaeufe')[0]; await b.ruf('POST /konto/loeschen', { sicher: 'ja' }, b.neu);
+  b.m.zahle(w.zahlung); await b.meldung(w.zahlung); assert.equal(b.m.zahlungen[w.zahlung].amountRefunded.value, '24.99');
+  assert.equal((await b.ruf('POST /premium/pruefen', { nr: w.id }, b.alt)).o.gescheitert, false);
   for (const nr of [undefined, 'zurueck', { a: 1 }]) assert.equal(await sieh(nr), false);
 });
 test('Monate rechnen: den 31. gibt es nicht überall', () => {

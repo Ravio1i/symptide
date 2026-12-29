@@ -107,7 +107,8 @@ async function oeffne(env, zu) { const [iv, x] = zu.split('.').map(unb64); retur
 export const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', nummer = () => 'P-' + [...crypto.getRandomValues(new Uint8Array(10))].map(b => ZEICHEN[b & 31]).join('');
 // Auf dem Kontoauszug steht nichts über die App
 const zweck = (k, en) => k.plan === 'monat' ? `Premium ${en ? '1 month' : '1 Monat'} ${k.id}` : `Premium 12 ${en ? 'months' : 'Monate'} ${k.id}`;
-const beende = (db, id) => db.prepare("UPDATE kaeufe SET stand='beendet', nutzer='', adresse=NULL, mail=NULL WHERE id=? AND stand='offen'").bind(id).run();
+// Aus der Bestellung wurde nichts. Daran, dass zahlung fehlt, erkennt gescheitert das später
+const beende = (db, id) => db.prepare("UPDATE kaeufe SET stand='beendet', nutzer='', adresse=NULL, mail=NULL, zahlung=NULL WHERE id=? AND stand='offen'").bind(id).run();
 
 export async function kaufe(env, ich, body, origin, en, jetzt = Date.now()) {
   const db = env.DB, p = preise(env);
@@ -174,13 +175,13 @@ async function legeAboAn(env, k, origin) {
   await env.DB.prepare('UPDATE kaeufe SET abo=? WHERE id=?').bind(abo.id, k.id).run();
 }
 // Nach der Rückkehr von Mollie sofort nachsehen, statt auf die Meldung zu warten
-export async function pruefe(env, ich, origin, jetzt = Date.now()) {
-  const { results } = await env.DB.prepare("SELECT zahlung FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL ORDER BY t DESC LIMIT 3").bind(ich).all();
+export async function pruefe(env, ich, origin, nr = '', jetzt = Date.now()) {
+  const { results } = await env.DB.prepare("SELECT zahlung FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL ORDER BY id=? DESC, t DESC LIMIT 3").bind(ich, typeof nr === 'string' ? nr : '').all();
   for (const { zahlung } of results) await verbuche(env, zahlung, origin, jetzt).catch(e => console.error('Premium prüfen:', e?.name));
 }
-// Ob aus dieser Bestellung nichts wurde, weil die Zahlung scheiterte, ablief oder abgebrochen wurde. Dann ist die Zeile leer von der Person (beende).
-// Bezahlt und erstattet behält sie, das zählt hier nicht
-export const gescheitert = async (db, nr) => typeof nr === 'string' && !!await db.prepare("SELECT 1 da FROM kaeufe WHERE id=? AND stand='beendet' AND nutzer='' AND bis=0").bind(nr).first('da');
+// Ob aus dieser Bestellung nichts wurde, weil die Zahlung scheiterte, ablief oder abgebrochen wurde. So eine Zeile hinterlässt nur beende.
+// Bezahlt und erstattet zählt nicht, auch nicht nach dem Löschen des Kontos
+export const gescheitert = async (db, nr) => typeof nr === 'string' && !!await db.prepare("SELECT 1 da FROM kaeufe WHERE id=? AND stand='beendet' AND nutzer='' AND zahlung IS NULL").bind(nr).first('da');
 
 /* ---------- Mails ---------- */
 const SEITE = 'https://app.sympti.de/kuendigen';
