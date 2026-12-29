@@ -150,5 +150,21 @@ globalThis.Gesagt = (() => {
     const ohne = w.replace(/ (no|not|t|never) (\w+ )?(pain(ful)?|hurt|desire) /g, ' ');
     return angaben(schutz, stufe(ohne, / (\w+) (sexual )?desire /, muster), stufe(ohne, / (bit|lot) of pain /, muster) || stufe(ohne, / (\w+) (pain(ful)?|hurt) /, muster) || stufe(ohne, / hurts? (a )?(\w+) /, muster));
   }
-  return { zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, teileAuf, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
+  // Was vom Text in den Entwurf passt: die Stimmung, alle Symptome und je Art ein Eintrag, solange es zur Zeit des Entwurfs gehört. Alles andere bleibt
+  // eine eigene Zeile. Ist der Entwurf leer (frei) und haben alle dieselbe Zeit, übernimmt er sie
+  const minute = t => Math.floor(new Date(t) / 6e4);
+  function verteile(l, { t, dazu }, artVon, frei) {
+    const r = { t, stim: null, symptome: [], dazu: {}, rest: [] };
+    if (frei && l.length && l.every(x => x.t && minute(x.t) === minute(l[0].t))) r.t = l[0].t;
+    for (const x of l) {
+      const k = x.kind === 'med' ? artVon(x.name) : x.kind, ganz = k === 'essen' ? x.teile?.length : k === 'stuhl' ? x.typ : k === 'med' || k === 'supp' || k === 'sex';
+      if (x.t && minute(x.t) !== minute(r.t)) r.rest.push(x);
+      else if (k === 'stimmung' && !r.stim) r.stim = x.level;
+      else if (k === 'symptom') r.symptome.push(x);
+      else if (ganz && !dazu?.[k] && !r.dazu[k]) r.dazu[k] = x;
+      else r.rest.push(x);
+    }
+    return r;
+  }
+  return { verteile, zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, teileAuf, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
 })();

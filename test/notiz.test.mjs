@@ -18,7 +18,7 @@ test('Geschriebenes bleibt stehen, nur eine unberührte Vorlage wird ersetzt', (
 
 // Zählt nach, was aus einem Entwurf wird, mit den echten Zeilen aus app.js
 const zeile = name => js.match(new RegExp(`^const ${name} = .*$`, 'm'))[0];
-const zaehle = new Function('B', 'gewaehlt', 'ereignisse', ['andere', 'notizAllein', 'anzahl', 'nurHaken'].map(zeile).join('\n') + '\nreturn { allein: notizAllein(), anzahl: anzahl(), haken: nurHaken() };');
+const zaehle = new Function('B', 'gewaehlt', 'ereignisse', ['freiDa', 'andere', 'notizAllein', 'zeilen', 'anzahl', 'nurHaken'].map(zeile).join('\n') + '\nreturn { allein: notizAllein(), anzahl: anzahl(), haken: nurHaken() };');
 const entwurf = (B, sym = 0, dazu = 0) => zaehle(B, () => Array(sym).fill(0), () => Array(dazu).fill(0));
 test('Eine Notiz geht auch ohne anderen Eintrag, bei genau einem steht sie dabei, bei mehreren nur einmal', () => {
   assert.deepEqual(entwurf({ note: 'x' }), { allein: true, anzahl: 1, haken: false });

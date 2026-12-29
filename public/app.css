@@ -617,8 +617,15 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .nkarte svg{flex:none;color:var(--ac)}.nkarte svg:last-child{width:16px;height:16px;color:var(--mute)}
 .nkarte span{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;white-space:pre-line}
 /* Lostippen ganz oben: eine Zeile, die mit dem Text wächst. Als Knopf sieht sie gleich aus */
-.wort{flex:none}.wort .feld,.feld.wort{height:auto;min-height:48px;padding:11px 14px;line-height:1.45}
-.wort .feld{max-height:132px;field-sizing:content}.wort .feld:focus-visible{outline-offset:-1px}
+.wort{flex:none}.wort .feld{height:auto;min-height:48px;max-height:132px;padding:11px 14px;line-height:1.45;field-sizing:content;text-align:left}
+.wort button.feld{color:var(--mute);cursor:pointer}.wort .feld:focus-visible{outline-offset:-1px}
+#wortdazu{display:flex;align-items:center;justify-content:space-between;gap:10px;outline:none}#wortdazu:empty,#freiliste:empty{display:none}
+#wortdazu .cap{flex:1}#wortdazu button{flex:none}#wortdazu .c svg{width:15px;height:15px;margin:0 -3px 0 5px}
+/* Was der Text gerade ausgefüllt hat, leuchtet einmal auf */
+.gefuellt :is(.stimmen .on .ge,.c.on,.kacheln .on),.gefuellt~.bfuss .posten{animation:gefuellt 1.2s ease-out}
+@keyframes gefuellt{0%,35%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 0 0 14px transparent}}
+.stimmen .ge{border-radius:50%}
+@media (prefers-reduced-motion:reduce){.gefuellt *{animation:none!important}}
 /* Der Titel bekommt den Fokus nur fürs Vorlesen. Nach der Eingabetaste stünde sonst ein Rahmen um ihn */
 #titel:focus-visible{outline:none}
 .feld.wort{text-align:left;color:var(--mute);cursor:pointer}
