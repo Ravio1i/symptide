@@ -163,6 +163,27 @@ test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Vernein
   await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: false } }, { s });
   assert.equal((await frag('Kopfschmerzen')).st, 403);
 });
+test('Frei getippt: Stichworte und Tippfehler, auch wenn das Modell im Zitat richtig schreibt', async () => {
+  const s = await rein('zweite'), frei = async (text, antwort, sprache = 'de') => { mistral(env, () => antwort); return (await ruf('POST /frei', { text, sprache }, { s })).o.eintraege; };
+  await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, { s });
+  const kuchen = [{ kind: 'essen', teile: ['Kuchen'], wann: 'zum Frühstück' }];
+  for (const zitat of ['Kuchen zum Fürhstück', 'Kuchen zum Frühstück', 'kuchen']) assert.deepEqual(await frei('Kuchen zum Fürhstück', `Essen | Kuchen | - | zum Frühstück | ${zitat}`), kuchen, zitat);
+  for (const zeile of ['- Essen | Kuchen | - | zum Frühstück | Kuchen', '| Essen | Kuchen | - | zum Frühstück | Kuchen |']) assert.deepEqual(await frei('Kuchen zum Fürhstück', zeile), kuchen, zeile);
+  assert.deepEqual(await frei('Kuhcen', 'Essen | Kuchen | - | - | Kuchen'), [{ kind: 'essen', teile: ['Kuchen'] }]);
+  assert.deepEqual(await frei('satrke Kopfschmerzne seit gesten Abend', 'Körper | Kopfschmerzen | stark | gestern Abend | starke Kopfschmerzen seit gestern Abend'), [{ kind: 'symptom', name: 'Kopfschmerzen', side: 'k', level: 3, wann: 'gestern Abend' }]);
+  assert.deepEqual(await frei('Ibuprofin 400', 'Medikament | Ibuprofen | 400 | - | Ibuprofen 400'), [{ kind: 'med', name: 'Ibuprofen', dose: '400' }]);
+  assert.deepEqual(await frei('Psata for brekfast', 'Food | Pasta | - | for breakfast | Pasta for breakfast', 'en'), [{ kind: 'essen', teile: ['Pasta'], wann: 'for breakfast' }]);
+  // Findet das Modell nichts, fragt die App bei einer genannten Mahlzeit nach
+  assert.deepEqual(await frei('Kuchen zum Fürhstück', '-'), [{ kind: 'essen', teile: [], wann: 'frühstück' }]);
+  for (const t of ['kein Frühstück', 'ich will noch Mittagessen kochen', 'Hallo']) assert.deepEqual(await frei(t, '-'), [], t);
+  // Ähnlich ist nicht gleich: andere Wörter, Zahlen, Tage und Verneintes bleiben draußen
+  assert.deepEqual(await frei('Kuchen', 'Essen | Kirschen | - | - | Kirschen'), []);
+  assert.deepEqual(await frei('Tee um 9', 'Essen | Tee | - | um 8 | Tee'), [{ kind: 'essen', teile: ['Tee'] }]);
+  assert.deepEqual(await frei('Pizza am Sonntag', 'Essen | Pizza | - | am Montag | Pizza'), [{ kind: 'essen', teile: ['Pizza'] }]);
+  assert.deepEqual(await frei('keine Kopfschmerzne', 'Körper | Kopfschmerzen | - | - | meine Kopfschmerzen'), []);
+  mistral(env, () => 'Nudeln\nTomatensoße\nReis'); assert.deepEqual((await ruf('POST /mahlzeit', { text: 'Nduelm mit Tomatensosse' }, { s })).o.teile, ['Tomatensoße']);
+  mistral(env, () => 'Nudeln\nReis'); assert.deepEqual((await ruf('POST /mahlzeit', { text: 'heute Nudlen' }, { s })).o.teile, ['Nudeln']);
+});
 test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () => {
   const s = await rein('zweite'), key = 'k'.repeat(43), sende = (body, k = key, origin = '') => ruf('POST /unslip', body, { authorization: 'Bearer ' + k, origin });
   const alle = async () => (await ruf('GET /all', null, { s })).o.docs, t = '2026-12-25T10:00:00.000Z', einheit = { kind: 'unslip', name: 'Einheit Beweglich', t, tags: ['etwa 12 Min.'] };
