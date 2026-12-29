@@ -180,6 +180,16 @@ test('Nach der Rückkehr sieht die App selbst nach, und Mollie bekommt auf Unbek
   const { o } = await a.ruf('POST /premium/pruefen', {}, a.neu); assert.deepEqual([o.wartet, o.offen, o.vertrag.nummer], [false, false, k.id]);
   for (const id of ['', 'tr_gibtesnicht', '../customers']) assert.equal(await a.meldung(id), 200);
 });
+test('Zurück von Mollie: Scheitert die Zahlung, sagt der Server das, sonst nicht', async () => {
+  const a = await aufbau(), letzte = () => a.sql('SELECT * FROM kaeufe ORDER BY rowid DESC')[0], sieh = async nr => (await a.ruf('POST /premium/pruefen', { nr }, a.neu)).o.gescheitert;
+  for (const [status, frueher] of [['failed', false], ['canceled', false], ['expired', true]]) { // frueher: Mollies Meldung war schneller als die Rückkehr
+    await a.kaufe('jahr'); const k = letzte(); assert.equal(new URL(a.m.zahlungen[k.zahlung].redirectUrl).searchParams.get('premium'), k.id);
+    assert.equal(await sieh(k.id), false); a.m.zahlungen[k.zahlung].status = status; if (frueher) await a.meldung(k.zahlung);
+    assert.equal(await sieh(k.id), true, status);
+  }
+  const k = await a.fertig('jahr'); assert.equal(await sieh(k.id), false);
+  for (const nr of [undefined, 'zurueck', { a: 1 }]) assert.equal(await sieh(nr), false);
+});
 test('Monate rechnen: den 31. gibt es nicht überall', () => {
   const p = (d, n) => new Date(plus(Date.parse(d + 'T10:00:00Z'), n)).toISOString().slice(0, 10);
   assert.deepEqual([p('2027-01-31', 1), p('2026-12-31', 2), p('2028-02-29', 12), p('2026-12-15', 1)], ['2027-02-28', '2027-02-28', '2029-02-28', '2027-01-15']);

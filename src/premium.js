@@ -126,7 +126,7 @@ export async function kaufe(env, ich, body, origin, en, jetzt = Date.now()) {
     let kunde = null;
     if (k.plan === 'monat') { kunde = (await mollie(env, 'POST', '/customers', { metadata: { kauf: k.id } })).id; await db.prepare('UPDATE kaeufe SET kunde=? WHERE id=?').bind(kunde, k.id).run(); }
     const z = await mollie(env, 'POST', '/payments', {
-      amount: euro(k.betrag), description: zweck(k, en), locale: en ? 'en_GB' : 'de_DE', redirectUrl: origin + '/?premium=zurueck', webhookUrl: origin + '/api/mollie',
+      amount: euro(k.betrag), description: zweck(k, en), locale: en ? 'en_GB' : 'de_DE', redirectUrl: origin + '/?premium=' + k.id, webhookUrl: origin + '/api/mollie',
       metadata: { kauf: k.id }, ...(kunde && { customerId: kunde, sequenceType: 'first' }),
     }), url = z._links?.checkout?.href;
     if (!url) throw new Fehler(503, 'mollie');
@@ -178,6 +178,9 @@ export async function pruefe(env, ich, origin, jetzt = Date.now()) {
   const { results } = await env.DB.prepare("SELECT zahlung FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL ORDER BY t DESC LIMIT 3").bind(ich).all();
   for (const { zahlung } of results) await verbuche(env, zahlung, origin, jetzt).catch(e => console.error('Premium prüfen:', e?.name));
 }
+// Ob aus dieser Bestellung nichts wurde, weil die Zahlung scheiterte, ablief oder abgebrochen wurde. Dann ist die Zeile leer von der Person (beende).
+// Bezahlt und erstattet behält sie, das zählt hier nicht
+export const gescheitert = async (db, nr) => typeof nr === 'string' && !!await db.prepare("SELECT 1 da FROM kaeufe WHERE id=? AND stand='beendet' AND nutzer='' AND bis=0").bind(nr).first('da');
 
 /* ---------- Mails ---------- */
 const SEITE = 'https://app.sympti.de/kuendigen';

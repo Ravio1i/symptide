@@ -1630,14 +1630,14 @@ const wegeVersuch = async (k, f) => {
 };
 /* ---------- Premium ---------- */
 // kPrem: was der Server zu Premium sagt, null solange unbekannt. W: die Bestellung, die gerade entsteht
-// kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
-let kPrem = null, W = null, kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
+// kNr: die Bestellung, von der die Person gerade zurückkommt. kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
+let kPrem = null, W = null, kNr = '', kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
   try { kPrem = await f(); if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
 }
-function premiumBlatt(grund = '') { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }
+function premiumBlatt(grund = '', f) { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); return ladePremium(f); }
 function premiumSeite(zurueck) {
   const x = kPrem, v = x?.vertrag, P2 = globalThis.Bedingungen;
   const g = ki()?.grenzen;
@@ -1652,6 +1652,7 @@ function premiumSeite(zurueck) {
   const wahl = () => `<fieldset class="gr"><legend class="vh">${T`Laufzeit`}</legend>${['jahr', 'monat'].map(p => `<label class="card plan"><input type="radio" name="plan" value="${p}"${(W?.plan || 'jahr') === p ? ' checked' : ''}><span><b>${E(P2.preis(p, x.preise, enJetzt()))}</b><span class="cap">${P2.kurz(p, enJetzt())}</span></span></label>`).join('')}</fieldset>`;
   const innen = !x ? `<p class="cap" role="status">${T`Lade …`}</p>` : x.fehler ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Versuch es gleich nochmal.`}</p>`
     : (x.frei ? frei(x.frei) : v ? '' : stufe)
+    + (x.gescheitert ? `<div class="card infos" role="status"><b>${T`Die Zahlung hat nicht geklappt`}</b><span class="cap">${T`Es wurde nichts abgebucht. Du kannst es gleich nochmal versuchen, auch mit einer anderen Karte.`}</span></div>` : '')
     + (x.wartet && !v ? `<div class="card infos"><b>${T`Zahlung noch nicht bestätigt`}</b><span class="cap">${T`Hast du bezahlt, dauert es manchmal einen Moment. Hast du abgebrochen, wurde nichts abgebucht.`}</span><div class="reihe"><button type="button" class="c" data-nachsehen>${T`Nachsehen`}</button></div></div>` : '')
     + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '')
     + (x.kaufbar ? wahl() : '') + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
@@ -1692,8 +1693,8 @@ async function bestelle() {
 }
 const kaufFehler = e => ({ adresse: T`Das ist keine E-Mail-Adresse.`, preis: T`Der Preis hat sich geändert. Sieh ihn dir nochmal an.`, 'schon da': T`Du hast Premium schon.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Die Bestellung hat nicht geklappt. Es wurde nichts abgebucht.` : T`Keine Verbindung.`);
 // Zurück von Mollie: Ob bezahlt wurde, weiß nur der Server
-async function nachKauf() {
-  premiumBlatt(); await ladePremium(db.pruefeKauf);
+async function nachKauf(nr = kNr) {
+  kNr = nr; await premiumBlatt('', () => db.pruefeKauf(nr));
   if (kPrem.vertrag) await db.sync();
 }
 function kontoBlatt(seite = '') {
@@ -2079,7 +2080,7 @@ async function neuAngemeldet() {
 }
 // Zurück von Google oder Apple steht in der Adresse, wie es ausging. Entsperren darf das nur, wenn der Server die frische Anmeldung bestätigt
 async function anfang() {
-  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.has('premium'); let hinweis = liesVerb();
+  const suche = new URLSearchParams(location.search), grund = suche.get('login'), gekauft = suche.get('premium'); let hinweis = liesVerb();
   if (gekauft) history.replaceState(null, '', '/');
   if (grund) {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
@@ -2088,7 +2089,7 @@ async function anfang() {
   Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
   db.beobachte(male); await los(hinweis);
   if (hinweis && S.da) toast(hinweis);
-  if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf();
+  if (gekauft && S.da && !db.lokal() && !Schloss.zu()) nachKauf(gekauft);
   ausMitteilung(); pruefeMuster();
   if (S.kurz && S.da && !Schloss.zu() && !blatt.open && (db.lokal() || db.ich().einwilligung !== false)) { S.kurz = false; neuerEintrag(); }
 }
