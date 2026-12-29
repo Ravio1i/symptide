@@ -1913,9 +1913,11 @@ function mondSeite(vorn) {
   const termine = Mond.HAUPT.map(([z, n]) => ({ z, n, t: Z.tag(new Date(Mond.naechste(z, ab))) })).sort((x, y) => x.t < y.t ? -1 : 1);
   oeffne(T`Mondphasen`, '', `<div class="mheute">${Mond.bild(a)}<div><p class="h2">${T(mondTag(h))}</p><p class="cap">${T`Heute zu ${Math.round(Mond.hell(a) * 100)} % beleuchtet`}</p></div></div>
   <section class="kat"><h3 class="lab">${T`Als Nächstes`}</h3><ul class="card block mtermine">${termine.map(x => `<li>${Mond.bild(x.z, false)}<span class="name">${T(x.n)}</span><span class="num">${x.t === h ? T`Heute` : kurz(Z.datum(x.t))}</span></li>`).join('')}</ul></section>
-  <section class="kat" aria-hidden="true"><h3 class="lab">${T`Die nächsten vier Wochen`}</h3><div class="mwochen">${Array.from({ length: 28 }, (_, i) => { const t = Z.plus(h, i); return `<div${i ? '' : ' class="heute"'}><span class="cap">${wt(Z.datum(t)).replace('.', '')}</span>${Mond.bild(Mond.alter(+Z.datum(t)), false)}<b>${+t.slice(8)}</b></div>`; }).join('')}</div></section>
+  <section class="kat"><h3 class="lab">${T`Die nächsten vier Wochen`}</h3><ul class="mwochen">${Array.from({ length: 28 }, (_, i) => { const t = Z.plus(h, i); return `<li${i ? '' : ' class="heute"'}><span class="vh">${lang(Z.datum(t))}, ${T(mondTag(t))}</span><span class="cap" aria-hidden="true">${wt(Z.datum(t)).replace('.', '')}</span>${Mond.bild(Mond.alter(+Z.datum(t)), false)}<b aria-hidden="true">${+t.slice(8)}</b></li>`; }).join('')}</ul></section>
   <p class="cap">${meta('start').gezeiten === false ? '' : T`Bei Neumond und Vollmond steigt das Meer in der Timeline, bei Halbmond wird es flacher. Abschalten kannst du das in den Einstellungen unter Darstellung.` + ' '}${T`Der Mond ist nur aus dem Datum berechnet und hat nichts mit deinen Einträgen oder deinem Zyklus zu tun.`}</p>`, '', vorn);
 }
+// Um Mitternacht rückt die offene Seite einen Tag weiter
+function mondNeu() { if (!$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
 function kontoBlatt(seite = '', direkt = false) {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
@@ -2311,7 +2313,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 let minute = '', tagJetzt = heute();
 setInterval(() => {
   const jetzt = uhr(new Date()); if (jetzt === minute || document.hidden) return; minute = jetzt;
-  if (tagJetzt !== heute()) { tagJetzt = heute(); return male(); }
+  if (S.da) { meer(); document.querySelectorAll('.ich').forEach(x => { x.innerHTML = ichInnen(); }); }
+  if (tagJetzt !== heute()) { tagJetzt = heute(); mondNeu(); return male(); }
   if (!S.da || S.tab !== 'zeit' || !$('#jetzt')) return;
   $('#jetzt').textContent = T`Jetzt` + ' · ' + jetzt;
   const l = log().findLast(e => new Date(e.t) <= Date.now()), p = l ? (Date.now() - new Date(l.t)) / 6e4 : 0;
