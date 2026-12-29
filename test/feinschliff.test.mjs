@@ -96,3 +96,13 @@ test('Startbildschirm: Karte erst mit einem Eintrag, nur mit einem Weg, nie nebe
   const m = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
   assert.ok(m.shortcuts.length >= 1 && m.shortcuts.length <= 3); assert.equal(m.shortcuts[0].url, '/#eintragen');
 });
+
+// Issue 67: „mittracken“ war das einzige halbe englische Wort der App, und der Drift-Knopf war ohne Wort nicht zu erraten
+test('Der Zyklus wird dazugenommen, der Drift-Knopf trägt seinen Namen', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), en = readFileSync(new URL('../public/englisch.js', import.meta.url), 'utf8');
+  for (const t of [js, en]) assert.doesNotMatch(t, /mittrack/);
+  assert.match(js, /T`Möchtest du deinen Zyklus dazunehmen\?`/); assert.match(js, /T`Zyklus wieder herausnehmen`/);
+  // Das Wort steht sichtbar im Knopf, vorgelesen wird weiter der ganze Satz
+  assert.match(js, /id="fahrtein" data-fahrt aria-label="\$\{T`Drift: durch deine Vergangenheit fahren`\}">\$\{icon\('fahrt'\)\}<span aria-hidden="true">Drift<\/span><\/button>/);
+  assert.match(css, /#fahrtein\{[^}]*min-width:44px;height:44px;[^}]*display:flex;[^}]*font-size:var\(--t1\)/);
+});

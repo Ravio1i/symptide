@@ -205,7 +205,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .mahn b{padding:0 3px;font-size:var(--t3);line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
 .mahn .num,.um{color:var(--ac);margin-right:4px}
 .mahn .reihe{gap:9px 6px}.mahn .c{flex:1 1 auto;padding:0 5px;font-size:var(--t1);white-space:nowrap}
-.reden{position:absolute;left:calc(100% + 18px);top:3px;width:44px;height:44px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s}
+.reden{position:absolute;left:calc(100% + 18px);top:3px;min-width:44px;height:44px;padding:0 14px 0 11px;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:flex;align-items:center;gap:6px;font-size:var(--t1);font-weight:600;transition:transform .15s}
 .reden:active{transform:scale(.92)}
 .reden{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .reden.an{background:#FF8A94;border-color:#FF8A94;color:#2A0A10;transform:scale(1.14);animation:pulse 1.4s ease-out infinite}
@@ -232,7 +232,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #runter.da{opacity:1;visibility:visible;transform:none}
 
 /* Drift: Fahrt durch die Vergangenheit. Die Leinwand füllt alles, Kopf und Knöpfe liegen darüber */
-#fahrtein{position:absolute;left:24px;bottom:calc(80px + env(safe-area-inset-bottom));width:44px;height:44px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s}
+#fahrtein{position:absolute;left:24px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;height:44px;padding:0 14px 0 11px;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:flex;align-items:center;gap:6px;font-size:var(--t1);font-weight:600;transition:transform .15s}
 #fahrtein:active,.flauf:active{transform:scale(.92)}
 #fahrtein[hidden]{display:none}
 .faehrt #app{visibility:hidden;content-visibility:hidden}
