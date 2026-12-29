@@ -616,6 +616,12 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .nkarte{flex:none;width:100%;min-height:48px;padding:10px 12px 10px 14px;display:flex;align-items:center;gap:10px;text-align:left}
 .nkarte svg{flex:none;color:var(--ac)}.nkarte svg:last-child{width:16px;height:16px;color:var(--mute)}
 .nkarte span{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;white-space:pre-line}
+/* Lostippen ganz oben: eine Zeile, die mit dem Text wächst. Als Knopf sieht sie gleich aus */
+.wort{flex:none}.wort .feld,.feld.wort{height:auto;min-height:48px;padding:11px 14px;line-height:1.45}
+.wort .feld{max-height:132px;field-sizing:content}.wort .feld:focus-visible{outline-offset:-1px}
+/* Der Titel bekommt den Fokus nur fürs Vorlesen. Nach der Eingabetaste stünde sonst ein Rahmen um ihn */
+#titel:focus-visible{outline:none}
+.feld.wort{text-align:left;color:var(--mute);cursor:pointer}
 .nseite{flex:1 0 auto;min-height:100%;gap:12px}.nseite>*{flex:none}
 .neu .nseite .feld#note{flex:1 0 140px;max-height:none;height:0;field-sizing:fixed}
 #vortext{height:200px}
