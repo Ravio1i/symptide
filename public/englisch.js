@@ -12,6 +12,8 @@ globalThis.ENGLISCH = {
     'Zyklusphasen': 'Cycle phases', 'Verdauung': 'Digestion', 'Schwangerschaft': 'Pregnancy', 'Warnzeichen in der Schwangerschaft': 'Warning signs in pregnancy', 'Wann zum Arzt': 'When to see a doctor',
   },
   texte: {
+    // Supplements
+    'Supplements': 'Supplements', 'Supplement': 'Supplement', 'Neues Supplement': 'New supplement', 'Einnahme': 'Intake', 'Gilt für alle Einträge mit diesem Namen.': 'Applies to all entries with this name.', 'Aus Medizin übernehmen': 'Move from medicine', 'Tippe an, was ein Supplement ist. Es zählt dann auch bei früheren Einträgen dazu.': 'Tap what is a supplement. Earlier entries then count as one too.', '{0} ist jetzt ein Supplement': '{0} is now a supplement',
     // Krankheiten und der allgemeine Hinweis
     'Symptide ist keine Medizin-, Physio- oder Psychotherapie-App. Es hilft dir beim Festhalten, stellt keine Diagnosen und ersetzt keine Behandlung. Die Texte sind nicht ärztlich geprüft. Geh mit Beschwerden in eine Praxis, im Notfall ruf die 112.': 'Symptide is not a medical, physiotherapy or psychotherapy app. It helps you keep track, makes no diagnoses and does not replace treatment. The texts have not been medically reviewed. If something is wrong, see a doctor, and in an emergency call 112.',
     'Krankheit': 'Illness', 'krank': 'ill', 'Gerade bei dir': 'Current', 'Vorübergehend': 'Temporary', 'Chronisch': 'Chronic', 'Früher': 'Earlier', '+ Eigene': '+ Your own', 'Eigene Krankheit': 'Your own illness', 'Name der Krankheit': 'Name of the illness', 'Wie lange?': 'How long?', 'Seit wann?': 'Since when?', 'Beginn': 'Start', 'Ende': 'End', 'ohne Datum': 'no date', 'noch krank': 'still ill', 'Doch noch krank': 'Still ill after all',

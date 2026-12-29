@@ -16,6 +16,7 @@ const I = {
   stift: '<path d="M4 20l1-4.5L16.3 4.2a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7L8.5 19 4 20zM14.5 6l3.5 3.5"/>',
   konto: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
   med: '<rect x="2.5" y="7.5" width="19" height="9" rx="4.5" transform="rotate(-35 12 12)"/><path d="M12 7.5v9" transform="rotate(-35 12 12)"/>',
+  supp: '<path d="M12 20.500v-8M12 14.500c-4.500 0-6.500-2.500-6.500-6.500 4.500 0 6.500 2.500 6.500 6.500zM12 11.500c0-4.500 2-7.500 6.500-8 0 5-2 8-6.500 8z"/>',
   stuhl: '<path d="M8 3v4.500a2.500 2.500 0 0 0 2.500 2.500h4a2.750 2.750 0 0 1 0 5.500h-5a2.750 2.750 0 0 0 0 5.500H16"/>',
   trinken: '<path d="M5 8h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 2.500v2.500M12.500 2.500v2.500"/>',
   sex: '<path d="M12 20C6.500 16 3.500 12.700 3.500 9.200A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 8.500 1.600C20.500 12.700 17.500 16 12 20z"/>',
@@ -149,7 +150,7 @@ function zeile(e, ab, erst) {
   if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
   const w = S.wahl === e.id, g = o ? o === 'g' : e.side === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = eigen || !!o, lv = eigen && e.level ? ' lv' + +e.level : ''; // Einheiten aus Unslip stehen auf der Körper-Seite
   const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${e.kind !== 'notiz' && (e.note || e.tags) ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : T`mit Details`}">${icon('notiz')}</span>` : ''}</small>`;
-  const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind);
+  const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(bildVon(e));
   const kopf = e.kind === 'essen' ? `${e.art ? `<span class="art">${E(T(e.art))}</span>` : ''}<span class="was${e.art ? ' leise' : ''}${e.art || essen(e).length > 1 ? ' zu' : ''}">${E(name)}</span>`
     : e.kind === 'notiz' ? `<span class="art">${name}</span><span class="was leise zu">${E(anfang_(e.note))}</span>` : `<span>${E(name)}${e.dose ? ' ' + E(e.dose) : ''}</span>`;
   return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
@@ -236,6 +237,12 @@ function halte(el, y, bilder = 3) {
 }
 // Fällige Erinnerungen stehen über dem Plus, bis eine der drei Antworten kommt oder das Mittel eingetragen ist
 let mahnStand = '';
+// Medizin und Supplements sind im Zeitstrahl dieselbe Art (kind 'med'). Welches Mittel ein Supplement ist, steht je Name in meta/supplemente.
+// So gilt es auch für alte Einträge, ohne sie umzuschreiben, und Erinnerungen und „schon genommen“ zählen wie immer
+const mittelKey = name => String(name || '').trim().toLowerCase(), mittelArt = name => { const m = meta('supplemente'), k = mittelKey(name); return Object.hasOwn(m, k) && m[k] === true ? 'supp' : 'med'; };
+const merkeMittel = (name, art) => { if (mittelKey(name) && mittelArt(name) !== art) db.ergaenze('meta/supplemente', { [mittelKey(name)]: art === 'supp' ? true : null }); };
+const mittelVon = (art, n) => zuletzt('med', art ? 999 : n).filter(e => !art || mittelArt(e.name) === art).slice(0, n);
+const bildVon = e => e.art === 'Getränk' ? 'trinken' : e.kind === 'med' ? mittelArt(e.name) : e.kind;
 const mittel = x => x.name + (x.dose ? ' ' + x.dose : '');
 // Ein neuer Zusammenhang bekommt einmal eine ruhige Karte. Gerechnet wird auf dem Gerät (ADR-0011), höchstens einmal am Tag
 // und erst, wenn die App steht. Gemerkt sind nur Kennzahlen der bekannten Funde, keine Wörter aus den Einträgen
@@ -297,7 +304,7 @@ function beantworte(id, art) {
 function oeffneMahn(id) {
   const x = dran(id); if (!x) return zeitstrahl();
   const med = x.art !== 'frei', haken = !med && !Erinnern.istEintrag(x); $('#toast').classList.remove('da');
-  B = { ...neuerB(), mahn: { id, um: x.um, name: x.name, med, haken }, ...(med && { kind: 'med', name: x.name, dose: x.dose || '', neuMed: true }), ...(haken && { kind: 'erledigt', name: x.name }) }; zeigeBlatt(true);
+  B = { ...neuerB(), mahn: { id, um: x.um, name: x.name, med, haken }, ...(med && { kind: mittelArt(x.name), name: x.name, dose: x.dose || '', neuMed: true }), ...(haken && { kind: 'erledigt', name: x.name }) }; zeigeBlatt(true);
 }
 // Aus einem Haken wird der Eintrag, der dazugehört, zur selben Zeit
 function trageNach(id) {
@@ -513,7 +520,7 @@ function buendel(l) {
   for (const e of l) if (e.kind !== 'stimmung') { const k = e.kind + wort(e), x = m.get(k); x ? (x.n++, x.level = Math.max(x.level, +e.level || 0)) : m.set(k, { e, n: 1, level: +e.level || 0 }); }
   return [...m.values()];
 }
-const ktChips = (l, max) => { const b = l.slice(0, max); return b.length ? `<span class="ktchips">${b.map(({ e, n, level }) => `<span>${['symptom', 'stuhl', 'unslip'].includes(e.kind) ? '' : icon(e.art === 'Getränk' ? 'trinken' : e.kind)}<i>${E(wort(e))}</i>${n > 1 ? `<small class="num">${n}×</small>` : ''}${e.kind === 'symptom' && level ? st(level) : ''}</span>`).join('')}${l.length > max ? `<span class="rest">+${l.length - max}</span>` : ''}</span>` : ''; };
+const ktChips = (l, max) => { const b = l.slice(0, max); return b.length ? `<span class="ktchips">${b.map(({ e, n, level }) => `<span>${['symptom', 'stuhl', 'unslip'].includes(e.kind) ? '' : icon(bildVon(e))}<i>${E(wort(e))}</i>${n > 1 ? `<small class="num">${n}×</small>` : ''}${e.kind === 'symptom' && level ? st(level) : ''}</span>`).join('')}${l.length > max ? `<span class="rest">+${l.length - max}</span>` : ''}</span>` : ''; };
 // Unter dem Monat: der angetippte Tag, in einem früheren Monat ohne Auswahl der ganze Monat
 function tagKarte() {
   const l = log(), t = S.kt, h = heute();
@@ -817,7 +824,7 @@ const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend cla
 const eigene = s => Object.entries(meta('eigene')).filter(([, x]) => x === s).map(([n]) => n);
 const zuletzt = (kind, n) => { const da = new Set(), l = []; for (const e of log().reverse()) { const k = e.kind === kind && (e.name + '|' + (e.dose || '')).toLowerCase(); if (k && !da.has(k)) { da.add(k); l.push(e); if (l.length === n) break; } } return l; };
 const gegessen = n => einzeln(log().reverse().filter(e => e.kind === 'essen').flatMap(essen).reverse()).reverse().slice(0, n);
-const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', stuhl: 'Verdauung', sex: 'Sex', notiz: 'Notiz' };
+const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', supp: 'Supplements', stuhl: 'Verdauung', sex: 'Sex', notiz: 'Notiz' };
 // Art der Mahlzeit: vorgeschlagen nach Uhrzeit, nur Getränke als Getränk. Selbst gewählt (B.artFest) gilt. Alte Einträge haben keine
 const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen', 'Getränk'];
 const art = () => B.artFest || B.id ? B.art : artVon(alleTeile(), B.t);
@@ -995,7 +1002,7 @@ const stufen = (titel, name, level) => gruppe(titel, [1, 2, 3].map(i => radio(na
 const staerke = () => stufen(T`Wie stark?`, 'level', B.level);
 // Ein Entwurf für alles: Die Startseite (kind 'symptom') sammelt Stimmung und Symptome, jede andere Art hat eine eigene Seite.
 // Beim Verlassen legt packe() ihre Angaben in B.dazu, lade() holt sie zurück. So geht beim Wechseln nichts verloren
-const ANDERE = ['essen', 'med', 'stuhl', 'sex'];
+const ANDERE = ['essen', 'med', 'supp', 'stuhl', 'sex'], MITTEL = ['med', 'supp'];
 // Was im Profil ausgeblendet ist, steht nicht mehr zur Auswahl. Schon Angetipptes, Einträge und frei Gesprochenes bleiben
 const warntBei = name => !!G.warnung({ kind: 'symptom', name, level: 3 });
 const versteckt = k => D.versteckt(k, meta('aus'), lauf() && warntBei);
@@ -1017,7 +1024,7 @@ function wechsle(k, fokus = '#titel') {
 // Von der Notiz geht es dorthin zurück, wo man sie geöffnet hat
 const heim = () => wechsle(B.kind === 'notiz' && B.her || 'symptom');
 const ereignisse = () => [...new Set([...ANDERE.filter(k => B.dazu?.[k] && k !== B.kind), ...(ANDERE.includes(B.kind) && voll() ? [B.kind] : [])])];
-const kurzText = k => { const x = B.dazu[k]; return k === 'med' ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? D.mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + typName(x.typ) : [T`Sex`, ...sexWorte(x)].join(' · '); };
+const kurzText = k => { const x = B.dazu[k]; return MITTEL.includes(k) ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? D.mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + typName(x.typ) : [T`Sex`, ...sexWorte(x)].join(' · '); };
 // Die Ablage steht fest über dem Knopf, damit jede Stärke zu sehen ist, ohne zu scrollen
 const ablage = () => B.kind === 'symptom'
   ? (l => l.length ? `<div class="reihe">${l.map(k => `<span class="c posten"><button type="button" data-art="${k}">${icon(k)}<span>${E(kurzText(k))}</span></button><button type="button" class="weg" data-abweg="${k}" aria-label="${T`${E(kurzText(k))} entfernen`}">×</button></span>`).join('')}</div>` : '')(ereignisse())
@@ -1033,7 +1040,7 @@ const hatInhalt = () => !!(anzahl() || B.note?.trim());
 const okText = () => B.id ? T`Speichern` : nurHaken() ? T`Erledigt` : anzahl() > 1 ? T`${anzahl()} eintragen` : T`Eintragen`;
 // Steht das Mittel an dem Tag schon im Zeitstrahl? Nur ein Hinweis, eintragen geht trotzdem, denn manches nimmt man mehrmals
 const schonText = (name, t) => { const tag = Z.tag(t), l = Erinnern.schon(log(), name, tag).map(x => uhr(new Date(x))).join(', '), n = E(name?.trim()); return !l ? '' : tag === heute() ? T`${n} heute schon genommen: ${l}` : T`${n} an dem Tag schon genommen: ${l}`; };
-const schonDa = () => schonText((B.kind === 'med' ? B : B.dazu?.med)?.name, B.t);
+const schonDa = () => MITTEL.map(k => schonText((B.kind === k ? B : B.dazu?.[k])?.name, B.t)).filter(Boolean).join('<br>');
 const zeigeSchon = () => { const x = $('#schonda'), h = x && schonDa(); if (x && x.innerHTML !== h) x.innerHTML = h; };
 const stelleFuss = () => { const o = $('[data-ok]'); if (!o) return; zeigeSchon(); B.geaendert = true; if (B.kind === 'frei') return stelleFrei(o); o.disabled = !fertig(); o.textContent = okText(); };
 function haeufige() {
@@ -1046,8 +1053,9 @@ const symChip = k => { const n = k.slice(1), an = B.mehr.some(x => x.name === n 
 const alleKopf = titel => `<div class="feldkopf"><span class="lab" id="symlab">${titel}</span><button type="button" class="link" data-alle aria-expanded="${!!B.alle}">${B.alle ? T`Weniger` : T`Alle`}</button></div>`;
 const perChip = () => `<span id="perchip">${zyklusChips()}</span>`;
 // Die letzten ein, zwei Mittel mit Dosis stehen als Chips bei den häufigen Symptomen: antippen, eintragen
-const mittelAn = m => B.dazu?.med?.name === m.name && (B.dazu.med.dose || '') === m.dose;
-const mittelChips = () => versteckt('med') || B.id ? '' : D.letzteMittel(log()).map((m, i) => `<button type="button" class="c${mittelAn(m) ? ' on' : ''}" data-mittel="${i}" aria-pressed="${mittelAn(m)}">${icon('med')}${E([m.name, m.dose].filter(Boolean).join(' '))}</button>`).join('');
+const mittelAn = m => { const x = B.dazu?.[mittelArt(m.name)]; return x?.name === m.name && (x.dose || '') === m.dose; };
+const chipMittel = () => D.letzteMittel(log().filter(e => e.kind === 'med' && !versteckt(mittelArt(e.name))));
+const mittelChips = () => B.id ? '' : chipMittel().map((m, i) => `<button type="button" class="c${mittelAn(m) ? ' on' : ''}" data-mittel="${i}" aria-pressed="${mittelAn(m)}">${icon(mittelArt(m.name))}${E([m.name, m.dose].filter(Boolean).join(' '))}</button>`).join('');
 // „Wie gestern“ füllt den leeren Entwurf mit Stimmung, Symptomen und Mittel von gestern. Eingetragen wird erst mit dem Knopf unten
 const gesternText = g => [...(g.stim ? [T(D.stimmen[g.stim - 1][0])] : []), ...g.mehr.map(x => nenne(x.name)), ...(g.med ? [[g.med.name, g.med.dose].filter(Boolean).join(' ')] : [])].join(', ');
 const wieGestern = () => { const g = !B.id && !B.stim && !B.mehr.length && !Object.keys(B.dazu || {}).length && !B.periode && Z.tag(B.t) === heute() && D.wieTag(log(), Z.plus(heute(), -1)); return g ? `<button type="button" class="c gestern" data-wiegestern><b>${T`Wie gestern`}</b><span>${E(gesternText(g))}</span></button>` : ''; };
@@ -1093,9 +1101,11 @@ function innenteil() {
   // Aus der Rücken-App Unslip. Der Inhalt wird dort geändert, hier gehen Zeit und Notiz
   if (B.kind === 'unslip') return `<div class="gr"><div class="lab">${T`Aus Unslip`}</div><b>${E(B.name)}</b>${B.tags ? `<span class="cap">${E(B.tags.join(', '))}</span>` : ''}</div>`;
   if (B.kind === 'erledigt') return !B.id ? '' : `<div class="gr"><div class="lab">${T`Abgehakt`}</div><b>${E(B.name)}</b></div>`;
-  const l = B.id || B.mahn?.med && B.neuMed ? [] : zuletzt('med', 5);
-  return `${l.length ? gruppe(T`Zuletzt genommen`, l.map((e, i) => radio('alt', i, !B.neuMed && B.name === e.name && B.dose === (e.dose || ''), `<b>${E(e.name)}</b><span class="num">${[e.dose && E(e.dose), Z.tag(e.t) === heute() ? T`heute ${uhr(new Date(e.t))}` : nah(Z.tag(e.t)) ? T`gestern` : kurz(new Date(e.t))].filter(Boolean).join(' · ')}</span>`, 'card rc')).join(''), 'liste') : ''}
-  ${l.length && !B.neuMed ? `<button type="button" class="card rc" data-neumed><b>${T`+ Anderes`}</b></button>` : `<div class="gr"><label class="lab" for="med">${B.id || B.mahn?.med ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${medHinweis()}</div>`}${l.length && !B.neuMed ? medHinweis() : ''}`;
+  const supp = (B.id ? B.mart || mittelArt(B.name) : B.kind) === 'supp', l = B.id || B.mahn?.med && B.neuMed ? [] : mittelVon(B.kind, 5);
+  const wahl = B.id ? `<div class="seg" role="group" aria-label="${T`Art`}">${MITTEL.map(k => `<button type="button" data-mart="${k}" aria-pressed="${(k === 'supp') === supp}"${(k === 'supp') === supp ? ' class="on"' : ''}>${T(TITEL[k])}</button>`).join('')}</div><p class="cap">${T`Gilt für alle Einträge mit diesem Namen.`}</p>` : '';
+  const aus = B.kind === 'supp' && !B.id && !B.mahn ? mittelVon('med', 8) : [], holen = aus.length ? `<div class="gr"><div class="lab">${T`Aus Medizin übernehmen`}</div><div class="reihe">${aus.map(e => e.name.trim()).filter((n, i, a) => a.findIndex(x => mittelKey(x) === mittelKey(n)) === i).map(n => `<button type="button" class="c" data-zusupp="${E(n)}">${E(n)}</button>`).join('')}</div><p class="cap">${T`Tippe an, was ein Supplement ist. Es zählt dann auch bei früheren Einträgen dazu.`}</p></div>` : '';
+  return `${wahl}${l.length ? gruppe(T`Zuletzt genommen`, l.map((e, i) => radio('alt', i, !B.neuMed && B.name === e.name && B.dose === (e.dose || ''), `<b>${E(e.name)}</b><span class="num">${[e.dose && E(e.dose), Z.tag(e.t) === heute() ? T`heute ${uhr(new Date(e.t))}` : nah(Z.tag(e.t)) ? T`gestern` : kurz(new Date(e.t))].filter(Boolean).join(' · ')}</span>`, 'card rc')).join(''), 'liste') : ''}
+  ${l.length && !B.neuMed ? `<button type="button" class="card rc" data-neumed><b>${T`+ Anderes`}</b></button>` : `<div class="gr"><label class="lab" for="med">${supp ? B.id || B.mahn?.med ? T`Supplement` : T`Neues Supplement` : B.id || B.mahn?.med ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${medHinweis()}</div>`}${l.length && !B.neuMed ? medHinweis() : ''}${holen}`;
 }
 const medHinweis = () => lauf() ? `<p class="cap">${T`Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei`} <a href="https://www.embryotox.de/" target="_blank" rel="noopener noreferrer">Embryotox</a>${T`, dem Infoportal der Charité.`}</p>` : '';
 const fertig = () => B.id ? voll() : anzahl() > 0 || nurHaken();
@@ -1149,6 +1159,7 @@ function speichere() {
   if (!B.id) return speichereNeu();
   const { id, kind, t } = B, note = B.note?.trim(), x = { ...B, ...(B.frei && freie()[0]) };
   if (kind === 'symptom') merkeEigene([x]);
+  if (kind === 'med' && B.mart) merkeMittel(B.name, B.mart);
   const e = { ...(kind === 'symptom' ? { kind, name: x.name, side: x.side, level: B.level } : alsEintrag()), t, ...(B.tags && { tags: B.tags }), ...(note && { note }) };
   const offen = kind === 'essen' && B.stand, warn = warnungen([e], log().find(e => e.id === id)); clearTimeout(teilUhr);
   S.wahl = null; S.neu = null; B = null; warn.length ? warnBlatt(warn) : zu();
@@ -1159,30 +1170,30 @@ function speichere() {
 const alsEintrag = () => ({
   stimmung: () => ({ kind: 'stimmung', level: B.stim }), stuhl: () => ({ kind: 'stuhl', typ: B.typ, side: 'k' }), essen: mahlzeit, notiz: () => ({ kind: 'notiz' }),
   sex: () => ({ kind: 'sex', ...Object.fromEntries(Object.keys(D.sex).filter(k => B[k]).map(k => [k, B[k]])) }),
-}[B.kind] || (() => ({ kind: B.kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) })))();
+}[B.kind] || (() => ({ kind: MITTEL.includes(B.kind) ? 'med' : B.kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) })))();
 function merkeEigene(l) {
   const neue = Object.fromEntries(l.filter(x => x.quelle && !D[x.side === 'k' ? 'koerper' : 'gefuehl'].includes(x.name)).map(x => [x.name, x.side]));
   if (Object.keys(neue).length) db.ergaenze('meta/eigene', neue);
 }
 function speichereNeu() {
-  const { t, periode, stim, mahn } = B, note = B.note?.trim(), sym = gewaehlt(), l = [], spaeter = [], welche = ereignisse(), hier = B.kind, allein = notizAllein();
+  const { t, periode, stim, mahn } = B, note = B.note?.trim(), sym = gewaehlt(), l = [], spaeter = [], welche = ereignisse(), mittelNeu = [], hier = B.kind, allein = notizAllein();
   if (hier !== 'symptom' && welche.includes(hier)) B.dazu = { ...B.dazu, [hier]: felder() };
   if (stim) l.push({ kind: 'stimmung', level: stim });
   sym.forEach(x => l.push({ kind: 'symptom', name: x.name, side: x.side, level: x.level }));
-  for (const k of welche) { lade(k); if (k === 'essen' && B.stand) spaeter.push(l.length); l.push(alsEintrag()); }
+  for (const k of welche) { lade(k); if (k === 'essen' && B.stand) spaeter.push(l.length); l.push(alsEintrag()); if (MITTEL.includes(k)) mittelNeu.push([B.name, k, mittelArt(B.name)]); }
   if (mahn?.haken && !l.length && !periode) l.push({ kind: 'erledigt', name: mahn.name });
   l.forEach(e => Object.assign(e, { t }, note && !allein && { note })); if (allein) l.push({ kind: 'notiz', t, note }); clearTimeout(teilUhr);
   const x = mahn && dran(mahn.id), offen = x?.um === mahn?.um ? x : null; // vorher schauen, denn der Eintrag erledigt ein Mittel schon selbst
   const basis = neueId(), ids = l.map((_, i) => basis + String(i).padStart(2, '0')), warn = warnungen(l), altP = perioden();
   S.wahl = null; B = null; entwurf = null; warn.length ? warnBlatt(warn) : zu();
-  merkeEigene(sym);
+  merkeEigene(sym); mittelNeu.forEach(([name, art]) => merkeMittel(name, art));
   l.forEach((e, i) => { S.neu = ids; db.setze('log/' + ids[i], e); if (spaeter.includes(i)) trenneNach(ids[i], e.name); });
   const zurueck = offen && hakeAb(offen), haken = mahn?.ersetzt && log().find(e => e.id === mahn.ersetzt);
   if (haken) db.loesche('log/' + haken.id);
   if (periode === 'start') merkePeriode(Z.tag(t)); else if (periode) db.ergaenze('meta/perioden', { [Z.starts(altP).findLast(x => x <= Z.tag(t))]: { ende: Z.tag(t) } });
   if (Z.tag(t) !== heute()) springe(Z.tag(t)); else if (S.tab === 'zeit') $('#strahl')?.scrollTo({ top: 1e9, behavior: 'smooth' });
   if (!warn.length) toast(l.length > 1 ? T`${l.length} Einträge eingetragen` : l.length ? T`Eingetragen` : periodeText(periode), T`Rückgängig`, () => {
-    ids.forEach(id => db.loesche('log/' + id)); zurueck?.(); if (haken) { const { id, ...x } = haken; db.setze('log/' + id, x); }
+    ids.forEach(id => db.loesche('log/' + id)); mittelNeu.forEach(([name, , war]) => merkeMittel(name, war)); zurueck?.(); if (haken) { const { id, ...x } = haken; db.setze('log/' + id, x); }
     if (periode) db.ergaenze('meta/perioden', Object.fromEntries([...new Set([...Object.keys(altP), ...Object.keys(perioden())])].map(k => [k, altP[k] ? { ende: null, ...altP[k] } : null])));
   });
 }
@@ -1433,7 +1444,7 @@ blatt.addEventListener('input', ev => {
   else if (name === 'typ') B.typ = +v;
   else if (name === 'art') { B.art = v; B.artFest = true; }
   else if (name.startsWith('frei-')) { B.frei[name[5]].name = v; if (!B.id) return zeigeStaerken(); }
-  else if (name === 'alt') { const e = zuletzt('med', 5)[v]; B.name = e.name; B.dose = e.dose || ''; B.neuMed = false; blatt.querySelectorAll('[name=mname],[name=mdose]').forEach(f => { f.value = ''; }); }
+  else if (name === 'alt') { const e = mittelVon(B.kind, 5)[v]; B.name = e.name; B.dose = e.dose || ''; B.neuMed = false; blatt.querySelectorAll('[name=mname],[name=mdose]').forEach(f => { f.value = ''; }); }
   else if (name === 'mname' || name === 'mdose') {
     if (!B.id && !B.neuMed) { B.neuMed = true; B.name = B.dose = ''; blatt.querySelectorAll('[name=alt]').forEach(r => { r.checked = false; }); }
     B[name === 'mname' ? 'name' : 'dose'] = v;
@@ -1621,7 +1632,7 @@ function rueckSymptome(b) {
   const tageWort = n => n === 1 ? T`1 Tag` : T`${n} Tage`;
   const eins = (x, i) => { const w = x.tage.map(n => n === null ? null : n / 3), anders = x.davor !== null && Math.abs(x.zahl - x.davor) >= 2, neben = [x.stark ? T`${x.stark} stark` : '', anders ? T`Woche davor ${x.davor}` : ''].filter(Boolean).join(' · ');
     return `<li><span class="wer"><b>${E(nenne(x.name))}</b>${neben ? `<span class="cap">${neben}</span>` : ''}</span><span class="num">${tageWort(x.zahl)}</span>${Wellen.folge(w, w.map(() => launeFarbe(0)), { vor: w[0], nach: w.at(-1), id: 'rs' + i, h: 24 })}</li>`; }, liste = (l, ab) => `<ul class="rwellen">${l.map((x, i) => eins(x, ab + i)).join('')}</ul>`;
-  const chips = [...b.med.map(x => `${icon('med')}<i>${E(x.name)}</i><small>${tageWort(x.zahl)}</small>`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${Sprachen.zahl(b.typ)}`] : [])];
+  const chips = [...b.med.map(x => `${icon(mittelArt(x.name))}<i>${E(x.name)}</i><small>${tageWort(x.zahl)}</small>`), ...(b.stuhl >= 3 ? [T`Verdauung ${b.stuhl}-mal, meist Typ ${Sprachen.zahl(b.typ)}`] : [])];
   return `${b.symptome.length ? `<div class="gr"><h3 class="h3">${T`Symptome und Gefühle`}</h3>${liste(b.symptome.slice(0, 4), 0)}${mehrDavon(b.symptome.length - 4, liste(b.symptome.slice(4), 4))}</div>` : ''}${chips.length ? `<div class="ktchips">${chips.map(x => `<span>${x}</span>`).join('')}</div>` : ''}`;
 }
 function rueckBlatt(art = R?.art || 'woche') {
@@ -1646,7 +1657,7 @@ function rueckBlatt(art = R?.art || 'woche') {
 // Der Rückblick zum Mitnehmen: Zeitraum wählen, ansehen, drucken. Gezählt wird in termin.js, hier steht kein eigener Satz
 let terminSpanne = 'w4';
 const terminDatum = fmt({ day: 'numeric', month: 'long', year: 'numeric' }); // auf dem Papier immer mit Jahr
-const terminSeite = () => Termin.seite(Termin.zaehle(log(), mitZyklus() ? perioden() : {}, heute(), terminSpanne), t => terminDatum(Z.datum(t)));
+const terminSeite = () => Termin.seite(Termin.zaehle(log(), mitZyklus() ? perioden() : {}, heute(), terminSpanne, n => mittelArt(n) === 'supp'), t => terminDatum(Z.datum(t)));
 function terminBlatt(spanne) {
   terminSpanne = Object.hasOwn(Termin.SPANNEN, spanne) ? spanne : 'w4'; B = null;
   const wahl = `<div class="seg" role="group" aria-label="${T`Zeitraum`}">${[['w4', T`4 Wochen`], ['m3', T`3 Monate`]].map(([k, t]) => `<button type="button" data-termin="${k}" aria-pressed="${terminSpanne === k}"${terminSpanne === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
@@ -1701,7 +1712,7 @@ const WANN = () => [T`Jeden Tag um 8`, T`Jede Stunde`, T`Morgens und abends`, T`
 function merkFelder() {
   const wahl = (attr, l, an, label) => `<div class="seg" role="group" aria-label="${label}">${l.map(([k, t]) => `<button type="button" ${attr}="${k}" aria-pressed="${an === k}"${an === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`;
   const med = M.art === 'med', ein = M.art === 'eintrag', l = M.id ? [] : med ? zuletzt('med', 5).map(mittel) : ein ? [T`Wie geht es dir?`, T`Tag eintragen`, T`Mahlzeit eintragen`] : [T`Wasser trinken`, T`Bewegen`];
-  return `<div class="gr">${wahl('data-merkart', [['med', T`Medizin`], ['eintrag', T`Tagebuch`], ['frei', T`Anderes`]], M.art, T`Art`)}<div class="zwei"><input id="merkname" class="card feld" name="merkname" maxlength="80" placeholder="${med ? T`Name` : T`Woran?`}" aria-label="${med ? T`Name` : T`Woran?`}" autocomplete="off" value="${E(M.name)}">${med ? `<input class="card feld" name="merkdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(M.dose)}">` : ''}</div>${l.length ? `<div class="reihe">${l.map((t, i) => `<button type="button" class="c" data-merkvor="${i}">${E(t)}</button>`).join('')}</div>` : ''}${med ? medHinweis() : `<p class="cap">${ein ? T`Öffnet das Eintragen und ist erst erledigt, wenn du etwas eingetragen hast.` : T`Du hakst sie nur ab.`}</p>`}</div>
+  return `<div class="gr">${wahl('data-merkart', [['med', T`Einnahme`], ['eintrag', T`Tagebuch`], ['frei', T`Anderes`]], M.art, T`Art`)}<div class="zwei"><input id="merkname" class="card feld" name="merkname" maxlength="80" placeholder="${med ? T`Name` : T`Woran?`}" aria-label="${med ? T`Name` : T`Woran?`}" autocomplete="off" value="${E(M.name)}">${med ? `<input class="card feld" name="merkdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(M.dose)}">` : ''}</div>${l.length ? `<div class="reihe">${l.map((t, i) => `<button type="button" class="c" data-merkvor="${i}">${E(t)}</button>`).join('')}</div>` : ''}${med ? medHinweis() : `<p class="cap">${ein ? T`Öffnet das Eintragen und ist erst erledigt, wenn du etwas eingetragen hast.` : T`Du hakst sie nur ab.`}</p>`}</div>
   <div class="gr"><label class="lab" for="merkwann">${T`Wann?`}</label><input id="merkwann" class="card feld" name="merkwann" maxlength="120" placeholder="${T`z. B. jeden Tag um 6:00`}" aria-describedby="merksatz" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" value="${E(M.wann)}"><p class="cap" id="merksatz" role="status">${E(merkSatz())}</p><div class="reihe">${WANN().map((t, i) => `<button type="button" class="c" data-merkwann="${i}">${t}</button>`).join('')}</div></div>`;
 }
 // Verbundene Wege des Kontos. Was es hier nicht gibt und auch nicht verbunden ist, steht nicht da
@@ -1954,6 +1965,8 @@ addEventListener('click', async ev => {
   else if (d.abweg) { const { [d.abweg]: _, ...rest } = B.dazu; B.dazu = rest; zeigeBlatt(`.kacheln [data-art=${d.abweg}]`); }
   else if ('alle' in d) { B.alle = !B.alle; zeigeBlatt('[data-alle]'); $('.binnen').scrollTop = 0; }
   else if ('artauf' in d) { B.artAuf = true; zeigeBlatt('[name=art]:checked'); }
+  else if (d.mart) { B.mart = d.mart; zeigeBlatt(`[data-mart=${d.mart}]`); stelleFuss(); }
+  else if (d.zusupp) { const n = d.zusupp; merkeMittel(n, 'supp'); zeigeBlatt('#titel'); toast(T`${n} ist jetzt ein Supplement`, T`Rückgängig`, () => { merkeMittel(n, 'med'); if (B?.kind === 'supp') zeigeBlatt('#titel'); }); }
   else if ('neumed' in d) { Object.assign(B, { neuMed: true, name: '', dose: '' }); zeigeBlatt('#med'); }
   else if (d.sex) {
     const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert; B.ohne = false; const o = $('[data-ohne]'); o?.classList.remove('on'); o?.setAttribute('aria-pressed', false);
@@ -1979,12 +1992,12 @@ addEventListener('click', async ev => {
   else if ('einbauan' in d || 'einbauweg' in d) { merkeEinbau(); if ('einbauan' in d && einbau) { einbau.prompt(); einbau = null; } zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if (d.mittel) {
-    const m = D.letzteMittel(log())[+d.mittel], an = m && !mittelAn(m), { med: _, ...rest } = B.dazu || {};
-    if (m) { B.dazu = an ? { ...rest, med: { ...LEER(), name: m.name, dose: m.dose } } : rest; zeigeBlatt(`[data-mittel="${d.mittel}"]`); }
+    const m = chipMittel()[+d.mittel], an = m && !mittelAn(m), art = m && mittelArt(m.name), { [art]: _, ...rest } = B.dazu || {};
+    if (m) { B.dazu = an ? { ...rest, [art]: { ...LEER(), name: m.name, dose: m.dose } } : rest; zeigeBlatt(`[data-mittel="${d.mittel}"]`); }
   }
   else if ('wiegestern' in d) {
     const g = D.wieTag(log(), Z.plus(heute(), -1));
-    if (g) { B.stim = g.stim; B.mehr = g.mehr.filter(x => !versteckt(x.side + x.name)); if (g.med && !versteckt('med')) B.dazu = { ...B.dazu, med: { ...LEER(), name: g.med.name, dose: g.med.dose } }; zeigeBlatt('[data-ok]'); }
+    if (g) { B.stim = g.stim; B.mehr = g.mehr.filter(x => !versteckt(x.side + x.name)); if (g.med && !versteckt(mittelArt(g.med.name))) B.dazu = { ...B.dazu, [mittelArt(g.med.name)]: { ...LEER(), name: g.med.name, dose: g.med.dose } }; zeigeBlatt('[data-ok]'); }
   }
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
