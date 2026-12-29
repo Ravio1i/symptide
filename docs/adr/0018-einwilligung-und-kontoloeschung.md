@@ -13,6 +13,7 @@ Vor dem ersten Eintrag fragt die App einmal nach der Einwilligung und nach dem A
 ## Konsequenzen
 
 - Gespeichert werden Zeitpunkt und Fassung des Textes. Ändert sich der Zweck, steigt die Fassung und die App fragt neu.
+- Die Frage zeigt nur das Nötige: welche Daten, wofür, die KI, den Widerruf und beide Haken. Der ganze Text steht darunter unter „Mehr dazu“. Kürzen oder Umstellen allein hebt die Fassung nicht an.
 - Lesen, Herunterladen und Löschen gehen immer, auch ohne Ja. Einträge, die ein Gerät noch nicht gesendet hat, warten bis zum Ja.
 - Mit dem Konto verschwindet auch der Nachweis der Einwilligung. Ob er länger bleiben muss, ist offen.
 - Cloudflare kann die Datenbank bis zu 30 Tage zurückdrehen, im freien Tarif 7 ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)). So lange steht Gelöschtes noch in den Sicherungen. Nach einem Zurückdrehen müssen gelöschte Konten erneut gelöscht werden.

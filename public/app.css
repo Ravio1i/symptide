@@ -378,6 +378,7 @@ a.rc{text-decoration:none}
 
 /* Startseiten */
 .seite{flex:1;overflow-y:auto;padding:20px 24px 18px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.mehrdazu summary{min-height:44px;display:flex;align-items:center}
 .seite .unten{margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:6px}
 .seite img{border-radius:18px;width:72px;height:72px}
 .haken{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer}.haken input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--ac)}
