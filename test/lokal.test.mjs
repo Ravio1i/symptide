@@ -158,3 +158,31 @@ test('Auf einem anderen Gerät widerrufen: Auch wer nur Krankheiten eingetragen 
   sql('DELETE FROM eintraege'); await b.db.sync();
   assert.deepEqual([server(), b.db.lokal()], [[], true]); gleich(b.db.sammlung('meta'), [{ id: 'krank', ...krank }]);
 });
+// b gleicht ab, wenn schon kein Ja mehr gilt, der Server aber noch nicht leer ist, und danach noch einmal
+const widerrufen = async (docs, grund = 'DELETE FROM einwilligungen') => {
+  const { geraet, server, sql } = await welt(), a = geraet(), b = geraet();
+  await a.rein('a'); await a.db.einwilligen(FASSUNG); for (const p in docs) a.db.ergaenze(p, docs[p]); await ruhe(a); await b.rein('a');
+  const vorher = JSON.parse(JSON.stringify(b.db.stand())); assert.deepEqual(Object.keys(vorher).sort(), Object.keys(docs).sort());
+  sql(grund); await b.db.sync(); assert.deepEqual([b.db.ich().einwilligung, b.db.lokal()], [false, false]);
+  await a.db.nurLokal(); await b.db.sync(); assert.deepEqual(server(), []);
+  b.oeffne(); await b.db.start(() => assert.fail('abgemeldet')); return { b, vorher };
+};
+const INHALT = {
+  'meta/perioden': { '2026-01-01': { ende: '2026-01-05' } }, 'meta/schwanger': { lauf: { termin: '2026-10-01' } }, 'meta/krank': { x: { name: 'Test', von: '2026-01-01' } }, 'meta/erinnern': { x: { name: 'Test', um: '08:00' } },
+  'meta/eigene': { Test: 'k' }, 'meta/supplemente': { test: true }, 'meta/vorlage-x': { name: 'Test', text: 'Test' }, 'meta/kommtnoch': { x: 1 },
+};
+const EINSTELLUNGEN = { 'meta/sprache': { wert: 'de' }, 'meta/ki': { tipps: true }, 'meta/start': { mond: false }, 'meta/seiten': { essen: false }, 'meta/aus': { sex: true }, 'meta/unslip': { an: false }, 'meta/zyklus': { an: true } };
+test('Auf einem anderen Gerät widerrufen: Was jemand eingetragen hat, bleibt hier, egal welcher Art', async () => {
+  for (const [p, x] of Object.entries(INHALT)) { const { b, vorher } = await widerrufen({ [p]: x, ...EINSTELLUNGEN }); assert.equal(b.db.lokal(), true, p); gleich(b.db.stand(), vorher, p); }
+  // Eine laufende Periode ohne Ende steht als leeres Objekt da, der Tag ist die ganze Angabe
+  const { b } = await widerrufen({ 'meta/perioden': { '2026-01-01': { ende: null } } }); assert.equal(b.db.lokal(), true); gleich(b.db.stand(), { 'meta/perioden': { '2026-01-01': {} } });
+});
+test('Neue Fassung der Einwilligung, und ein anderes Gerät sagt Nein: Perioden bleiben auch hier', async () => {
+  const { b, vorher } = await widerrufen({ 'meta/perioden': INHALT['meta/perioden'] }, 'UPDATE einwilligungen SET fassung=fassung-1'); assert.equal(b.db.lokal(), true); gleich(b.db.stand(), vorher);
+});
+test('Nur Einstellungen oder schon Gelöschtes schalten ein Konto nicht auf lokal', async () => {
+  for (const docs of [EINSTELLUNGEN, { 'meta/perioden': { '2026-01-01': null } }]) { const { b } = await widerrufen(docs); assert.equal(b.db.lokal(), false); gleich(b.db.stand(), {}); }
+  const { geraet, server } = await welt(), neu = geraet(); // neues Konto: Die App merkt sich die Sprache schon vor der Einwilligung
+  await neu.rein('a'); neu.db.ergaenze('meta/sprache', { wert: 'de' }); await neu.db.sync(); await neu.db.sync();
+  assert.deepEqual([neu.db.lokal(), server()], [false, []]);
+});
