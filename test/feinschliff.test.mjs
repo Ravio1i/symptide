@@ -52,3 +52,16 @@ test('Kleine Knöpfe haben eine Trefferfläche von 44 px', () => {
   assert.match(css, /#app>\.sprache button:after\{inset:-7px 0\}/); // 30 + 14
   assert.match(css, /\.tage button\{height:44px/);
 });
+
+test('Schrift: sechs Stufen in rem, nichts unter 13, Fließtext in Blättern 16', () => {
+  const stufen = Object.fromEntries([...css.matchAll(/--(t\d):([\d.]+)rem/g)].map(m => [m[1], +m[2] * 16]));
+  assert.deepEqual(stufen, { t1: 13, t2: 14, t3: 15, t4: 16, t5: 19, t6: 26 });
+  // Außerhalb des Drucks steht keine feste Größe mehr, damit die Schrift mit der Einstellung des Browsers wächst
+  const schirm = css.replace(/@media print\{[\s\S]*$/, '');
+  assert.doesNotMatch(schirm, /font-size:\s*[\d.]+(px|pt)/);
+  assert.doesNotMatch(schirm, /font:[^;}]*\d(px|pt)/);
+  for (const m of schirm.matchAll(/font-size:([^;}]+)/g)) assert.match(m[1], /^var\(--t[1-6]\)$/, m[0]);
+  assert.match(css, /dialog \.body,dialog p:not\(\[class\]\)\{font-size:var\(--t4\)\}/);
+  // Eingabefelder bleiben bei 16, sonst zoomt iOS
+  assert.match(css, /\.feld\{[^}]*font-size:var\(--t4\)/);
+});
