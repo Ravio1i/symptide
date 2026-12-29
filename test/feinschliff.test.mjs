@@ -65,3 +65,34 @@ test('Schrift: sechs Stufen in rem, nichts unter 13, Fließtext in Blättern 16'
   // Eingabefelder bleiben bei 16, sonst zoomt iOS
   assert.match(css, /\.feld\{[^}]*font-size:var\(--t4\)/);
 });
+
+// Issue 90: Der Weg auf den Startbildschirm stand nur in den Einstellungen. Jetzt kommt er einmal nach dem ersten Eintrag
+test('Startbildschirm: Karte erst mit einem Eintrag, nur mit einem Weg, nie neben einer anderen Karte und nie installiert', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const { einbauWeg, einbauZeigen } = new Function(js.match(/const EINBAU_ZU = .*\nconst einbauZeigen = .*\n/)[0] + 'return { einbauWeg, einbauZeigen };')();
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', android = 'Mozilla/5.0 (Linux; Android 15)';
+  assert.equal(einbauWeg(true, android, 5), 'frage');
+  assert.equal(einbauWeg(false, iphone, 5), 'iphone');
+  assert.equal(einbauWeg(false, mac, 5), 'iphone', 'das iPad gibt sich als Mac aus');
+  assert.equal(einbauWeg(false, mac, 0), '');
+  assert.equal(einbauWeg(false, android, 5), '', 'ohne die Frage des Browsers gibt es nichts zu tun');
+  assert.equal(einbauZeigen('iphone', false, false, 1, false), true);
+  assert.equal(einbauZeigen('frage', false, false, 3, false), true);
+  assert.equal(einbauZeigen('iphone', false, false, 0, false), false, 'nicht vor dem ersten Eintrag');
+  assert.equal(einbauZeigen('iphone', false, true, 1, false), false, 'weggelegt bleibt weggelegt');
+  assert.equal(einbauZeigen('iphone', true, false, 1, false), false, 'nicht in der installierten App');
+  assert.equal(einbauZeigen('iphone', false, false, 1, true), false, 'nicht neben einer anderen Karte');
+  assert.equal(einbauZeigen('', false, false, 1, false), false, 'kein Weg, keine Karte');
+  // Sie steht nach den anderen Karten und weiß von ihnen. Ohne Speicher gilt sie als weggelegt
+  assert.ok(js.includes('${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}'));
+  assert.match(js, /einbauZu = \(\) => \{ try \{ return !!localStorage\.getItem\(EINBAU_ZU\); \} catch \(_\) \{ return true; \} \}/);
+  // Beide Knöpfe legen sie für immer weg, die Frage des Browsers kommt nur nach einem Tipp
+  assert.ok(js.includes("else if ('einbauan' in d || 'einbauweg' in d) { merkeEinbau(); if ('einbauan' in d && einbau) { einbau.prompt(); einbau = null; } zeitstrahl();"));
+  assert.equal(js.match(/einbau\.prompt\(\)/g).length, 2, 'in der Karte und in den Einstellungen');
+  assert.match(js, /addEventListener\('appinstalled', \(\) => \{ einbau = null; \}\);/);
+  // Gemerkt wird nur auf dem Gerät, und die Datenschutzerklärung sagt es in beiden Sprachen
+  assert.match(readFileSync(new URL('../website/datenschutz/index.html', import.meta.url), 'utf8'), /ob du den Hinweis zum Startbildschirm weggelegt hast, sobald die App ihn zeigt/);
+  assert.match(readFileSync(new URL('../website/en/privacy/index.html', import.meta.url), 'utf8'), /whether you have dismissed the hint about the home screen, once the app shows it/);
+  const m = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.ok(m.shortcuts.length >= 1 && m.shortcuts.length <= 3); assert.equal(m.shortcuts[0].url, '/#eintragen');
+});
