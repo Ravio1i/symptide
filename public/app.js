@@ -635,7 +635,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
-  S.da = false; S.tab = 'zeit'; merkTab(false); kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
@@ -724,9 +724,16 @@ function waehleSprache(s) {
   if (S.da) db.ergaenze('meta/sprache', { wert: s }); else { S.sprache = s; tuer(); }
 }
 const sprachWahl = kurz => `<div class="seg sprache" role="group" aria-label="${T`Sprache`}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button type="button" data-sprache="${k}" lang="${k}" aria-pressed="${Sprachen.ist() === k}"${Sprachen.ist() === k ? ' class="on"' : ''}${kurz ? ` aria-label="${n}"` : ''}>${kurz ? k.toUpperCase() : n}</button>`).join('')}</div>`;
+// Beim Start fällt der Mond einmal ins Meer (Einstellungen, Darstellung). Hinter dem Schloss wartet er, bis entsperrt ist.
+// Wer über den Kurzbefehl oder eine Mitteilung kommt, will gleich zur Sache. S.mond ist nur beim ersten Zeichnen an
+function mondfall() {
+  if (!S.mond) return Startbild.weg();
+  if (Schloss.zu()) return;
+  S.mond = false; if (meta('start').mond === false || S.push || S.kurz) Startbild.aus(); else Startbild.fall();
+}
 function male() {
   if (!S.da) return;
-  Startbild.weg();
+  mondfall();
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; pruefeMuster(); }
   if (S.will || !db.lokal() && db.ich().einwilligung === false) return einwilligung();
@@ -1756,7 +1763,7 @@ function kontoBlatt(seite = '') {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
   ${kat(T`Verbindungen`, db.lokal() ? '' : (db.ich().unslip || !mitUnslip() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + (db.ich().unslipSeit ? ez('data-trenneapp="unslip"', T`Unslip trennen`, T`Verbunden seit ${premTag(db.ich().unslipSeit)}`) : ''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -1817,6 +1824,7 @@ addEventListener('click', async ev => {
   else if (d.fessen) { const { worte, ...x } = B.liste[d.fessen]; B.liste[d.fessen] = { ...x, kind: 'essen', teile: [] }; zeigeFrei(); $(`[name=fwas${d.fessen}]`)?.focus(); }
   // Einschalten führt über die Erklärung, wohin das Gesagte geht
   else if ('freium' in d) { if (freiAn()) { db.ergaenze('meta/ki', { frei: false, ton: false }); k.setAttribute('aria-checked', false); } else freiStart(true); }
+  else if ('mond' in d) { const an = meta('start').mond === false; db.ergaenze('meta/start', { mond: an }); k.setAttribute('aria-checked', an); }
   // Einschalten führt über die Erklärung, was es schützt und was nicht
   else if ('privat' in d) { if (Schloss.an()) { Schloss.aus(); k.setAttribute('aria-checked', false); } else { kontoBlatt('privat'); $('#titel').focus(); } }
   else if ('privatan' in d) versuch(k, async () => {
@@ -2096,7 +2104,10 @@ async function anfang() {
     history.replaceState(null, '', '/'); hinweis = grund === 'ok' ? '' : Anmelden.meldung(grund) || '';
     if (grund === 'ok') { const war = Schloss.an(); if (await db.zurueck().catch(e => { if (e.message === 'fremd') hinweis = Anmelden.fehlerText(e); return false; })) { Schloss.aus(); if (war) toast(T`Privatmodus ist aus`); } S.will = db.lokal() && !hinweis && 'neu'; }
   }
-  Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausKauf(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
+  const selbst = Schloss.start({ offen: () => { himmelJetzt = ''; male(); ausKauf(); ausMitteilung(); ladeNeu(); pruefeMuster(); }, neu: neuAngemeldet });
+  S.mond = !selbst && !grund && !gekauft && !verbinde();
+  // Liegt hier keine Kopie, dauert es bis zur Antwort des Servers. So lange hängt der Mond schon da
+  if (S.mond) setTimeout(() => { if (S.mond && !S.da && !Schloss.zu()) Startbild.an(); });
   db.beobachte(male); await los(hinweis);
   if (hinweis && S.da) toast(hinweis);
   S.gekauft = gekauft; ausKauf();

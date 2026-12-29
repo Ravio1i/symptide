@@ -361,6 +361,10 @@ a.rc{text-decoration:none}
 /* Angemeldet: Das Bild geht in die Timeline über */
 .startweg #start{z-index:20;pointer-events:none;animation:startaus .6s 1s both}
 .startweg #app{animation:appda .7s .35s both}.startweg #meer{animation:appda .7s .7s both}
+/* Start der App: Erst fällt der Mond, die App ist noch unsichtbar. Beim Aufprall geht sie auf und nimmt gleich jeden Tipp an */
+.startfall #start{z-index:20;animation:appda .2s both}.startfall #app,.startfall #meer{opacity:0!important;transition:none}
+.startauf #start{z-index:20;pointer-events:none;animation:startaus .5s .6s both}
+.startauf #app{animation:appda .5s .15s both}.startauf #meer{animation:appda .5s .5s both}
 @keyframes startaus{to{opacity:0}}
 @keyframes appda{from{opacity:0}}
 
