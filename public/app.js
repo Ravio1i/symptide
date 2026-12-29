@@ -28,7 +28,7 @@ const I = {
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 // Fünf Gesichter von Lausig bis Super, in der feinen Linie der übrigen Icons. Voll gefärbt ist nur, was gewählt ist, und der Mond in der Fahrt
-const MUND = ['M12 27.500c1-3.400 3-3.400 4 0s3 3.400 4 0 3-3.400 4 0 3 3.400 4 0', 'M13.500 27.500c3.500-4.600 9.500-4.600 13 0', 'M13 25.500c2.400-1.800 4.600-1.800 7 0s4.600 1.800 7 0', 'M13 23.500c3.700 4.800 10.300 4.800 14 0', 'M11.500 22c5 2 12 2 17 0-.8 5.300-3.900 8.200-8.500 8.200s-7.700-2.900-8.500-8.200z'];
+const MUND = ['M12 27.500c1-3.400 3-3.400 4 0s3 3.400 4 0 3-3.400 4 0 3 3.400 4 0', 'M13.500 27.500c3.500-4.600 9.500-4.600 13 0', 'M14 25.500h12', 'M13 23.500c3.700 4.800 10.300 4.800 14 0', 'M11.500 22c5 2 12 2 17 0-.8 5.300-3.900 8.200-8.500 8.200s-7.700-2.900-8.500-8.200z'];
 const AUGEN = 'M14.500 14.500v1.500M25.500 14.500v1.500';
 const gesicht = n => `<svg class="ge ge${n}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path class="au" d="${AUGEN}"/><path d="${MUND[n - 1]}"/></svg>`;
 const S = { da: false, tab: 'zeit', seite: 0, wahl: null, tage: 21, monat: null, leer: null, neu: null, code: null };
