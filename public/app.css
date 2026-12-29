@@ -397,7 +397,7 @@ dialog[open]::backdrop{opacity:1}
 #nachfrage{padding:22px 24px calc(10px + env(safe-area-inset-bottom))}
 #nachfrage .h2{overflow-wrap:anywhere}
 #nachfrage>.cap{margin:6px 0 18px}
-#nachfrage .block{margin-bottom:18px}
+#nachfrage .block,#nachfrage .liste{margin-bottom:18px}
 .btn2.warn{color:#FFB4B4}
 .griff{flex:none;height:24px;display:grid;place-items:center;touch-action:none;cursor:grab}
 .griff:before{content:"";width:32px;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
