@@ -1451,7 +1451,8 @@ const tippSpeicher = new Map(); // fertige Empfehlungen je Zeilenstand, damit ni
 const punkte = l => `<ul class="punkte">${l.map(x => `<li>${E(x).replace(/^([^:]+):/, '<b>$1</b>')}</li>`).join('')}</ul>`;
 const rueckDaten = () => Rueckblick(log(), mitZyklus() ? perioden() : {}, heute(), R.art, stimmen());
 const mehrDavon = (n, innen) => n > 0 ? `<details><summary>${T`${n} weitere`}</summary>${innen}</details>` : '';
-const tippKarte = (l, z) => `<div class="card tipps">${l.map(x => `<p>${E(x.text)}<span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></p>`).join('')}</div>`;
+// Unter jeder Karte mit Empfehlungen steht, wer sie geschrieben hat, auch bei den aufgehobenen von letzter Woche
+const tippKarte = (l, z) => `<div class="card tipps">${l.map(x => `<p>${E(x.text)}<span class="cap">${T`Weil: ${E(z[x.zu])}`}</span></p>`).join('')}</div><p class="cap vonki">${T`Von einer KI geschrieben. Das ersetzt keinen ärztlichen Rat.`}</p>`;
 function rueckTipps(z) {
   if (db.lokal()) return ''; // nichts verlässt das Gerät
   if (lauf()) return `<h3 class="h3">${T`Empfehlungen sind aus`}</h3><p class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</p>`;
