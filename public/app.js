@@ -259,6 +259,13 @@ const musterKarte = () => { const x = musterOffen()?.fund; return x ? `<div clas
 const RUECK_DA = 'tide-rueck', rueckZuletzt = () => { try { return localStorage.getItem(RUECK_DA) || ''; } catch (_) { return ''; } }, merkeRueck = () => { try { localStorage.setItem(RUECK_DA, heute()); } catch (_) {} };
 const rueckAngebot = () => { const a = Rueckblick.anbieten(log(), perioden(), heute(), rueckZuletzt()); return a === 'zyklus' && !(mitZyklus() && !lauf()) ? null : a; };
 const rueckKarte = () => { const a = rueckAngebot(); return a ? `<div class="card mahn" role="group" aria-label="${T`Rückblick`}"><div class="mkopf"><button type="button" class="mauf" data-rueckan="${a}"><b>${a === 'zyklus' ? T`Ein neuer Zyklus beginnt. Magst du auf den letzten schauen?` : T`Sieben Tage mit Einträgen. Magst du zurückschauen?`}</b>${icon('re')}</button></div><div class="reihe"><button type="button" class="c on" data-rueckan="${a}">${T`Rückblick ansehen`}</button><button type="button" class="c" data-rueckweg>${T`Jetzt nicht`}</button></div></div>` : ''; };
+// Auf den Startbildschirm (#90): einmal nach dem ersten Eintrag, nie neben einer anderen Karte, nie in der installierten App.
+// Nur wo es einen Weg gibt: die Frage des Browsers oder die zwei Schritte am iPhone. Weggelegt bleibt weggelegt, auf diesem Gerät
+const EINBAU_ZU = 'tide-einbau', einbauWeg = (hatFrage, ua, finger) => hatFrage ? 'frage' : /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && finger > 1 ? 'iphone' : '';
+const einbauZeigen = (weg, installiert, zu, eintraege, andere) => !!weg && !installiert && !zu && eintraege > 0 && !andere;
+const einbauZu = () => { try { return !!localStorage.getItem(EINBAU_ZU); } catch (_) { return true; } }, merkeEinbau = () => { try { localStorage.setItem(EINBAU_ZU, '1'); } catch (_) {} };
+const installiert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const einbauKarte = andere => { const weg = einbauWeg(!!einbau, navigator.userAgent, navigator.maxTouchPoints); return einbauZeigen(weg, installiert(), einbauZu(), log().length, andere) ? `<div class="card mahn" role="group" aria-label="${T`Als App installieren`}"><p class="body"><b>${T`Leg Symptide auf den Startbildschirm.`}</b> ${weg === 'iphone' ? T`Tippe im Browser auf Teilen, dann auf "Zum Home-Bildschirm". Melde dich danach dort an.` : T`Dann ist es einen Tipp entfernt.`}</p><div class="reihe">${weg === 'frage' ? `<button type="button" class="c on" data-einbauan>${T`Installieren`}</button>` : ''}<button type="button" class="c" data-einbauweg>${weg === 'frage' ? T`Jetzt nicht` : T`Verstanden`}</button></div></div>` : ''; };
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" ${Erinnern.istEintrag(x) ? 'data-mahn' : 'data-genommen'}="${E(x.id)}">${Erinnern.istEintrag(x) ? T`Eintragen` : x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
 const frische = () => Melden.frische(Erinnern.faellig(meta('erinnern'), log()).length > 0);
 const dran = id => Erinnern.faellig(meta('erinnern'), log()).find(x => x.id === id);
@@ -318,7 +325,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -626,7 +633,7 @@ const merkePeriode = (von, ende) => db.ergaenze('meta/perioden', Z.trage(periode
 /* ---------- Startseiten ---------- */
 const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
-let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; });
+let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
   S.da = false; S.tab = 'zeit'; merkTab(false); kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
@@ -1876,6 +1883,7 @@ addEventListener('click', async ev => {
     const auf = 'musteran' in d; if (musterOffen()) merkeMuster(musterNeu.stand); musterNeu = null; zeitstrahl();
     if (auf) { R = null; rueckBlatt('woche'); } else $('[data-neu]')?.focus({ preventScroll: true });
   }
+  else if ('einbauan' in d || 'einbauweg' in d) { merkeEinbau(); if ('einbauan' in d && einbau) { einbau.prompt(); einbau = null; } zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if (d.mittel) {
     const m = D.letzteMittel(log())[+d.mittel], an = m && !mittelAn(m), { med: _, ...rest } = B.dazu || {};
