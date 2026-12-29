@@ -201,6 +201,7 @@ test('Frei erzählt: Was in keinen Eintrag passt, kommt wörtlich als Rest zurü
   assert.equal(await rest('Um 8 Uhr Nudeln gegessen, um 10 Uhr Arzttermin', 'Essen | Nudeln | - | um 8 Uhr | Nudeln gegessen'), 'Um 10 Uhr Arzttermin');
   assert.equal(await rest('Gut geschlafen.\nWar im Kino', '-'), 'Gut geschlafen.\nWar im Kino');
   assert.equal(await rest('Mild headache and I slept badly because of the neighbours', 'Body | Headache | mild | - | Mild headache', 'en'), 'And I slept badly because of the neighbours');
+  assert.equal(await rest('gut geschlafen,', '-'), 'Gut geschlafen', 'auch ohne Einträge in derselben Form');
   for (const t of ['Heute um 12 Uhr', 'Also hallo']) assert.equal(await rest(t, '-'), '', 'ohne Inhalt keine Notiz');
   // Verneintes behält seinen Tag und zählt nicht als eingetragen, nur weil das Wort schon vorkam
   for (const t of ['Heute keine Kopfschmerzen', 'Heute ohne Kopfschmerzen', 'Heute hatte ich keine Kopfschmerzen']) assert.equal(await rest('Gestern Kopfschmerzen. ' + t, 'Körper | Kopfschmerzen | - | gestern | Gestern Kopfschmerzen'), t);

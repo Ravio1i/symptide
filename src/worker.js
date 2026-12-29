@@ -260,8 +260,8 @@ const FREI_FUELL = new RegExp('^(?:' + [
   'heute|gestern|vorgestern|jetzt|gerade|eben|vorhin|aktuell|inzwischen|früh|morgens?|vormittags?|mittags?|nachmittags?|abends?|nachts?|nacht|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|uhr|halb|viertel|dreiviertel|kurz|stunden?|minuten?|tage?n?|später|zeit|frühstück|mittagessen|abendessen|abendbrot|essen',
   'eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|mg|ml|g|tabletten?|typ'].join('|') + ')$', 'u');
 function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
-  const leer = w => /^[\d:]*$/.test(w) || fuell.test(w);
-  if (!l.length) return glatt(text).split(' ').every(leer) ? '' : text.trim(); // gar nichts zum Eintragen: alles, was etwas sagt
+  const leer = w => /^[\d:]*$/.test(w) || fuell.test(w), satz = x => (x = x.trim().replace(/[,;]$/, '')) && x[0].toUpperCase() + x.slice(1);
+  if (!l.length) return glatt(text).split(' ').every(leer) ? '' : satz(text); // gar nichts zum Eintragen: alles, was etwas sagt
   const gesagt = new Set(glatt([...zeiten, ...l.flatMap(x => x.kind === 'offen' ? [] : [x.name, x.dose, ...(x.belegt || []), ...(x.teile || [])])].filter(Boolean).join(' ')).trim().split(' '));
   const gleich = w => [...gesagt].some(v => aehnlich(w, v)), stellen = l.filter(x => x.kind !== 'offen' && x.pos >= 0), offen = l.filter(x => x.kind === 'offen');
   let von = 0, pos = 0; const teile = [];
@@ -276,7 +276,7 @@ function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
   // „Heute hatte ich“ vor „keine Kopfschmerzen“ sagt, wann. Nachbarn bleiben zusammen, mit den Satzzeichen dazwischen
   for (let i = teile.length - 1; i--;) if (teile[i].leer && teile[i + 1].da_ && !/[.!?]\s*$/.test(text.slice(teile[i].von, teile[i].bis))) teile[i].da_ = true;
   const lauf = []; teile.forEach((x, i) => { if (x.da_) i && teile[i - 1].da_ ? lauf.at(-1).bis = x.bis : lauf.push({ ...x }); });
-  return lauf.map(x => text.slice(x.von, x.bis).trim().replace(/[,;]$/, '')).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join('\n');
+  return lauf.map(x => satz(text.slice(x.von, x.bis))).filter(Boolean).join('\n');
 }
 // Alles, was an der deutschen Sprache hängt. EN.FREI in englisch.js hat dieselben Felder
 const FREI = {

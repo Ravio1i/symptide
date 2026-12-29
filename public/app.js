@@ -1087,8 +1087,9 @@ const wortDazu = () => {
   if (s === 'hoert') return `<span class="cap hoerzu"><i aria-hidden="true"></i>${T`Ich höre zu. Loslassen oder nochmal tippen, wenn du fertig bist.`}</span><button type="button" class="link" data-worttonweg>${T`Verwerfen`}</button>`;
   const laeuft = { oeffnet: T`Einen Moment …`, schreibt: T`Schreibe mit …`, laeuft: T`Fülle aus …` }[s]; if (laeuft) return cap(laeuft);
   const m = { nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, voll: T`Die Notiz ist voll. Dieser Rest passt nicht mehr hinein, kürze ihn oder die Notiz.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
-  return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>` : m ? cap(m)
-    : s === 'gefuellt' ? `${cap(B.notiert ? (n => B.nurNotiz ? T`Als Notiz übernommen: „${n}“` : T`Unten ausgefüllt. Der Rest steht in der Notiz: „${n}“`)(E(anfang_(B.notiert)) + (B.notiert.length > 120 ? ' …' : '')) : T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`)}<button type="button" class="link" data-wortweg>${T`Text ändern`}</button>` : '';
+  const zurueck = `<button type="button" class="link" data-wortweg>${T`Text ändern`}</button>`; // auch wenn ein Rest im Feld blieb: Unten ist schon ausgefüllt
+  return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>${s === 'voll' && B.vorher ? zurueck : ''}` : m ? cap(m)
+    : s === 'gefuellt' ? `${cap(B.notiert ? (n => B.nurNotiz ? T`Als Notiz übernommen: „${n}“` : T`Unten ausgefüllt. Der Rest steht in der Notiz: „${n}“`)(E(anfang_(B.notiert)) + (B.notiert.length > 120 ? ' …' : '')) : T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`)}${zurueck}` : '';
 };
 const zeigeWort = () => {
   const x = $('#wortdazu'), f = blatt.querySelector('[name=wort]'), k = $('[data-wortton]'), an = B.wstand === 'hoert';
