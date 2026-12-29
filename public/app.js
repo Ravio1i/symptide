@@ -84,7 +84,13 @@ const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side =
 
 // Breite Fenster: Die Wellen reichen von Rand zu Rand, ihre Berge bleiben so breit wie am Handy
 const breite = () => innerWidth > 520 ? (innerWidth + 80) / 520 : 1; // 40 Pixel Überstand je Seite, wie in app.css
-function meer() { const mal = Math.max(1, Math.round(innerWidth / 520)), m = $('#meer'); m.innerHTML = Wellen.meer(mal); m.style.setProperty('--mal', mal); }
+// Das Meer folgt dem Mond, wie am Strand: bei Neumond und Vollmond höher, bei Halbmond flacher. Die Wellen der Tage bleiben davon frei, ihre Höhe zeigt den Aufruhr
+let meerJetzt = '';
+function meer() {
+  const mal = Math.max(1, Math.round(innerWidth / 520)), m = $('#meer'), f = S.da && meta('start').gezeiten !== false ? Math.round(Mond.flut(Mond.alter(Date.now())) * 50) / 50 : null, neu = mal + '|' + f;
+  if (neu === meerJetzt) return; meerJetzt = neu;
+  m.innerHTML = Wellen.meer(mal, f === null ? 1 : .4 + 1.4 * f); m.style.setProperty('--mal', mal); m.style.setProperty('--flut', f === null ? '0px' : Math.round(60 * f - 26) + 'px');
+}
 meer();
 let wellenBreite = breite(), breiter;
 addEventListener('resize', () => { clearTimeout(breiter); breiter = setTimeout(() => { if (breite() === wellenBreite) return; wellenBreite = breite(); meer(); if ($('#strahl')) zeitstrahl(); }, 200); });
@@ -113,8 +119,9 @@ function toast(text, knopf, tun) {
   requestAnimationFrame(() => t.classList.add('da')); clearTimeout(toastWeg); toastWeg = setTimeout(() => t.classList.remove('da'), knopf ? 6000 : 3000);
 }
 
-// Eigene Bubble oben rechts, in Timeline und Kalender an derselben Stelle. Der Name kommt erst mit dem ersten Abgleich
-const ichInnen = () => { const n = (db.ich().name || '').trim(); return n ? E([...n][0].toUpperCase()) : icon('konto'); };
+// Eigene Bubble oben rechts, in Timeline und Kalender an derselben Stelle
+// Darin der Mond, wie er heute am Himmel steht. Kurz antippen öffnet das Profil, lange drücken die Mondphasen
+const ichInnen = () => Mond.bild(Mond.alter(Date.now()));
 // Glas mit Lichtbrechung. Einen SVG-Filter auf den Hintergrund wendet nur Chromium an, erkennbar an userAgentData. Alle anderen zeigen Unschärfe
 (function glas() {
   if (!navigator.userAgentData) return;
@@ -768,6 +775,7 @@ function male() {
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; pruefeMuster(); }
   if (S.will || !db.lokal() && db.ich().einwilligung === false) return einwilligung();
+  meer();
   if ($('#einwilligung')) app.innerHTML = '';
   if (verbinde()) return verbindeSeite();
   if ($('#verbinden')) app.innerHTML = '';
@@ -1898,7 +1906,19 @@ async function nachKauf(nr = kNr) {
 }
 // Bezahlen dauert oft länger, als der Privatmodus offen bleibt. Dann geht es nach dem Entsperren weiter
 function ausKauf() { if (!S.gekauft || !S.da || db.lokal() || Schloss.zu()) return; const nr = S.gekauft; S.gekauft = ''; nachKauf(nr); }
-function kontoBlatt(seite = '') {
+// Mondphasen: heute, die nächsten Termine und vier Wochen im Bild. Nur aus dem Datum gerechnet, ohne Bezug zu Einträgen oder Zyklus
+const nullUhr = t => Z.datum(t).setHours(0, 0, 0, 0), mondTag = t => Mond.name(nullUhr(t), nullUhr(Z.plus(t, 1))); // Z.datum meint 12 Uhr mittags
+function mondSeite(vorn) {
+  const wt = fmt({ weekday: 'short' }), h = heute(), ab = nullUhr(h), a = Mond.alter(Date.now());
+  const termine = Mond.HAUPT.map(([z, n]) => ({ z, n, t: Z.tag(new Date(Mond.naechste(z, ab))) })).sort((x, y) => x.t < y.t ? -1 : 1);
+  oeffne(T`Mondphasen`, '', `<div class="mheute">${Mond.bild(a)}<div><p class="h2">${T(mondTag(h))}</p><p class="cap">${T`Heute zu ${Math.round(Mond.hell(a) * 100)} % beleuchtet`}</p></div></div>
+  <section class="kat"><h3 class="lab">${T`Als Nächstes`}</h3><ul class="card block mtermine">${termine.map(x => `<li>${Mond.bild(x.z, false)}<span class="name">${T(x.n)}</span><span class="num">${x.t === h ? T`Heute` : kurz(Z.datum(x.t))}</span></li>`).join('')}</ul></section>
+  <section class="kat"><h3 class="lab">${T`Die nächsten vier Wochen`}</h3><ul class="mwochen">${Array.from({ length: 28 }, (_, i) => { const t = Z.plus(h, i); return `<li${i ? '' : ' class="heute"'}><span class="vh">${lang(Z.datum(t))}, ${T(mondTag(t))}</span><span class="cap" aria-hidden="true">${wt(Z.datum(t)).replace('.', '')}</span>${Mond.bild(Mond.alter(+Z.datum(t)), false)}<b aria-hidden="true">${+t.slice(8)}</b></li>`; }).join('')}</ul></section>
+  <p class="cap">${meta('start').gezeiten === false ? '' : T`Bei Neumond und Vollmond steigt das Meer in der Timeline, bei Halbmond wird es flacher. Abschalten kannst du das in den Einstellungen unter Darstellung.` + ' '}${T`Der Mond ist nur aus dem Datum berechnet und hat nichts mit deinen Einträgen oder deinem Zyklus zu tun.`}</p>`, '', vorn);
+}
+// Um Mitternacht rückt die offene Seite einen Tag weiter
+function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
+function kontoBlatt(seite = '', direkt = false) {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
   if (seite === 'mail') {
@@ -1927,6 +1947,7 @@ function kontoBlatt(seite = '') {
     oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, block([...ANDERE, 'krank'].map(k => schalter(`data-aus="${k}"`, k === 'krank' ? T`Krankheit` : T(TITEL[k]), aus[k] !== true)).join('')))}${teil(T`Körper`, bubbles('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, bubbles('g'))}<p class="cap">${T`Hell heißt: steht zur Auswahl. Tippe zum Umschalten.`}${eigene('k').length + eigene('g').length ? ' ' + T`Eigene lange drücken, um sie zu löschen.` : ''}</p>`, '', zurueck);
     $('.binnen').scrollTop = pos; return;
   }
+  if (seite === 'mond') return mondSeite(direkt ? schliessen : zurueck);
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
     return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, E(mittel(x)), `<span class="num">${E(Wann.text(x))}</span>`, 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${meldeTeil(l)}`, '', zurueck);
@@ -1948,7 +1969,7 @@ function kontoBlatt(seite = '') {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, db.lokal() ? '' : (db.ich().unslip || !mitUnslip() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + (db.ich().unslipSeit ? ez('data-trenneapp="unslip"', T`Unslip trennen`, T`Verbunden seit ${premTag(db.ich().unslipSeit)}`) : ''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -2015,6 +2036,7 @@ addEventListener('click', async ev => {
   else if (d.fessen) { const { worte, ...x } = B.liste[d.fessen]; B.liste[d.fessen] = { ...x, kind: 'essen', teile: [] }; zeigeFrei(); $(`[name=fwas${d.fessen}]`)?.focus(); }
   // Einschalten führt über die Erklärung, wohin das Gesagte geht
   else if ('freium' in d) { if (freiAn()) { db.ergaenze('meta/ki', { frei: false, ton: false }); k.setAttribute('aria-checked', false); } else freiStart(true); }
+  else if ('gezeiten' in d) { const an = meta('start').gezeiten === false; db.ergaenze('meta/start', { gezeiten: an }); k.setAttribute('aria-checked', an); }
   else if ('mond' in d) { const an = meta('start').mond === false; db.ergaenze('meta/start', { mond: an }); k.setAttribute('aria-checked', an); }
   // Einschalten führt über die Erklärung, was es schützt und was nicht
   else if ('privat' in d) { if (Schloss.an()) { Schloss.aus(); k.setAttribute('aria-checked', false); } else { kontoBlatt('privat'); $('#titel').focus(); } }
@@ -2213,6 +2235,13 @@ app.addEventListener('pointerdown', ev => {
   start = [ev.clientX, ev.clientY]; e.classList.add('halt');
   halten = setTimeout(() => { lief = true; navigator.vibrate?.(12); e.classList.remove('halt'); bearbeite(e.dataset.e); }, 480);
 });
+// Langer Druck auf den Mond oben rechts zeigt die Mondphasen. Derselbe Weg steht in den Einstellungen unter Darstellung, ohne langes Drücken
+app.addEventListener('pointerdown', ev => {
+  const e = ev.target.closest('.ich'); if (!e || ev.button) return;
+  start = [ev.clientX, ev.clientY]; e.classList.add('halt');
+  halten = setTimeout(() => { lief = true; navigator.vibrate?.(12); los_(); kontoBlatt('mond', true); }, 480);
+});
+app.addEventListener('contextmenu', ev => { if (ev.target.closest('.ich')) ev.preventDefault(); });
 // Langer Druck auf ein eigenes Symptom fragt nach, ob es aus der Auswahl soll. Einträge im Zeitstrahl bleiben
 blatt.addEventListener('pointerdown', ev => {
   const e = ev.target.closest('[data-eig]'); lief = false; if (!e || ev.button) return;
@@ -2284,7 +2313,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 let minute = '', tagJetzt = heute();
 setInterval(() => {
   const jetzt = uhr(new Date()); if (jetzt === minute || document.hidden) return; minute = jetzt;
-  if (tagJetzt !== heute()) { tagJetzt = heute(); return male(); }
+  if (S.da) { meer(); document.querySelectorAll('.ich').forEach(x => { x.innerHTML = ichInnen(); }); }
+  if (tagJetzt !== heute()) { tagJetzt = heute(); mondNeu(); return male(); }
   if (!S.da || S.tab !== 'zeit' || !$('#jetzt')) return;
   $('#jetzt').textContent = T`Jetzt` + ' · ' + jetzt;
   const l = log().findLast(e => new Date(e.t) <= Date.now()), p = l ? (Date.now() - new Date(l.t)) / 6e4 : 0;

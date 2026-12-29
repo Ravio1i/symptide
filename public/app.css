@@ -31,7 +31,7 @@ h1,h2,p{margin:0}
 @keyframes tw{from{opacity:1}to{opacity:.45}}
 
 /* Meer unter „Jetzt“, nur in der Timeline. Die Farbe ist die der Stimmung, wie der Schein */
-#meer{position:absolute;inset:auto 0 0;height:calc(158px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+#meer{position:absolute;inset:auto 0 0;height:calc(158px + var(--flut,0px) + env(safe-area-inset-bottom));opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
 body:has(#strahl) #meer{opacity:1;visibility:visible}
 .see{position:absolute;left:0;bottom:0;width:200%;min-width:1040px;height:100%;color:var(--glow);animation:rollen 26s linear infinite;will-change:transform}
 .see1{height:100%;opacity:.45;animation-duration:38s;animation-direction:reverse}
@@ -52,6 +52,12 @@ header .rechts,#phase{min-width:0}
 /* Glas: Phase und Nutzer oben. Der Grund ist so dicht, dass weiße Schrift auch über hellen Einträgen lesbar bleibt */
 .ich,#phase .tag{border:0;color:#fff;background:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.08)),color-mix(in srgb,var(--bg) var(--dicht,45%),transparent);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.24),inset 0 0 10px rgba(255,255,255,.06),0 6px 18px -6px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .ich{position:relative;width:44px;height:44px;flex:none;padding:0;border-radius:50%;display:grid;place-items:center;font-size:var(--t3);line-height:1;font-weight:600;transition:transform .15s}
+/* Der Mond darin, wie er heute steht. Dieselben Farben wie auf dem Startscreen */
+.mond{display:block;width:100%;height:100%}
+.mdunkel{fill:#2C2660}.mhell{fill:#E9E3FF}.mkrater{fill:#7060BA;fill-opacity:.32}.mrand{fill:none;stroke:#DCD5FF;stroke-opacity:.5;stroke-width:1}
+.ich{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.ich .mond{width:27px;height:27px;filter:drop-shadow(0 0 5px rgba(179,166,255,.55));pointer-events:none}
+.ich.halt{transform:scale(.93)}
 /* Lichtbrechung am Rand, nur wo der Browser sie kann (glas() in app.js). Sonst bleibt die Unschärfe */
 .bricht header .ich{-webkit-backdrop-filter:url(#linse);backdrop-filter:url(#linse)}
 @media (max-width:359px){#phase .tag{padding:3px 10px}}
@@ -732,3 +738,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .tag.kra{border-color:rgba(255,255,255,.4)}
 .krpick{padding:10px 0 14px}
 #wliste .hinweis{padding-bottom:12px}
+/* Mondphasen */
+.mheute{display:flex;align-items:center;gap:20px;padding:4px 4px 0}.mheute .mond{width:92px;height:92px;flex:none;filter:drop-shadow(0 0 14px rgba(179,166,255,.45))}.mheute p{margin:0}
+.mtermine{list-style:none;margin:0;padding-top:0;padding-bottom:0}.mtermine li{display:flex;align-items:center;gap:12px;min-height:48px;color:#fff;font-size:var(--t3)}.mtermine .mond{width:22px;height:22px;flex:none}.mtermine .name{flex:1;min-width:0}
+.mwochen{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:14px 4px}.mwochen li{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 0;border-radius:14px}.mwochen .mond{width:26px;height:26px}.mwochen b{font-size:var(--t2);font-weight:600;color:#fff}.mwochen .heute{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--rand)}

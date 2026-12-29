@@ -44,7 +44,8 @@ globalThis.Wellen = (() => {
       return `<svg class="folge" viewBox="0 0 350 ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="350" y1="0" y2="0">${stufen}</linearGradient></defs><path d="${flaeche}" fill="url(#${id})" fill-opacity=".3"/><path d="${kamm}" fill="none" stroke="url(#${id})" stroke-width="1.75" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
     },
     // Drei Lagen. Jede wiederholt sich nach der halben Breite, damit das Rollen nahtlos ist. mal: so oft passt das Muster in ein breites Fenster
-    meer: (mal = 1) => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => 14 + h * Math.sin(x * 4 * Math.PI * n * mal + v), 800 * mal, 48 * mal), 800 * mal, 200, ` class="see see${i + 1}"`)).join(''),
+    // kraft: wie hoch die Wellen gehen, 1 ist normal (Springflut und Nippflut, siehe mond.js)
+    meer: (mal = 1, kraft = 1) => [[9, 0, 1], [7, 2, 2], [6, 4, 1]].map(([h, v, n], i) => svg(linie(x => Math.max(14, 9 * kraft + 2) + h * kraft * Math.sin(x * 4 * Math.PI * n * mal + v), 800 * mal, 48 * mal), 800 * mal, 200, ` class="see see${i + 1}"`)).join(''),
     // Karte für die Lichtbrechung der Glaslinse, n mal n Bildpunkte: Rot und Grün sagen, wie weit das Bild dahinter nach innen rückt.
     // 128 heißt gar nicht. In der Mitte ist das Glas klar, erst zum Rand hin bricht es
     linse(n) {
