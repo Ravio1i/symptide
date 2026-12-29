@@ -12,7 +12,7 @@ const mitJahr = o => { const ohne = fmt(o), mit = fmt({ ...o, year: 'numeric' })
 const kurz = mitJahr({ weekday: 'short', day: 'numeric', month: 'short' }), langOhne = fmt({ day: 'numeric', month: 'long' }), lang = mitJahr({ day: 'numeric', month: 'long' }), knapp = mitJahr({ day: 'numeric', month: 'short' });
 const vonBis = (a, b) => (a.slice(0, 4) === b.slice(0, 4) ? langOhne : lang)(Z.datum(a)) + ' ' + T`bis` + ' ' + lang(Z.datum(b));
 const I = {
-  plus: '<path d="M12 5v14M5 12h14"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>', ab: '<path d="M12 5v14M6 13l6 6 6-6"/>', li: '<path d="M15 5l-7 7 7 7"/>', re: '<path d="M9 5l7 7-7 7"/>',
+  achtung: '<path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.01"/>', plus: '<path d="M12 5v14M5 12h14"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>', ab: '<path d="M12 5v14M6 13l6 6 6-6"/>', li: '<path d="M15 5l-7 7 7 7"/>', re: '<path d="M9 5l7 7-7 7"/>',
   stift: '<path d="M4 20l1-4.5L16.3 4.2a1.9 1.9 0 0 1 2.7 0l.8.8a1.9 1.9 0 0 1 0 2.7L8.5 19 4 20zM14.5 6l3.5 3.5"/>',
   konto: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20c.8-3.8 3.6-5.6 7.2-5.6s6.4 1.8 7.2 5.6"/>',
   med: '<rect x="2.5" y="7.5" width="19" height="9" rx="4.5" transform="rotate(-35 12 12)"/><path d="M12 7.5v9" transform="rotate(-35 12 12)"/>',
@@ -1641,7 +1641,8 @@ function premiumBlatt(grund = '', f) { kGrund = grund; kPrem = null; kontoBlatt(
 function premiumSeite(zurueck) {
   const x = kPrem, v = x?.vertrag, P2 = globalThis.Bedingungen;
   const g = ki()?.grenzen;
-  const was = (kGrund && uebrig(kGrund) < 1 ? `<div class="card infos"><b>${ausSatz(kGrund)}</b><span class="cap">${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>` : '')
+  const was = (x?.gescheitert ? `<div class="card infos fehl" role="alert"><b>${icon('achtung')}${T`Die Zahlung hat nicht geklappt`}</b><span class="cap">${T`Es wurde nichts abgebucht. Du kannst es gleich nochmal versuchen, auch mit einer anderen Karte.`}</span></div>` : '')
+    + (kGrund && uebrig(kGrund) < 1 ? `<div class="card infos"><b>${ausSatz(kGrund)}</b><span class="cap">${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>` : '')
     + `<p class="body">${T`Mit Premium nutzt du die KI ohne die Grenzen je Tag und Woche: frei erzählen, Empfehlungen im Rückblick und Mahlzeiten trennen.`} ${T`Alles andere ist für alle kostenlos, auch der Rückblick selbst, Zusammenhänge und Warnhinweise.`}</p>${g ? `<p class="cap">${T`Gegen Missbrauch gelten für alle höchstens ${g.alles} Anfragen am Tag.`}</p>` : ''}`;
   const zeile = (name, k, wann) => `<li><b>${name}</b><span class="num">${T`noch ${uebrig(k)} von ${g[k]}`}</span><span class="cap">${wann}</span></li>`;
   const stufe = ki()?.stufe === 'test' ? `<div class="card infos"><b>${ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`}</b><span class="cap">${T`Bis dahin sind alle KI-Funktionen frei. Danach geht es mit kleinen Mengen weiter. Du musst nichts kündigen und zahlst nichts.`}</span></div>`
@@ -1651,8 +1652,7 @@ function premiumSeite(zurueck) {
   const einloesen = ki() && !(x?.frei && !x.frei.bis) ? `<details class="card kian"${kGeschenk ? ' open' : ''}><summary>${T`Geschenkcode einlösen`}</summary><div class="gr"><input class="card feld" name="geschenk" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${T`Geschenkcode`}" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button type="button" class="btn2" data-einloesen>${T`Einlösen`}</button></div></details>` : '';
   const wahl = () => `<fieldset class="gr"><legend class="vh">${T`Laufzeit`}</legend>${['jahr', 'monat'].map(p => `<label class="card plan"><input type="radio" name="plan" value="${p}"${(W?.plan || 'jahr') === p ? ' checked' : ''}><span><b>${E(P2.preis(p, x.preise, enJetzt()))}</b><span class="cap">${P2.kurz(p, enJetzt())}</span></span></label>`).join('')}</fieldset>`;
   const innen = !x ? `<p class="cap" role="status">${T`Lade …`}</p>` : x.fehler ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Versuch es gleich nochmal.`}</p>`
-    : (x.gescheitert ? `<div class="card infos" role="status"><b>${T`Die Zahlung hat nicht geklappt`}</b><span class="cap">${T`Es wurde nichts abgebucht. Du kannst es gleich nochmal versuchen, auch mit einer anderen Karte.`}</span></div>` : '')
-    + (x.frei ? frei(x.frei) : v ? '' : stufe)
+    : (x.frei ? frei(x.frei) : v ? '' : stufe)
     + (x.wartet && !v ? `<div class="card infos"><b>${T`Zahlung noch nicht bestätigt`}</b><span class="cap">${T`Hast du bezahlt, dauert es manchmal einen Moment. Hast du abgebrochen, wurde nichts abgebucht.`}</span><div class="reihe"><button type="button" class="c" data-nachsehen>${T`Nachsehen`}</button></div></div>` : '')
     + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '')
     + (x.kaufbar ? wahl() : '') + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
