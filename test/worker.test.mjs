@@ -105,7 +105,7 @@ test('Frei sprechen: erst nach eigenem Einschalten, nur Belegtes, nichts Vernein
   sagt('-');
   assert.equal((await frag('Kopfschmerzen')).st, 403);
   await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, { s });
-  assert.deepEqual((await frag('Kopfschmerzen')).o, { eintraege: [] });
+  assert.deepEqual((await frag('Kopfschmerzen')).o, { eintraege: [], rest: 'Kopfschmerzen' });
 
   sagt("Körper | Kopfschmerzen | leicht | - | Kopfschmerzen leicht\nEssen | ? | - | - | hab das gesessen\nStimmung | Gut | - | - | mir geht's gut");
   assert.deepEqual((await frag('ich habe Kopfschmerzen leicht und hab das gesessen mir geht’s gut')).o.eintraege, [
@@ -183,6 +183,24 @@ test('Frei getippt: Stichworte und Tippfehler, auch wenn das Modell im Zitat ric
   assert.deepEqual(await frei('keine Kopfschmerzne', 'Körper | Kopfschmerzen | - | - | meine Kopfschmerzen'), []);
   mistral(env, () => 'Nudeln\nTomatensoße\nReis'); assert.deepEqual((await ruf('POST /mahlzeit', { text: 'Nduelm mit Tomatensosse' }, { s })).o.teile, ['Tomatensoße']);
   mistral(env, () => 'Nudeln\nReis'); assert.deepEqual((await ruf('POST /mahlzeit', { text: 'heute Nudlen' }, { s })).o.teile, ['Nudeln']);
+});
+test('Frei erzählt: Was in keinen Eintrag passt, kommt wörtlich als Rest zurück', async () => {
+  const s = await rein('zweite'), rest = async (text, antwort, sprache = 'de') => { mistral(env, () => antwort); return (await ruf('POST /frei', { text, sprache }, { s })).o.rest; };
+  await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, { s });
+  const kopf = 'Körper | Kopfschmerzen | - | - | Kopfschmerzen', nudeln = 'Essen | Nudeln | - | - | Nudeln gegessen';
+  assert.equal(await rest('Kopfschmerzen, Nudeln gegessen. Heute war ein langer Tag, Streit bei der Arbeit, aber abends schön spazieren.', kopf + '\n' + nudeln), 'Heute war ein langer Tag, Streit bei der Arbeit, aber abends schön spazieren.');
+  // Füllwörter, Zeiten und was das Modell eingetragen, aber nicht zitiert hat, sind kein Rest
+  assert.equal(await rest('Also ich hatte heute morgen ein bisschen Kopfschmerzen und hab um 12 Uhr Nudeln gegessen', kopf + '\n' + nudeln), '');
+  assert.equal(await rest('Nudeln, Salat und Cola zum Mittagessen', 'Essen | Nudeln, Salat, Cola | - | zum Mittagessen | Nudeln'), '');
+  assert.equal(await rest('Kuhcen', 'Essen | Kuchen | - | - | Kuchen'), '');
+  // Der Zusammenhang bleibt lesbar, Geplantes und Verneintes geht nicht verloren
+  assert.equal(await rest('Kopfschmerzen beim Sport', kopf), 'Kopfschmerzen beim Sport');
+  assert.equal(await rest('heute Nudeln gegessen, morgen will ich wieder Nudeln kochen', nudeln), 'Morgen will ich wieder Nudeln kochen');
+  assert.equal(await rest('Nudeln gegessen kein Kopfweh mehr', nudeln), 'Kein Kopfweh mehr');
+  // Eine Uhrzeit ohne passenden Eintrag, und ein Text ganz ohne Einträge
+  assert.equal(await rest('Um 8 Uhr Nudeln gegessen, um 10 Uhr Arzttermin', 'Essen | Nudeln | - | um 8 Uhr | Nudeln gegessen'), 'Um 10 Uhr Arzttermin');
+  assert.equal(await rest('Gut geschlafen.\nWar im Kino', '-'), 'Gut geschlafen.\nWar im Kino');
+  assert.equal(await rest('Mild headache and I slept badly because of the neighbours', 'Body | Headache | mild | - | Mild headache', 'en'), 'I slept badly because of the neighbours');
 });
 test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () => {
   const s = await rein('zweite'), key = 'k'.repeat(43), sende = (body, k = key, origin = '') => ruf('POST /unslip', body, { authorization: 'Bearer ' + k, origin });

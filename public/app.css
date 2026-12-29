@@ -626,7 +626,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #wortdazu{display:flex;align-items:center;justify-content:space-between;gap:10px;outline:none}#wortdazu:empty,#freiliste:empty{display:none}
 #wortdazu .cap{flex:1}#wortdazu button{flex:none}#wortdazu .c svg{width:15px;height:15px;margin:0 -3px 0 5px}
 /* Was der Text gerade ausgefüllt hat, leuchtet einmal auf */
-.gefuellt :is(.stimmen .on .ge,.c.on,.kacheln .on),.gefuellt~.bfuss .posten{animation:gefuellt 1.2s ease-out}
+.gefuellt :is(.stimmen .on .ge,.c.on,.kacheln .on,.nkarte),.gefuellt~.bfuss .posten{animation:gefuellt 1.2s ease-out}
 @keyframes gefuellt{0%,35%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 0 0 14px transparent}}
 .stimmen .ge{border-radius:50%}
 @media (prefers-reduced-motion:reduce){.gefuellt *{animation:none!important}}
