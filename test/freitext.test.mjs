@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import '../public/gesagt.js';
 const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), zeile = re => js.match(re)[0];
 const T = s => s[0], E = s => s ?? '', hat = zeile(/const hatWort = .*/);
-const feld = (B, { an = true, rest = 1, lokal = false } = {}) => new Function('B', 'T', 'E', 'db', 'freiAn', 'uebrig', 'icon', 'ausSatz', 'genugSatz', hat + js.match(/const wortFeld = [\s\S]*?(?=const zeigeWort)/)[0] + 'return wortFeld();')(B, T, E, { lokal: () => lokal }, () => an, () => rest, () => '', () => 'grenze', () => 'genug');
+const feld = (B, { an = true, rest = 1, lokal = false, ton = true } = {}) => new Function('B', 'T', 'E', 'db', 'freiAn', 'uebrig', 'icon', 'ausSatz', 'genugSatz', 'kannTon', hat + js.match(/const nimmtAuf = [\s\S]*?(?=const zeigeWort)/)[0] + 'return wortFeld();')(B, T, E, { lokal: () => lokal }, () => an, () => rest, () => '', () => 'grenze', () => 'genug', ton);
 
 test('Textfeld im Eintragen-Blatt: tippen geht erst nach der Zustimmung und solange für heute etwas übrig ist', () => {
   assert.match(feld({}), /<textarea[^>]* name="wort"/);
@@ -12,7 +12,7 @@ test('Textfeld im Eintragen-Blatt: tippen geht erst nach der Zustimmung und sola
   assert.match(feld({ wort: 'schon getippt' }, { rest: 0 }), /<textarea[^>]*>schon getippt</, 'Getipptes verschwindet nicht');
 });
 test('Das Feld sagt schon leer, dass es unten ausfüllt, und der Knopf dafür steht direkt daran', () => {
-  assert.match(feld({}), /<label[^>]*>Schreib los, unten wird es ausgefüllt</); assert.doesNotMatch(feld({}), /data-fuell/);
+  assert.match(feld({}), /<label[^>]*>Schreib oder sprich, unten wird es ausgefüllt</); assert.match(feld({}, { ton: false }), /<label[^>]*>Schreib los, unten wird es ausgefüllt</); assert.doesNotMatch(feld({}), /data-fuell/);
   assert.match(feld({ wort: 'Test' }), /data-fuell>/); assert.doesNotMatch(feld({ wort: 'Test', wstand: 'laeuft' }), /data-fuell/);
   assert.match(feld({ wort: '', wstand: 'gefuellt' }), /Unten ausgefüllt[^<]*<[^>]*><button[^>]* data-wortweg>/);
 });
@@ -47,4 +47,13 @@ test('Zurück und Schließen behalten Text, Zeit und was sonst schon angetippt w
 });
 test('Die Frage nach der Zustimmung bekommt den Fokus, auch wenn das Blatt schon offen war', () => {
   assert.match(js, /if \(!freiAn\(\)\) \{ oeffne\(T`Einfach erzählen`[^\n]*if \(typeof fokus === 'string'\) \$\('#titel'\)\.focus\(\); return; \}/);
+});
+test('Das Mikrofon am Feld braucht dieselbe Zustimmung und denselben Rest wie das Tippen', () => {
+  assert.match(feld({}), /data-wortton /); assert.doesNotMatch(feld({}, { ton: false }), /wortton/);
+  for (const x of [{ an: false }, { rest: 0 }]) { assert.match(feld({}, x), /data-wort="ton"/); assert.doesNotMatch(feld({}, x), /data-wortton/); }
+  assert.match(feld({ wstand: 'hoert' }), /readonly[\s\S]*Aufnahme beenden[\s\S]*data-worttonweg/, 'beim Zuhören lässt es sich beenden und verwerfen');
+});
+test('Die Gesichter stehen über dem Feld, „Wie gestern“ darunter, und ein selbst angetipptes Gesicht bleibt', () => {
+  assert.match(js, /return stimmReihe\(true\) \+ wortFeld\(\) \+ [^\n]*wieGestern\(\)\) \+/);
+  assert.match(js, /if \(v\.stim && !b\.stimFest\) b\.stim = v\.stim;/); assert.match(js, /B\.stimFest = !!B\.stim;/); assert.match(js, /B\.stim \|\|= g\.stim;/);
 });

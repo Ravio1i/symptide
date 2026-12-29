@@ -619,6 +619,9 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 /* Lostippen ganz oben: eine Zeile, die mit dem Text wächst. Als Knopf sieht sie gleich aus */
 .wort{flex:none}.wort .feld{height:auto;min-height:48px;max-height:132px;padding:11px 14px;line-height:1.45;field-sizing:content;text-align:left}
 .wort button.feld{color:var(--mute);cursor:pointer}.wort .feld:focus-visible{outline-offset:-1px}
+.wortzeile{position:relative}.wortzeile:has(.wortton) .feld{padding-right:54px}
+.wortton{position:absolute;right:2px;bottom:2px;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ac);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wortton.an{background:#fff;color:var(--bg)}
 #wortdazu{display:flex;align-items:center;justify-content:space-between;gap:10px;outline:none}#wortdazu:empty,#freiliste:empty{display:none}
 #wortdazu .cap{flex:1}#wortdazu button{flex:none}#wortdazu .c svg{width:15px;height:15px;margin:0 -3px 0 5px}
 /* Was der Text gerade ausgefüllt hat, leuchtet einmal auf */

@@ -819,7 +819,7 @@ function oeffne(titel, rechts, innen, fuss, vorn = '') {
   else if (war && war !== name()) { $('.binnen').classList.add(rueckwaerts ? 'zurueckrein' : 'rein'); $('#titel').focus({ preventScroll: true }); }
 }
 const zu = () => { profil = false; if (blatt.open) blatt.close(); };
-blatt.addEventListener('close', () => { blattRaus(); setTimeout(() => { if (S.push) ausMitteilung(); pruefeMuster(); }); profil = false; kRoll = 0; nachfrage.close(); ohrZu(); const ton = B?.ton; if (B?.davor) B = davor(); const offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
+blatt.addEventListener('close', () => { blattRaus(); setTimeout(() => { if (S.push) ausMitteilung(); pruefeMuster(); }); profil = false; kRoll = 0; nachfrage.close(); ohrZu(); const ton = B?.ton; if (B?.mehr && !B.id && B.wstand !== 'laeuft') wortStopp(); if (B?.davor) B = davor(); const offen = B && (B.id || B.mahn?.med || B.mahn?.haken ? B.geaendert : B.mehr && hatInhalt()) ? B : null; if (offen && !offen.id && !offen.mahn) entwurf = { b: offen, seit: Date.now() }; B = null; if (ton && ton.state !== 'inactive') ton.stop(); document.body.append($('#toast')); B = null; if (S.da) (nachher && app.querySelector(nachher) || $('[data-neu]') || app.querySelector('button'))?.focus({ preventScroll: true }); const f = nachBlatt; nachBlatt = null; f?.(); if (offen) toast(offen.id ? T`Nicht gespeichert` : T`Nicht eingetragen`, T`Weiter ausfüllen`, () => { B = offen; zeigeBlatt(true); }); });
 
 const radio = (name, wert, an, text = wert, kl = 'c') => `<label class="${kl}"><input type="radio" name="${name}" value="${E(wert)}"${an ? ' checked' : ''}>${text}</label>`;
 const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend class="lab">${titel}</legend><div class="${kl}">${innen}</div></fieldset>`;
@@ -1018,7 +1018,7 @@ function packe() {
   B.dazu = voll() ? { ...rest, [B.kind]: felder() } : rest;
 }
 function wechsle(k, fokus = '#titel') {
-  const von = B.kind; liesRaeder(); B.dran = null; if (B.wstand === 'laeuft') B.wstand = ''; B.wlauf = null; packe(); lade(k); if (ohr) ohrZu(); if (k === 'notiz') B.her = von;
+  const von = B.kind; liesRaeder(); B.dran = null; wortStopp(); packe(); lade(k); if (ohr) ohrZu(); if (k === 'notiz') B.her = von;
   zeigeBlatt(true); blatt.querySelector(k === 'symptom' || von === 'notiz' ? `.binnen [data-art=${von}]` : fokus)?.focus({ preventScroll: true }); $('.binnen').classList.add(k === 'symptom' || von === 'notiz' ? 'zurueckrein' : 'rein');
   if (k === 'essen' && B.stand === 'laeuft') zerlege(0);
   if (k === 'notiz') { const f = $('#note'); f.setSelectionRange(f.value.length, f.value.length); }
@@ -1066,22 +1066,35 @@ const wieGestern = () => { const g = !B.id && !B.stim && !B.mehr.length && !Obje
 // Eigenes tippen: hinter „Alle“ je ein Knopf für Körper und Gefühl, auf der Startseite einer, der die Felder für beides öffnet
 const freiFeld = s => B.frei?.[s] ? mitOhr('frei-' + s, `<input class="card feld" name="frei-${s}" maxlength="60" value="${E(B.frei[s].name)}" placeholder="${s === 'k' ? T`Was spürst du im Körper?` : T`Was fühlst du?`}" aria-label="${s === 'k' ? T`Eigenes, Körper` : T`Eigenes, Gefühl`}">`) : `<button type="button" class="c" data-frei="${s}">${T`+ Eigenes`}</button>`;
 const eigenesStart = () => { const zu = ['k', 'g'].filter(s => !B.frei?.[s]); return ['k', 'g'].filter(s => B.frei?.[s]).map(freiFeld).join('') + (zu.length ? `<button type="button" class="c" data-frei="${zu.join('')}">${T`+ Eigenes`}</button>` : ''); };
-// Ganz oben gleich lostippen: B.wort geht denselben Weg wie das Gesprochene und füllt den Entwurf darunter aus (fuelle). Ohne Zustimmung oder wenn für heute nichts übrig ist,
-// steht statt des Feldes ein Knopf da, der das vorher erklärt. Liegen die Einträge nur auf dem Gerät, gibt es keine KI und kein Feld
-const wortFeld = () => db.lokal() || B.id || B.mahn ? '' : `<div class="gr wort"><label class="lab" for="wort">${T`Schreib los, unten wird es ausgefüllt`}</label>${hatWort() || B.wstand === 'gefuellt' || freiAn() && uebrig('erzaehlen') >= 1
-  ? `<textarea id="wort" class="card feld" name="wort" rows="1" maxlength="1500" enterkeyhint="go" placeholder="${B.wstand === 'gefuellt' ? T`Noch etwas?` : T`z. B. Kopfweh seit 14 Uhr, Nudeln`}">${E(B.wort)}</textarea><div id="wortdazu" tabindex="-1" aria-live="polite">${wortDazu()}</div>`
-  : `<button type="button" id="wort" class="card feld" data-wort>${T`z. B. Kopfweh seit 14 Uhr, Nudeln`}</button>`}</div>`;
+// Unter den Gesichtern gleich losschreiben oder sprechen: B.wort geht denselben Weg wie das Gesprochene und füllt den Entwurf darunter aus (fuelle).
+// Ohne Zustimmung oder wenn für heute nichts übrig ist, stehen dort Knöpfe, die das vorher erklären. Liegen die Einträge nur auf dem Gerät, gibt es keine KI und kein Feld
+const nimmtAuf = () => ['oeffnet', 'hoert', 'schreibt'].includes(B.wstand);
+const wortFeld = () => { if (db.lokal() || B.id || B.mahn) return '';
+  const auf = hatWort() || nimmtAuf() || B.wstand === 'gefuellt' || freiAn() && uebrig('erzaehlen') >= 1, leer = T`z. B. Kopfweh seit 14 Uhr`;
+  return `<div class="gr wort"><label class="lab" for="wort">${kannTon ? T`Schreib oder sprich, unten wird es ausgefüllt` : T`Schreib los, unten wird es ausgefüllt`}</label><div class="wortzeile">${auf
+    ? `<textarea id="wort" class="card feld" name="wort" rows="1" maxlength="1500" enterkeyhint="go"${nimmtAuf() ? ' readonly' : ''} placeholder="${B.wstand === 'gefuellt' ? T`Noch etwas?` : leer}">${E(B.wort)}</textarea>`
+    : `<button type="button" id="wort" class="card feld" data-wort>${leer}</button>`}${kannTon ? `<button type="button" class="wortton${B.wstand === 'hoert' ? ' an hoert' : ''}" ${auf ? 'data-wortton' : 'data-wort="ton"'} aria-label="${B.wstand === 'hoert' ? T`Aufnahme beenden` : T`Sprechen`}">${icon('mikro')}</button>` : ''}</div><div id="wortdazu" tabindex="-1" aria-live="polite">${wortDazu()}</div></div>`; };
 // Der Knopf steht direkt am Feld. Danach sagt die Zeile, dass unten etwas passiert ist
-const wortDazu = () => B.wstand === 'laeuft' ? `<span class="cap">${T`Fülle aus …`}</span>`
-  : hatWort() ? `<span class="cap">${{ nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[B.wstand] || ''}</span><button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>`
-  : B.wstand === 'gefuellt' ? `<span class="cap">${T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`}</span><button type="button" class="link" data-wortweg>${T`Text ändern`}</button>` : '';
-const zeigeWort = () => { const x = $('#wortdazu'); if (x) x.innerHTML = wortDazu(); stelleFuss(); };
+const wortDazu = () => {
+  const cap = s => `<span class="cap">${s}</span>`, s = B.wstand;
+  if (s === 'hoert') return `<span class="cap hoerzu"><i aria-hidden="true"></i>${T`Ich höre zu. Loslassen oder nochmal tippen, wenn du fertig bist.`}</span><button type="button" class="link" data-worttonweg>${T`Verwerfen`}</button>`;
+  const laeuft = { oeffnet: T`Einen Moment …`, schreibt: T`Schreibe mit …`, laeuft: T`Fülle aus …` }[s]; if (laeuft) return cap(laeuft);
+  const m = { nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
+  return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>` : m ? cap(m)
+    : s === 'gefuellt' ? `${cap(T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`)}<button type="button" class="link" data-wortweg>${T`Text ändern`}</button>` : '';
+};
+const zeigeWort = () => {
+  const x = $('#wortdazu'), f = blatt.querySelector('[name=wort]'), k = $('[data-wortton]'), an = B.wstand === 'hoert';
+  if (x) x.innerHTML = wortDazu(); if (f) { f.readOnly = nimmtAuf(); if (f.value !== (B.wort || '')) f.value = B.wort || ''; }
+  if (k) { k.classList.toggle('an', an); k.classList.toggle('hoert', an); k.setAttribute('aria-label', an ? T`Aufnahme beenden` : T`Sprechen`); }
+  stelleFuss();
+};
 // Was eine eigene Uhrzeit hat, noch eine Angabe braucht oder unten schon belegt ist, steht als Karte direkt unter dem Feld
 const listeInnen = () => B.liste?.length ? `<div class="lab">${T`Außerdem erkannt`}</div>${B.liste.map(freiKarte).join('')}` : '';
 function startSeite() {
   const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k)), arten = ANDERE.filter(k => !versteckt(k) || B.dazu?.[k]);
   const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}${eigenesStart()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
-  return wortFeld() + `<div class="gr" id="freiliste">${listeInnen()}</div>` + (B.liste?.length ? '' : wieGestern()) + stimmReihe(true) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
+  return stimmReihe(true) + wortFeld() + `<div class="gr" id="freiliste">${listeInnen()}</div>` + (B.liste?.length ? '' : wieGestern()) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
     + (arten.length || !versteckt('krank') ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}${versteckt('krank') ? '' : `<button type="button" data-krank>${icon('krank')}<span>${T`Krankheit`}</span></button>`}</div></div>` : '');
 }
 function auswahl() {
@@ -1125,7 +1138,7 @@ function innenteil() {
 }
 const medHinweis = () => lauf() ? `<p class="cap">${T`Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei`} <a href="https://www.embryotox.de/" target="_blank" rel="noopener noreferrer">Embryotox</a>${T`, dem Infoportal der Charité.`}</p>` : '';
 // Steht oben noch Text, kommt zuerst das Ausfüllen dran
-const fertig = () => B.id ? voll() : !(B.kind === 'symptom' && hatWort()) && (anzahl() > 0 || nurHaken());
+const fertig = () => B.id ? voll() : !(B.kind === 'symptom' && (hatWort() || nimmtAuf())) && (anzahl() > 0 || nurHaken());
 const voll = () => B.kind === 'notiz' ? !!B.note?.trim() : B.kind === 'stimmung' ? !!B.stim : B.kind === 'symptom' ? B.id ? !!(B.frei ? freie().length : B.name) : !!gewaehlt().length : B.kind === 'stuhl' ? !!B.typ : B.kind === 'sex' ? !!B.id || sexAngabe() : !!B.name?.trim() || B.kind === 'essen' && !!B.extra?.length;
 let gezeigt = null; // der Eintrag, dessen Räder gerade im Blatt stehen
 function zeigeBlatt(fokus) {
@@ -1256,7 +1269,7 @@ function krankSpeichern() {
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
 const krankZurueck = (id, alt) => { db.ergaenze('meta/krank', { [id]: null }); if (alt) db.ergaenze('meta/krank', { [id]: alt }); };
 function krankKlick(d) {
-  if ('krank' in d) { if (B?.mehr && hatInhalt()) entwurf = { b: B, seit: Date.now() }; krankVon = () => neuerEintrag(); krankBlatt(); }
+  if ('krank' in d) { if (B?.mehr) wortStopp(); if (B?.mehr && hatInhalt()) entwurf = { b: B, seit: Date.now() }; krankVon = () => neuerEintrag(); krankBlatt(); }
   else if (d.krauf) krankAuf(d.krauf);
   else if ('krneu' in d) { K = { name: d.krneu, fest: !!d.krneu, dauer: !!d.dauer, von: d.dauer ? null : heute(), bis: null }; krankForm(d.krneu ? '' : '[name=krname]'); }
   else if ('krdauer' in d) { K.dauer = !!d.krdauer; K.offen = null; if (!K.dauer) { K.von ||= heute(); K.bis = Krank.ende(K); } krankForm(`[data-krdauer="${d.krdauer}"]`); }
@@ -1421,6 +1434,24 @@ async function deute(text, t) {
   const s = l.find(x => x.kind === 'stimmung');
   return { stand: '', liste: l.filter(x => x !== s), stim: s?.level || null, stimT: s?.t, hatte: !!s };
 }
+// Sprechen im Eintragen-Blatt: halten und loslassen, oder antippen und nochmal antippen, wie beim Mikrofon neben dem Plus.
+// b.wlauf gehört zum laufenden Vorgang. Ist es ein anderes, zählt das Ergebnis nicht mehr
+function wortStopp() { const { ton } = B; Object.assign(B, { wlauf: null, ton: null, wstand: ['laeuft', 'oeffnet', 'hoert', 'schreibt'].includes(B.wstand) ? '' : B.wstand }); stoppe(ton); }
+async function wortAuf() {
+  const b = B; if (nimmtAuf() || b.wstand === 'laeuft') return;
+  if (uebrig('erzaehlen') < 1) { b.wstand = 'grenze'; return zeigeWort(); }
+  const lauf = b.wlauf = {}, gilt = () => B === b && b.wlauf === lauf; let seit = 0; b.vorher = null; b.wstand = 'oeffnet'; zeigeWort();
+  const rec = await aufnahme(gilt, blob => { b.ton = null; if (Date.now() - seit > 600) return wortLies(b, blob, gilt); b.wstand = ''; zeigeWort(); toast(T`Das war zu kurz.`); });
+  if (!gilt()) return stoppe(rec);
+  b.wstand = rec ? 'hoert' : ''; if (rec) { b.ton = rec; seit = Date.now(); navigator.vibrate?.(12); } zeigeWort();
+}
+async function wortLies(b, blob, gilt) {
+  b.wstand = 'schreibt'; zeigeWort(); let text = '', stand = 'stumm';
+  try { text = await inText(blob); } catch (e) { stand = standNach(e, 'taub'); }
+  if (!gilt()) return;
+  if (!text) { b.wstand = stand; return zeigeWort(); }
+  b.wort = (b.wort?.trim() ? b.wort.trim() + ' ' + text : text).slice(0, 1500); b.wstand = ''; zeigeWort(); return fuelle();
+}
 // Der Text aus dem Eintragen-Blatt füllt den Entwurf dort aus. B.vorher ist der Stand davor, für „Text ändern“
 async function fuelle() {
   const b = B, text = b.wort.trim(); if (!text || b.wstand === 'laeuft') return;
@@ -1430,10 +1461,10 @@ async function fuelle() {
   if (b.wlauf !== lauf) return; b.wlauf = null; b.wstand = mehr.stand || (mehr.liste.length || mehr.stim ? '' : 'nichts');
   if (B !== b) return; // inzwischen geschlossen, der Text bleibt im Entwurf
   if (b.wstand) return zeigeWort();
-  liesRaeder(); const vorher = structuredClone({ ...b, vorher: null });
+  liesRaeder(); const vorher = structuredClone({ ...b, vorher: null, ton: null });
   const alle = [...(mehr.stim ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT }] : []), ...mehr.liste], v = Gesagt.verteile(alle, b, mittelArt, !anzahl() && !b.zeitFest);
   if (v.t !== b.t) Object.assign(b, { t: v.t, zeitFest: true });
-  if (v.stim) b.stim = v.stim;
+  if (v.stim && !b.stimFest) b.stim = v.stim; // ein selbst angetipptes Gesicht hat Vorrang
   b.mehr = [...b.mehr.filter(x => !v.symptome.some(y => y.name === x.name && y.side === x.side)), ...v.symptome.map(x => ({ name: x.name, side: x.side, level: x.level || 2 }))];
   for (const [k, x] of Object.entries(v.dazu)) b.dazu = { ...b.dazu, [k]: { ...LEER(), ...(k === 'essen' ? { name: x.teile.join(', '), teile: x.teile, art: x.art || null, artFest: !!x.art }
     : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) }
@@ -1956,11 +1987,13 @@ addEventListener('click', async ev => {
   else if ('fahrt' in d) drift();
   else if ('reden' in d) { if (frisch && ev.detail) frisch = false; else if (rede) redeFertig(); else freiStart(); }
   else if ('fuell' in d) fuelle();
+  else if ('wortton' in d) { if (wortFrisch && ev.detail) wortFrisch = false; else if (B.ton) stoppe(B.ton); else wortAuf(); }
+  else if ('worttonweg' in d) { wortStopp(); zeigeWort(); $('[data-wortton]').focus(); }
   else if ('wortweg' in d) { const b = B; B = B.vorher; gezeigt = null; zeigeBlatt(true); $('#wort').focus(); toast(T`Zurückgenommen`, T`Rückgängig`, () => { if (blatt.open && B?.mehr) { B = b; gezeigt = null; zeigeBlatt(true); } }); }
-  else if ('wort' in d) { if (!freiAn()) { B = { ...freiLeer(), t: B.t, davor: B }; freiBlatt('#titel'); } else { if (hatInhalt()) entwurf = { b: B, seit: Date.now() }; premiumBlatt('erzaehlen'); } }
+  else if ('wort' in d) { if (!freiAn()) { B = { ...freiLeer(), t: B.t, davor: B, mikro: d.wort === 'ton' }; freiBlatt('#titel'); } else { if (hatInhalt()) entwurf = { b: B, seit: Date.now() }; premiumBlatt('erzaehlen'); } }
   else if ('redeweg' in d) redeWeg();
   else if ('redetipp' in d) { redeWeg(); freiTippen(); }
-  else if ('freija' in d) { db.ergaenze('meta/ki', { frei: true, ...(kannTon && { ton: true }) }); const { konto } = B; if (B.davor) return ausFrei('[name=wort]'); if (!kannTon && !konto) return freiBlatt('#freitext'); zu(); if (konto) toast(T`Frei erzählen ist an`); else redeAn(false); }
+  else if ('freija' in d) { db.ergaenze('meta/ki', { frei: true, ...(kannTon && { ton: true }) }); const { konto } = B; if (B.davor) return ausFrei(B.mikro ? '[data-wortton]' : '[name=wort]'); if (!kannTon && !konto) return freiBlatt('#freitext'); zu(); if (konto) toast(T`Frei erzählen ist an`); else redeAn(false); }
   else if ('ton' in d) { if (B.ton) tonZu(); else nimmAuf(); }
   else if (d.fessen) { const { worte, ...x } = B.liste[d.fessen]; B.liste[d.fessen] = { ...x, kind: 'essen', teile: [] }; zeigeFrei(); $(`[name=fwas${d.fessen}]`)?.focus(); }
   // Einschalten führt über die Erklärung, wohin das Gesagte geht
@@ -2004,7 +2037,7 @@ addEventListener('click', async ev => {
     k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); zeigeStaerken(); if (an) $('#sagan').textContent = T`${nenne(name)}, Stärke ${T(D.stark[1])}`;
   }
   else if (d.stim) {
-    const n = +d.stim; B.stim = B.stim === n && !B.id ? null : n;
+    const n = +d.stim; B.stim = B.stim === n && !B.id ? null : n; B.stimFest = !!B.stim;
     blatt.querySelectorAll('[data-stim]').forEach(x => { const an = +x.dataset.stim === B.stim; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();
   }
   else if (d.art) wechsle(d.art, d.art === 'notiz' ? '#note' : undefined);
@@ -2046,7 +2079,7 @@ addEventListener('click', async ev => {
   }
   else if ('wiegestern' in d) {
     const g = D.wieTag(log(), Z.plus(heute(), -1));
-    if (g) { B.stim = g.stim; B.mehr = g.mehr.filter(x => !versteckt(x.side + x.name)); if (g.med && !versteckt(mittelArt(g.med.name))) B.dazu = { ...B.dazu, [mittelArt(g.med.name)]: { ...LEER(), name: g.med.name, dose: g.med.dose } }; zeigeBlatt('[data-ok]'); }
+    if (g) { B.stim ||= g.stim; B.mehr = g.mehr.filter(x => !versteckt(x.side + x.name)); if (g.med && !versteckt(mittelArt(g.med.name))) B.dazu = { ...B.dazu, [mittelArt(g.med.name)]: { ...LEER(), name: g.med.name, dose: g.med.dose } }; zeigeBlatt('[data-ok]'); }
   }
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
@@ -2205,6 +2238,17 @@ const losgelassen = fertig => { const d = druck; druck = null; if (!d || !rede) 
 addEventListener('pointerup', () => losgelassen(true)); addEventListener('pointercancel', () => losgelassen(false));
 addEventListener('pointermove', ev => { if (druck && Math.hypot(ev.clientX - druck.x, ev.clientY - druck.y) > 90) { druck = null; redeWeg(); toast(T`Verworfen`); } });
 app.addEventListener('contextmenu', ev => { if (ev.target.closest('[data-reden]')) ev.preventDefault(); });
+// Dasselbe am Textfeld im Eintragen-Blatt
+let wortDruck = null, wortFrisch = false;
+blatt.addEventListener('pointerdown', ev => {
+  if (!ev.target.closest('[data-wortton]')) return; wortFrisch = false;
+  if (ev.button || nimmtAuf() || B.wstand === 'laeuft') return;
+  wortFrisch = true; wortDruck = { seit: Date.now(), x: ev.clientX, y: ev.clientY }; wortAuf();
+});
+addEventListener('pointerup', () => { const d = wortDruck; wortDruck = null; if (d && B?.ton && B.wstand === 'hoert' && Date.now() - d.seit > 400) stoppe(B.ton); });
+addEventListener('pointercancel', () => { wortDruck = null; });
+addEventListener('pointermove', ev => { if (wortDruck && Math.hypot(ev.clientX - wortDruck.x, ev.clientY - wortDruck.y) > 90) { wortDruck = null; if (B?.mehr && nimmtAuf()) { wortStopp(); zeigeWort(); toast(T`Verworfen`); } } });
+blatt.addEventListener('contextmenu', ev => { if (ev.target.closest('.wortton')) ev.preventDefault(); });
 // Kalender wischen
 let wisch = null;
 app.addEventListener('touchstart', ev => { wisch = ev.target.closest('.kal') ? [ev.touches[0].clientX, ev.touches[0].clientY] : null; }, { passive: true });
