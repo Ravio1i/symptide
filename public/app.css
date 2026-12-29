@@ -394,7 +394,7 @@ dialog .body,dialog p:not([class]){font-size:var(--t4)}
 dialog::backdrop{background:rgba(5,4,18,.55);opacity:0;transition:opacity .34s,overlay .34s allow-discrete,display .34s allow-discrete}
 dialog[open]::backdrop{opacity:1}
 @starting-style{dialog[open]::backdrop{opacity:0}}
-#nachfrage{padding:22px 24px calc(10px + env(safe-area-inset-bottom))}
+#nachfrage{padding:22px 24px calc(10px + env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
 #nachfrage .h2{overflow-wrap:anywhere}
 #nachfrage>.cap{margin:6px 0 18px}
 #nachfrage .block,#nachfrage .liste{margin-bottom:18px}
