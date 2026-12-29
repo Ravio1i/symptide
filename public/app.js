@@ -1917,7 +1917,7 @@ function mondSeite(vorn) {
   <p class="cap">${meta('start').gezeiten === false ? '' : T`Bei Neumond und Vollmond steigt das Meer in der Timeline, bei Halbmond wird es flacher. Abschalten kannst du das in den Einstellungen unter Darstellung.` + ' '}${T`Der Mond ist nur aus dem Datum berechnet und hat nichts mit deinen Einträgen oder deinem Zyklus zu tun.`}</p>`, '', vorn);
 }
 // Um Mitternacht rückt die offene Seite einen Tag weiter
-function mondNeu() { if (!$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
+function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
 function kontoBlatt(seite = '', direkt = false) {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
