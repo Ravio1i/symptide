@@ -1469,7 +1469,7 @@ async function fuelle() {
   if (b.wlauf !== lauf) return; b.wlauf = null; b.wstand = mehr.stand || (mehr.liste.length || mehr.stim || mehr.rest ? '' : 'nichts');
   if (B !== b) return; // inzwischen geschlossen, der Text bleibt im Entwurf
   if (b.wstand) return zeigeWort();
-  liesRaeder(); const vorher = b.vorher && b.geblieben === text ? b.vorher : structuredClone({ ...b, vorher: null, ton: null }); // derselbe Rest nochmal: „Text ändern“ führt weiter zum ganzen Text zurück
+  liesRaeder(); const vorher = b.vorher && b.geblieben === text ? { ...b.vorher, note: b.note } : structuredClone({ ...b, vorher: null, ton: null }); // derselbe Rest nochmal: „Text ändern“ führt weiter zum ganzen Text zurück, die inzwischen gekürzte Notiz bleibt
   const alle = [...(mehr.stim ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT }] : []), ...mehr.liste.filter(x => !mehr.rest || x.kind !== 'offen')], v = Gesagt.verteile(alle, b, mittelArt, !anzahl() && !b.zeitFest);
   if (v.t !== b.t) Object.assign(b, { t: v.t, zeitFest: true });
   if (v.stim && !b.stimFest) b.stim = v.stim; // ein selbst angetipptes Gesicht hat Vorrang
@@ -2000,7 +2000,7 @@ addEventListener('click', async ev => {
   else if ('fuell' in d) fuelle();
   else if ('wortton' in d) { if (wortFrisch && ev.detail) wortFrisch = false; else if (B.ton) stoppe(B.ton); else wortAuf(); }
   else if ('worttonweg' in d) { wortStopp(); zeigeWort(); $('[data-wortton]').focus(); }
-  else if ('wortweg' in d) { const b = B; B = B.vorher; gezeigt = null; zeigeBlatt(true); $('#wort').focus(); toast(T`Zurückgenommen`, T`Rückgängig`, () => { if (blatt.open && B?.mehr) { B = b; gezeigt = null; zeigeBlatt(true); } }); }
+  else if ('wortweg' in d) { const b = B; B = b.wstand === 'voll' ? { ...b.vorher, note: b.note } : b.vorher; gezeigt = null; zeigeBlatt(true); $('#wort').focus(); toast(T`Zurückgenommen`, T`Rückgängig`, () => { if (blatt.open && B?.mehr) { B = b; gezeigt = null; zeigeBlatt(true); } }); }
   else if ('wort' in d) { if (!freiAn()) { B = { ...freiLeer(), t: B.t, davor: B, mikro: d.wort === 'ton' }; freiBlatt('#titel'); } else { if (hatInhalt()) entwurf = { b: B, seit: Date.now() }; premiumBlatt('erzaehlen'); } }
   else if ('redeweg' in d) redeWeg();
   else if ('redetipp' in d) { redeWeg(); freiTippen(); }

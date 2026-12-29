@@ -68,6 +68,7 @@ test('Was in kein Feld passt, landet in der Notiz: hinter dem, was dort schon st
   assert.equal((await lauf({}, {})).wstand, 'nichts');
   b = await lauf({ note: 'x'.repeat(4995) }, { liste: [kopf], rest: 'Gut geschlafen' }); assert.equal(b.note.length, 4995); assert.equal(b.wort, 'Gut geschlafen', 'in eine volle Notiz wird nichts halb geschrieben'); assert.equal(b.wstand, 'voll'); assert.match(feld({ wort: 'x', wstand: 'voll' }), /Notiz ist voll/); assert.match(feld({ wort: 'x', wstand: 'voll', vorher: {} }), /data-fuell[^]*data-wortweg/, 'auch dann geht es zurück'); assert.doesNotMatch(feld({ wort: 'x', vorher: {} }), /data-wortweg/);
   const voll = await lauf(b, { rest: 'Gut geschlafen' }); assert.equal(voll.vorher.wort, 'x', 'nochmal Ausfüllen ändert nicht, wohin es zurück geht'); assert.deepEqual(voll.vorher.mehr, []);
+  b = await lauf({ ...voll, note: 'Gekürzt' }, { rest: 'Gut geschlafen' }); assert.equal(b.note, 'Gekürzt\nGut geschlafen'); assert.equal(b.vorher.note, 'Gekürzt', 'die selbst gekürzte Notiz bleibt'); assert.equal(b.vorher.wort, 'x'); assert.match(js, /B = b\.wstand === 'voll' \? \{ \.\.\.b\.vorher, note: b\.note \} : b\.vorher/);
   assert.equal((await lauf({ ...voll, wort: 'Neu', vorher: null }, { rest: 'Neu' })).vorher.wort, 'Neu', 'neuer Text, neuer Stand');
   assert.match(js, /B\.notiert \?/); assert.doesNotMatch(feld({ wstand: 'gefuellt' }), /Notiz/);
 });
