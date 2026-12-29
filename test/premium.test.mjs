@@ -175,8 +175,9 @@ test('Klappt die Bestätigung nicht, gilt der Kauf trotzdem, und die Mail kommt 
 });
 test('Nach der Rückkehr sieht die App selbst nach, und Mollie bekommt auf Unbekanntes ein Ja', async () => {
   const a = await aufbau(); await a.kaufe('jahr'); const k = a.sql('SELECT * FROM kaeufe')[0];
-  assert.equal((await a.ruf('POST /premium/pruefen', {}, a.neu)).o.wartet, true); a.m.zahle(k.zahlung);
-  const { o } = await a.ruf('POST /premium/pruefen', {}, a.neu); assert.deepEqual([o.wartet, o.vertrag.nummer], [false, k.id]);
+  assert.equal((await a.ruf('POST /premium/pruefen', {}, a.neu)).o.wartet, true);
+  const spaet = await status(a.env, 'neu', Date.now() + 2 * 36e5); assert.deepEqual([spaet.wartet, spaet.offen], [false, true]); a.m.zahle(k.zahlung);
+  const { o } = await a.ruf('POST /premium/pruefen', {}, a.neu); assert.deepEqual([o.wartet, o.offen, o.vertrag.nummer], [false, false, k.id]);
   for (const id of ['', 'tr_gibtesnicht', '../customers']) assert.equal(await a.meldung(id), 200);
 });
 test('Monate rechnen: den 31. gibt es nicht überall', () => {

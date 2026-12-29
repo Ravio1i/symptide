@@ -145,3 +145,9 @@ test('Adresse der Bestellung: nur auf dem Gerät, beim Kündigen eingesetzt, nac
   for (const f of [() => g.db.abmelden(), () => g.db.kontoLoeschen()]) { await g.rein('a'); g.db.merkeKaufmail(mail); await f(); assert.equal(g.ls.has(K), false); }
   await g.rein('b'); g.ls.set(K, 'kaputt'); assert.equal(seite(), '');
 });
+test('Seite Premium löscht die gemerkte Adresse nur ohne Vertrag und offene Bestellung oder ohne Anmeldung', async () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), f = app.match(/async function ladePremium\([\s\S]*?\n}/)[0];
+  const nach = async antwort => { let weg = false; await vm.runInNewContext(`let kPrem = null, B = null, kSeite = ''; ${f}; ladePremium(antwort)`, { antwort, db: { merkeKaufmail: x => { weg = x === null; } }, blatt: { open: false } }); return weg; };
+  const wirf = status => async () => { throw Object.assign(new Error('x'), { status }); };
+  assert.deepEqual(await Promise.all([async () => ({ vertrag: null, offen: false }), async () => ({ vertrag: null, wartet: false, offen: true }), async () => ({ vertrag: { nummer: 'P-TEST' }, offen: false }), wirf(401), wirf(503), wirf()].map(nach)), [true, false, false, true, false, false]);
+});

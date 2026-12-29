@@ -1634,7 +1634,7 @@ const wegeVersuch = async (k, f) => {
 let kPrem = null, W = null, kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
-  try { kPrem = await f(); if (!kPrem.vertrag && !kPrem.wartet) db.merkeKaufmail(null); } catch (_) { kPrem = { fehler: true }; } // ohne Vertrag braucht niemand mehr die Adresse
+  try { kPrem = await f(); if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
 }
 function premiumBlatt(grund = '') { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }

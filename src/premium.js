@@ -93,6 +93,8 @@ export async function status(env, ich, jetzt = Date.now()) {
     kaufbar: an(env) && !genug(l, fb, jetzt), preise: preise(env), anbieter: anbieter(env),
     frei: fb > jetzt ? { geschenk: !!f.geschenk, bis: f.bis } : null,
     wartet: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL AND t>?").bind(ich, jetzt - STUNDE).first('da'),
+    // Auch nach der Stunde, in der die App auf die Zahlung wartet, kann eine Bestellung noch bezahlt werden
+    offen: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' LIMIT 1").bind(ich).first('da'),
     vertrag: k ? { nummer: k.id, plan: k.plan, stand: k.zum ? 'gekuendigt' : k.stand, bis: ende(k) } : null,
   };
 }
