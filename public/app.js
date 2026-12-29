@@ -1038,9 +1038,12 @@ const mittelChips = () => versteckt('med') || B.id ? '' : D.letzteMittel(log()).
 // „Wie gestern“ füllt den leeren Entwurf mit Stimmung, Symptomen und Mittel von gestern. Eingetragen wird erst mit dem Knopf unten
 const gesternText = g => [...(g.stim ? [T(D.stimmen[g.stim - 1][0])] : []), ...g.mehr.map(x => nenne(x.name)), ...(g.med ? [[g.med.name, g.med.dose].filter(Boolean).join(' ')] : [])].join(', ');
 const wieGestern = () => { const g = !B.id && !B.stim && !B.mehr.length && !Object.keys(B.dazu || {}).length && !B.periode && Z.tag(B.t) === heute() && D.wieTag(log(), Z.plus(heute(), -1)); return g ? `<button type="button" class="c gestern" data-wiegestern><b>${T`Wie gestern`}</b><span>${E(gesternText(g))}</span></button>` : ''; };
+// Eigenes tippen: hinter „Alle“ je ein Knopf für Körper und Gefühl, auf der Startseite einer, der die Felder für beides öffnet
+const freiFeld = s => B.frei?.[s] ? mitOhr('frei-' + s, `<input class="card feld" name="frei-${s}" maxlength="60" value="${E(B.frei[s].name)}" placeholder="${s === 'k' ? T`Was spürst du im Körper?` : T`Was fühlst du?`}" aria-label="${s === 'k' ? T`Eigenes, Körper` : T`Eigenes, Gefühl`}">`) : `<button type="button" class="c" data-frei="${s}">${T`+ Eigenes`}</button>`;
+const eigenesStart = () => { const zu = ['k', 'g'].filter(s => !B.frei?.[s]); return ['k', 'g'].filter(s => B.frei?.[s]).map(freiFeld).join('') + (zu.length ? `<button type="button" class="c" data-frei="${zu.join('')}">${T`+ Eigenes`}</button>` : ''); };
 function startSeite() {
   const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k)), arten = ANDERE.filter(k => !versteckt(k) || B.dazu?.[k]);
-  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
+  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}${eigenesStart()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
   return wieGestern() + stimmReihe(true) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
     + (arten.length ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}</div></div>` : '');
 }
@@ -1052,8 +1055,7 @@ function auswahl() {
     const an = B.mehr.some(x => x.name === n && x.side === s);
     return `<button type="button" class="c${an ? ' on' : ''}" data-sym="${E(s + n)}"${eig} aria-pressed="${an}">${E(nenne(n))}</button>`;
   }).join('');
-  const frei = s => B.frei?.[s] ? mitOhr('frei-' + s, `<input class="card feld" name="frei-${s}" maxlength="60" value="${E(B.frei[s].name)}" placeholder="${s === 'k' ? T`Was spürst du im Körper?` : T`Was fühlst du?`}" aria-label="${s === 'k' ? T`Eigenes, Körper` : T`Eigenes, Gefühl`}">`) : `<button type="button" class="c" data-frei="${s}">${T`+ Eigenes`}</button>`;
-  return gruppe(T`Körper`, chips('k') + frei('k')) + (extra.length ? gruppe(T`In der Schwangerschaft`, chips('k', extra)) : '') + gruppe(T`Gefühl`, chips('g') + frei('g')) + (eigene('k').length + eigene('g').length ? `<p class="cap">${T`Eigene lange drücken, um sie zu löschen.`}</p>` : '');
+  return gruppe(T`Körper`, chips('k') + freiFeld('k')) + (extra.length ? gruppe(T`In der Schwangerschaft`, chips('k', extra)) : '') + gruppe(T`Gefühl`, chips('g') + freiFeld('g')) + (eigene('k').length + eigene('g').length ? `<p class="cap">${T`Eigene lange drücken, um sie zu löschen.`}</p>` : '');
 }
 function zyklusChips() {
   // In der Schwangerschaft und kurz danach ist eine Blutung keine Periode
@@ -1892,7 +1894,7 @@ addEventListener('click', async ev => {
   else if ('teilen' in d) zerlege(0);
   else if (d.teilweg) { const w = alleTeile()[d.teilweg].toLowerCase(), ohne = l => (l || []).filter(x => x.toLowerCase() !== w); B.teile = ohne(B.teile); B.extra = ohne(B.extra); B.gekuerzt = true; if (!alleTeile().length) { B.name = ''; const f = blatt.querySelector('[name=name]'); if (f) f.value = ''; } zeigeTeile(); }
   else if ('teilneu' in d) { B.neuTeil = true; zeigeTeile(); blatt.querySelector('[name=teil]').focus(); }
-  else if (d.frei) { B.frei = { ...(B.id ? {} : B.frei), [d.frei]: { name: '', side: d.frei, level: 2 } }; zeigeBlatt(`[name=frei-${d.frei}]`); }
+  else if (d.frei) { B.frei = { ...(B.id ? {} : B.frei), ...Object.fromEntries([...d.frei].map(s => [s, { name: '', side: s, level: 2 }])) }; zeigeBlatt(`[name=frei-${d.frei[0]}]`); }
   else if (d.iss) { const l = B.extra || []; B.extra = l.includes(d.iss) ? l.filter(x => x !== d.iss) : [...l, d.iss]; zeigeTeile(); }
   else if ('weg' in d) { const { id, ...x } = log().find(e => e.id === B.id) || {}; B = null; zu(); S.wahl = null; if (id) { db.loesche('log/' + id); toast(T`Gelöscht`, T`Rückgängig`, () => db.setze('log/' + id, x)); } }
   else if (d.periode) { B.periode = B.periode ? null : d.periode; k.classList.toggle('on', !!B.periode); k.setAttribute('aria-pressed', !!B.periode); stelleFuss(); }

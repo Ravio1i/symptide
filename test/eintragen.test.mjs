@@ -99,3 +99,16 @@ test('„Wie gestern“ nimmt Stimmung, Symptome und Mittel von gestern, sonst n
   const tipp = js.slice(js.indexOf("else if ('wiegestern' in d)"), js.indexOf("else if ('rueck' in d)"));
   assert.ok(!/db\.setze|speichereNeu/.test(tipp), 'der Tipp füllt nur den Entwurf');
 });
+test('„Wie gestern“ wächst mit einer langen Aufzählung mit, statt im vollen Blatt zu schrumpfen', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.c\.gestern\{flex:none;[^}]*height:auto;/);
+});
+test('Eigenes lässt sich schon auf der Startseite tippen, nicht erst hinter „Alle“', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /\$\{mittelChips\(\)\}\$\{eigenesStart\(\)\}/, 'steht bei den häufigen Symptomen');
+  const bau = new Function('B', 'T', 'freiFeld', js.match(/const eigenesStart = .*/)[0] + ' return eigenesStart();'), T = s => s[0], feld = s => `[${s}]`;
+  const x = s => ({ name: 'Test', side: s, level: 2 });
+  assert.match(bau({}, T, feld), /^<button[^>]* data-frei="kg">/, 'ein Knopf öffnet beide Felder');
+  assert.match(bau({ frei: { k: x('k') } }, T, feld), /^\[k\]<button[^>]* data-frei="g">/, 'was hinter „Alle“ getippt wurde, bleibt sichtbar');
+  assert.equal(bau({ frei: { k: x('k'), g: x('g') } }, T, feld), '[k][g]');
+});
