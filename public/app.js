@@ -1634,7 +1634,7 @@ const wegeVersuch = async (k, f) => {
 let kPrem = null, W = null, kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
-  try { kPrem = await f(); } catch (_) { kPrem = { fehler: true }; }
+  try { kPrem = await f(); if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
 }
 function premiumBlatt(grund = '') { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); ladePremium(); }
@@ -1671,7 +1671,7 @@ const kaufGeht = () => W?.alter && /^\S+@\S+\.\S+$/.test(W.email.trim());
 function bestellSeite(zurueck) {
   const P2 = globalThis.Bedingungen, x = kPrem, en = enJetzt();
   // Was bestellt wird, steht direkt über dem Knopf (§ 312j Abs. 2 BGB)
-  oeffne(T`Bestellen`, '', `<div class="gr"><label class="lab" for="kaufmail">${T`E-Mail-Adresse`}</label><input id="kaufmail" class="card feld" type="email" name="kaufmail" autocomplete="email" autocapitalize="none" spellcheck="false" value="${E(W.email)}"><p class="cap">${T`Dorthin geht die Bestätigung. Danach bleibt nur ein Prüfwert, damit du auch mit der Adresse kündigen kannst.`}</p></div>
+  oeffne(T`Bestellen`, '', `<div class="gr"><label class="lab" for="kaufmail">${T`E-Mail-Adresse`}</label><input id="kaufmail" class="card feld" type="email" name="kaufmail" autocomplete="email" autocapitalize="none" spellcheck="false" value="${E(W.email)}"><p class="cap">${T`Dorthin geht die Bestätigung. Danach bleibt nur ein Prüfwert, damit du auch mit der Adresse kündigen kannst.`} ${T`Dieses Gerät merkt sie sich, damit sie beim Kündigen schon dasteht.`}</p></div>
   <label class="haken"><input type="checkbox" name="kaufalter"${W.alter ? ' checked' : ''}><span>${T`Ich bin mindestens 18 Jahre alt.`}</span></label>
   <details class="card kian"><summary>${T`Bedingungen und Widerrufsrecht`}</summary><div class="gr">${P2.text(x.anbieter, x.preise, en, ki()?.grenzen.alles).map(([t, y]) => `<div><b>${E(t)}</b><p class="cap zeilen">${E(y)}</p></div>`).join('')}</div></details>
   <p class="cap">${T`Gezahlt wird bei Mollie, einem Zahlungsdienst aus den Niederlanden. Er erfährt deine Zahlungsdaten, aber nichts aus deinem Tagebuch.`}</p>
@@ -1687,8 +1687,8 @@ blatt.addEventListener('input', ev => {
   const o = $('[data-kaufen]'); if (o) o.disabled = !kaufGeht();
 });
 async function bestelle() {
-  const { url } = await db.kaufe({ plan: W.plan, email: W.email.trim(), alter: W.alter, preis: kPrem.preise[W.plan], sprache: Sprachen.ist() });
-  Schloss.gleichWieder(); location.href = url;
+  const email = W.email.trim(), { url } = await db.kaufe({ plan: W.plan, email, alter: W.alter, preis: kPrem.preise[W.plan], sprache: Sprachen.ist() });
+  db.merkeKaufmail(email); Schloss.gleichWieder(); location.href = url;
 }
 const kaufFehler = e => ({ adresse: T`Das ist keine E-Mail-Adresse.`, preis: T`Der Preis hat sich geändert. Sieh ihn dir nochmal an.`, 'schon da': T`Du hast Premium schon.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Die Bestellung hat nicht geklappt. Es wurde nichts abgebucht.` : T`Keine Verbindung.`);
 // Zurück von Mollie: Ob bezahlt wurde, weiß nur der Server

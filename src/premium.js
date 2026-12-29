@@ -93,6 +93,8 @@ export async function status(env, ich, jetzt = Date.now()) {
     kaufbar: an(env) && !genug(l, fb, jetzt), preise: preise(env), anbieter: anbieter(env),
     frei: fb > jetzt ? { geschenk: !!f.geschenk, bis: f.bis } : null,
     wartet: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL AND t>?").bind(ich, jetzt - STUNDE).first('da'),
+    // Auch nach der Stunde, in der die App auf die Zahlung wartet, kann eine Bestellung noch bezahlt werden
+    offen: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' LIMIT 1").bind(ich).first('da'),
     vertrag: k ? { nummer: k.id, plan: k.plan, stand: k.zum ? 'gekuendigt' : k.stand, bis: ende(k) } : null,
   };
 }
@@ -159,6 +161,7 @@ export async function verbuche(env, id, origin, jetzt = Date.now()) {
     // Nur einer gewinnt, wenn die Meldung doppelt kommt
     if ((await db.prepare("UPDATE kaeufe SET stand='aktiv', t=?, bis=? WHERE id=? AND stand='offen'").bind(jetzt, bis, k.id).run()).meta.changes !== 1) return;
     await bestaetige(env, await lies(db, k.id)).catch(() => {}); // sonst holt raeume es nach
+    await melde(env, 'Neuer Kauf', `Vertrag ${k.id}: ${k.plan === 'monat' ? 'Monatsabo' : '12 Monate'} für ${geld(k)}, bezahlt bis ${datum(bis)}.`);
   }
   const n = await lies(db, k.id);
   if (n.plan === 'monat' && n.stand === 'aktiv' && !n.abo) await legeAboAn(env, n, origin);
@@ -179,6 +182,9 @@ export async function pruefe(env, ich, origin, jetzt = Date.now()) {
 /* ---------- Mails ---------- */
 const SEITE = 'https://app.sympti.de/kuendigen';
 const abschnitte = l => l.map(([t, x]) => `${t}\n${x}`).join('\n\n');
+// Kurze Nachricht an den Betreiber über Kauf, Kündigung und Widerruf, ohne Name und Adresse der Person. Kommt sie nicht an, geht alles trotzdem weiter
+const geld = k => k.betrag.replace('.', ',') + ' €';
+const melde = async (env, titel, text) => { const a = anbieter(env); if (a) await sende(env, a.mail, `Premium: ${titel}`, text).catch(() => {}); };
 async function bestaetige(env, k) {
   if (!k.mail) return;
   const a = anbieter(env), en = k.sprache === 'en'; if (!a) throw new Fehler(503, 'aus');
@@ -205,15 +211,17 @@ export async function kuendige(env, body, ip, jetzt = Date.now()) {
   if (await zahl(db, 'e|' + wer, jetzt - STUNDE) >= JE_ADRESSE_STUNDE || await zahl(db, 'i|' + ipHash, jetzt - STUNDE) >= JE_IP_STUNDE) throw new Fehler(429, 'zu oft');
   await db.batch(['e|' + wer, 'i|' + ipHash].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt)));
   const LAEUFT = "stand IN ('aktiv','gekuendigt')", k = nr && await db.prepare(`SELECT * FROM kaeufe WHERE id=? AND ${LAEUFT}`).bind(nr).first() || await db.prepare(`SELECT * FROM kaeufe WHERE adresse=? AND ${LAEUFT} ORDER BY t DESC LIMIT 1`).bind(wer).first();
-  let was; // Rückzahlung und Ende bei Mollie erledigt raeume innerhalb einer Minute
+  let was, info; // info: für den Betreiber, nur wenn sich etwas geändert hat. Rückzahlung und Ende bei Mollie erledigt raeume innerhalb einer Minute
   if (!k) was = en ? 'We did not find a running contract with these details. We will check it and get back to you.' : 'Mit diesen Angaben haben wir keinen laufenden Vertrag gefunden. Wir prüfen das und melden uns.';
   else if (art === 'widerruf' && jetzt < k.t + WIDERRUF) {
     await db.prepare(`UPDATE kaeufe SET stand='widerrufen', erstatten=zahlung WHERE id=? AND ${LAEUFT}`).bind(k.id).run();
+    info = ['Widerruf', `Vertrag ${k.id} ist widerrufen. ${geld(k)} gehen von selbst zurück.`];
     was = en ? `Contract ${k.id} is withdrawn, Premium has ended. We pay back the full amount the way you paid.` : `Der Vertrag ${k.id} ist widerrufen, Premium ist beendet. Du bekommst den vollen Betrag auf dem Weg zurück, auf dem du gezahlt hast.`;
   } else {
     const spaeter = k.plan === 'monat' && k.stand === 'aktiv' && zum > k.bis;
     await db.prepare(`UPDATE kaeufe SET ${spaeter ? 'zum=?2' : "stand='gekuendigt', zum=NULL"} WHERE id=?1 AND ${LAEUFT}`).bind(...(spaeter ? [k.id, zum] : [k.id])).run();
-    const tag = datum(ende({ ...k, zum: spaeter ? zum : 0 }), en);
+    const bis = ende({ ...k, zum: spaeter ? zum : 0 }), tag = datum(bis, en);
+    if (spaeter ? zum !== k.zum : k.stand === 'aktiv') info = ['Kündigung', `Vertrag ${k.id} ist gekündigt und endet am ${datum(bis)}.`];
     was = (art === 'widerruf' ? en ? 'The withdrawal period of 14 days is over, so we treat this as a cancellation. ' : 'Die Widerrufsfrist von 14 Tagen ist vorbei, darum behandeln wir das als Kündigung. ' : '')
       + (en ? `Contract ${k.id} is cancelled and ends on ${tag}. Premium stays on until then.` : `Der Vertrag ${k.id} ist gekündigt und endet am ${tag}. Bis dahin bleibt Premium an.`)
       + (art === 'wichtig' ? en ? ' We will check your reason and get back to you.' : ' Deinen Grund prüfen wir und melden uns.' : '');
@@ -222,8 +230,8 @@ export async function kuendige(env, body, ip, jetzt = Date.now()) {
   const inhalt = [en ? `Received on ${datum(jetzt, en, true)}` : `Eingegangen am ${datum(jetzt, en, true)}`, L(en ? 'Type' : 'Art', titel), L('Name', name), L(en ? 'Contract number' : 'Vertragsnummer', nr), L(en ? 'End requested' : 'Gewünschtes Ende', zum && datum(zum, en)), L(en ? 'Reason' : 'Grund', grund)].filter(Boolean).join('\n');
   let mail = true;
   try { await sende(env, email, en ? `Confirmation: ${titel}` : `Bestätigung: ${titel}`, `${was}\n\n${en ? 'Your statement' : 'Deine Erklärung'}\n${inhalt}`); } catch (_) { mail = false; }
-  // Was ein Mensch ansehen muss, geht auch an den Betreiber
-  const a = anbieter(env); if (a && (!k || art === 'wichtig')) await sende(env, a.mail, `Premium: ${ARTEN[art][0]}`, `${was}\n\n${inhalt}\nE-Mail: ${email}`).catch(() => {});
+  // Was ein Mensch ansehen muss, geht mit allen Angaben an den Betreiber, sonst nur, dass sich etwas geändert hat
+  if (!k || art === 'wichtig') await melde(env, ARTEN[art][0], `${was}\n\n${inhalt}\nE-Mail: ${email}`); else if (info) await melde(env, ...info);
   return { eingang: new Date(jetzt).toISOString(), mail };
 }
 

@@ -86,7 +86,7 @@ Set per environment on the Worker, never in the repository. A way only appears i
 Everyone is limited to 200 requests a day against abuse. Off until every value below is set on the Worker, until then the AI has no limits and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
 
 - `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit or credit card has to be active in the Mollie profile, [subscriptions](https://docs.mollie.com/docs/recurring-payments) are charged through one of them after the first payment
-- `ANBIETER`: exactly four lines like `IMPRESSUM`: name, street with number, postcode with town, email address. It is part of the terms and the confirmation, and cancellations that need a person go to this address
+- `ANBIETER`: exactly four lines like `IMPRESSUM`: name, street with number, postcode with town, email address. It is part of the terms and the confirmation, and this address gets a short note about every purchase, cancellation and withdrawal, with the person's details only if somebody has to check it
 - `PREMIUM_MONAT` and `PREMIUM_JAHR`: total prices like `2.99` and `24.99`. Running contracts keep their price
 - `KI_GRENZEN`, optional: other amounts as JSON, only the ones that differ. The defaults are `{"tage":14,"tipps":1,"erzaehlen":1,"mahlzeit":20,"alles":200}`: days of the trial, suggestions per week, speaking and meals per day, requests per day for everyone. The number for everyone is part of the terms, so do not lower it for running contracts
 - `KONTEN_OFFEN=1`: without it nobody new can create an account, see issue #4

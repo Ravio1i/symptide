@@ -2,7 +2,9 @@
 // Die Antwort des Servers ist immer gleich, was aus der Erklärung wird, steht in der Mail (src/premium.js)
 (() => {
   const main = document.querySelector('main'), E = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), suche = new URLSearchParams(location.search);
-  const X = { art: suche.get('art') === 'widerruf' ? 'widerruf' : 'ordentlich', nummer: suche.get('nr') || '', name: '', email: '', zum: '', grund: '' };
+  // Die App merkt sich die Adresse der Bestellung auf dem Gerät (store.js). Wer woanders kündigt, tippt sie ein
+  let gemerkt = ''; try { gemerkt = String(JSON.parse(localStorage.getItem('tide-kaufmail')) || ''); } catch (_) {}
+  const X = { art: suche.get('art') === 'widerruf' ? 'widerruf' : 'ordentlich', nummer: suche.get('nr') || '', name: '', email: gemerkt, zum: '', grund: '' };
   const feld = (n, text, mehr = '', cap = '') => `<div class="gr"><label class="lab" for="${n}">${text}</label><input id="${n}" name="${n}" class="card feld" value="${E(X[n])}" ${mehr}>${cap && `<p class="cap">${cap}</p>`}</div>`;
   const sprachen = () => `<div class="seg sprache" role="group" aria-label="${T`Sprache`}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button type="button" data-sprache="${k}" lang="${k}" aria-pressed="${Sprachen.ist() === k}"${Sprachen.ist() === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
   const ARTEN = () => ({ ordentlich: T`Ordentliche Kündigung`, wichtig: T`Kündigung aus wichtigem Grund`, widerruf: T`Widerruf` });

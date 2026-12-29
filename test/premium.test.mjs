@@ -88,7 +88,7 @@ test('12 Monate: Erst die bezahlte Zahlung schaltet frei, einmal, ohne Abo', asy
   assert.equal(await a.meldung(k.zahlung), 200); assert.equal(await a.ki(a.neu), 402); // gemeldet, aber noch offen
   a.m.zahle(k.zahlung); await a.meldung(k.zahlung); const bis = a.sql('SELECT bis FROM kaeufe')[0].bis;
   assert.equal(await a.ki(a.neu), 200); assert.ok(Math.abs(bis - plus(Date.now(), 12)) < 6e4);
-  await a.meldung(k.zahlung); assert.deepEqual([a.sql('SELECT bis FROM kaeufe')[0].bis, a.mails.length, Object.keys(a.m.abos).length], [bis, 1, 0]);
+  await a.meldung(k.zahlung); assert.deepEqual([a.sql('SELECT bis FROM kaeufe')[0].bis, a.mails.length, Object.keys(a.m.abos).length], [bis, 2, 0]);
   const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL); assert.ok(!('html' in mail)); // bleibt reiner Text
   for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x), x);
   assert.equal(a.sql('SELECT mail FROM kaeufe')[0].mail, null);
@@ -132,10 +132,17 @@ test('Kündigen verrät nicht, ob es einen Vertrag gibt. Was ein Mensch prüfen 
   const a = await aufbau(); await a.fertig('monat'); a.mails.length = 0;
   const [x, y] = [await a.ruf('POST /kuendigen', { art: 'ordentlich', email: MAIL }), await a.ruf('POST /kuendigen', { art: 'ordentlich', email: 'andere@example.com' })];
   assert.deepEqual([Object.keys(x.o), x.st, x.o.mail], [Object.keys(y.o), y.st, y.o.mail]);
-  assert.deepEqual(a.mails.map(m => m.to[0].email), [MAIL, 'andere@example.com', 'laden@example.com']);
+  assert.deepEqual(a.mails.map(m => m.to[0].email), [MAIL, 'laden@example.com', 'andere@example.com', 'laden@example.com']);
   await a.ruf('POST /kuendigen', { art: 'wichtig', email: MAIL, grund: 'geheimer Grund' }); assert.match(a.mails.at(-1).text, /geheimer Grund/); assert.equal(a.mails.at(-1).to[0].email, 'laden@example.com');
   for (const { name } of a.sql("SELECT name FROM sqlite_master WHERE type='table'")) assert.doesNotMatch(JSON.stringify(a.sql(`SELECT * FROM ${name}`)), /geheimer Grund|@example/, name);
   assert.equal((await a.ruf('POST /kuendigen', { art: 'constructor', email: MAIL })).st, 400);
+});
+test('Der Betreiber erfährt von Kauf, Kündigung und Widerruf, aber nicht, wer es war', async () => {
+  const a = await aufbau(), k = await a.fertig('monat'), ich = () => a.mails.filter(m => m.to[0].email === 'laden@example.com').map(m => [m.subject, m.text]);
+  await a.meldung(k.zahlung); const tag = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'long' }).format(k.bis);
+  for (const art of ['ordentlich', 'ordentlich', 'widerruf']) await a.ruf('POST /kuendigen', { art, name: 'Test Name', email: MAIL });
+  assert.deepEqual(ich(), [['Premium: Neuer Kauf', `Vertrag ${k.id}: Monatsabo für 2,99 €, bezahlt bis ${tag}.`], ['Premium: Kündigung', `Vertrag ${k.id} ist gekündigt und endet am ${tag}.`], ['Premium: Widerruf', `Vertrag ${k.id} ist widerrufen. 2,99 € gehen von selbst zurück.`]]); // zweimal kündigen meldet einmal
+  assert.doesNotMatch(JSON.stringify(ich()), /Test Name|test@example/);
 });
 test('Kündigen zu einem späteren Tag: Das Abo läuft bis zum Ende des Monats, in dem er liegt', async () => {
   const a = await aufbau(), k = await a.fertig('monat'), zum = plus(k.bis, 1) - 5 * TAG;
@@ -152,7 +159,7 @@ test('Widerruf: in der Frist volles Geld zurück und Schluss, danach zählt er a
   a.m.kaputt = false; await raeume(a.env); await raeume(a.env); await a.meldung(k.zahlung);
   assert.equal(a.m.zahlungen[k.zahlung].amountRefunded.value, '24.99'); assert.equal(a.m.rufe.filter(r => r[1].endsWith('/refunds') && r[2]).length, 1);
   const b = await aufbau(), l = await b.fertig('jahr'); await kuendige(b.env, { art: 'widerruf', email: MAIL }, '1', l.t + WIDERRUF + 1);
-  assert.match(b.mails.at(-1).text, /Widerrufsfrist von 14 Tagen ist vorbei/); await raeume(b.env); assert.equal(b.m.zahlungen[l.zahlung].amountRefunded, undefined); assert.equal(await b.ki(b.neu), 200);
+  assert.match(b.mails.findLast(m => m.to[0].email === MAIL).text, /Widerrufsfrist von 14 Tagen ist vorbei/); await raeume(b.env); assert.equal(b.m.zahlungen[l.zahlung].amountRefunded, undefined); assert.equal(await b.ki(b.neu), 200);
 });
 test('Konto löschen beendet das Abo auch dann, wenn Mollie gerade nicht antwortet, und eine späte Zahlung geht zurück', async () => {
   const a = await aufbau(), k = await a.fertig('monat'), [abo] = Object.values(a.m.abos); a.m.kaputt = true;
@@ -168,8 +175,9 @@ test('Klappt die Bestätigung nicht, gilt der Kauf trotzdem, und die Mail kommt 
 });
 test('Nach der Rückkehr sieht die App selbst nach, und Mollie bekommt auf Unbekanntes ein Ja', async () => {
   const a = await aufbau(); await a.kaufe('jahr'); const k = a.sql('SELECT * FROM kaeufe')[0];
-  assert.equal((await a.ruf('POST /premium/pruefen', {}, a.neu)).o.wartet, true); a.m.zahle(k.zahlung);
-  const { o } = await a.ruf('POST /premium/pruefen', {}, a.neu); assert.deepEqual([o.wartet, o.vertrag.nummer], [false, k.id]);
+  assert.equal((await a.ruf('POST /premium/pruefen', {}, a.neu)).o.wartet, true);
+  const spaet = await status(a.env, 'neu', Date.now() + 2 * 36e5); assert.deepEqual([spaet.wartet, spaet.offen], [false, true]); a.m.zahle(k.zahlung);
+  const { o } = await a.ruf('POST /premium/pruefen', {}, a.neu); assert.deepEqual([o.wartet, o.offen, o.vertrag.nummer], [false, false, k.id]);
   for (const id of ['', 'tr_gibtesnicht', '../customers']) assert.equal(await a.meldung(id), 200);
 });
 test('Monate rechnen: den 31. gibt es nicht überall', () => {
