@@ -5,6 +5,8 @@
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
   const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', TIPPS = 'tide-tipps', KAUFMAIL = 'tide-kaufmail', RAEUMEN = 2, hoerer = new Set();
+  // Reine Einstellungen. Alles andere hat jemand eingetragen, auch was hier noch niemand kennt: So geht beim Vergessen einer neuen Art nichts verloren
+  const EINSTELLUNG = new Set(['sprache', 'ki', 'start', 'seiten', 'aus', 'unslip', 'zyklus'].map(k => 'meta/' + k));
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
@@ -54,7 +56,7 @@ window.Konto = (() => {
     }
     const neu = await ruf('GET', '/all');
     // Auf einem anderen Gerät widerrufen: Der Server ist leer, was hier liegt, bleibt hier
-    const kopie = lies(KOPIE, {}), bleibt = !neu.ich.einwilligung && !Object.keys(neu.docs).length && (ich?.einwilligung ? Object.keys(kopie).length : Object.keys(kopie).some(p => p.startsWith('log/') || p === 'meta/krank' && Object.keys(kopie[p]).length));
+    const kopie = lies(KOPIE, {}), bleibt = !neu.ich.einwilligung && !Object.keys(neu.docs).length && (ich?.einwilligung ? Object.keys(kopie).length : Object.keys(kopie).some(p => !EINSTELLUNG.has(p) && Object.keys(kopie[p]).length));
     ich = neu.ich; merke(ICH, ich); weg(ZU);
     if (bleibt) { werdeLokal(); docs = kopie; } else docs = neu.docs;
     wartet().forEach(setze); frisch = true; melde();
