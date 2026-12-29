@@ -525,8 +525,9 @@ details[open] summary{margin-bottom:6px}
 .ge *{vector-effect:non-scaling-stroke}
 .ge circle{fill:currentColor;fill-opacity:.1;transition:fill-opacity .2s}
 .ge .au{stroke-width:2.1}
-.stimmen{display:grid;grid-template-columns:repeat(5,1fr)}
-.stimmen button{border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:var(--t1);font-weight:600;cursor:pointer;color:var(--mute)}
+.stimmen{display:flex;flex-wrap:wrap;column-gap:4px}
+@media (max-width:370px){.stimmen{margin-inline:-12px}}
+.stimmen button{flex:1 1 0;border:0;background:none;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:var(--t1);font-weight:600;cursor:pointer;color:var(--mute)}
 .stimmen .ge{width:44px;height:44px;transition:transform .2s ease,opacity .2s}
 .stimmen button:active .ge{transform:scale(.92)}
 .stimmen .on{color:#fff}
@@ -607,6 +608,10 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 /* Eintragen: gleich hohes Blatt, damit beim Wechseln nichts springt. Unten die Ablage mit den Stärken, fest über dem Knopf */
 #blatt.neu{height:700px}
 .neu .binnen{flex:1;min-height:0}
+/* Kopf bei großer Schrift: Das Kreuz bleibt oben rechts, die Zeit rutscht unter den Titel, statt ihn zu zerhacken */
+.neu .bkopf{position:relative;flex-wrap:wrap;row-gap:0;padding-right:66px}.neu .bkopf:has(.zurueck){padding-left:56px}
+.neu .bkopf .h2{flex:1 1 auto;min-height:44px;align-content:center}.neu .bkopf .link{margin-block:-8px}
+.neu .bkopf>.rund{position:absolute;top:0;right:14px}.neu .bkopf>.zurueck{right:auto;left:10px}
 /* Notiz: auf den anderen Seiten eine Karte mit dem Anfang des Textes, auf ihrer eigenen füllt das Feld den Platz bis zum Knopf */
 .nkarte{flex:none;width:100%;min-height:48px;padding:10px 12px 10px 14px;display:flex;align-items:center;gap:10px;text-align:left}
 .nkarte svg{flex:none;color:var(--ac)}.nkarte svg:last-child{width:16px;height:16px;color:var(--mute)}
@@ -625,11 +630,12 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .kacheln button:active{transform:scale(.97)}
 .kacheln svg{width:20px;height:20px;color:var(--ac)}
 .kacheln .on{background:#fff;border-color:#fff;color:var(--bg);font-weight:600}.kacheln .on svg{color:inherit}
-#ablage{max-height:158px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin-bottom:8px}
+#ablage{max-height:max(158px,min(9.9rem,30dvh));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin-bottom:8px}
 #ablage:empty,#schonda:empty{display:none}
 #schonda{margin-bottom:8px;color:#fff;overflow-wrap:anywhere}
-.ab{border:0;margin:0;padding:0;min-width:0;min-height:39px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ab b{min-width:0;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.ab{border:0;margin:0;padding:0;min-width:0;min-height:39px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 10px}
+/* Passt der Name nicht ohne Trennung daneben, rutscht die Stärke in voller Breite darunter */
+.ab b{flex:999 1 0;max-width:100%;font-weight:600;line-height:1.25;overflow-wrap:break-word}.ab .seg{flex:1 1 max(198px,10.5rem)}
 #ablage .reihe{padding:2px 0 6px}
 .posten{padding:0;max-width:100%}.posten:after{content:none}
 .posten button{height:32px;border:0;background:none;padding:0 2px 0 9px;display:flex;align-items:center;gap:6px;min-width:0;position:relative}.posten button:after{content:"";position:absolute;inset:-5px 0}
@@ -644,7 +650,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .rein{animation:rein .24s cubic-bezier(.2,.8,.2,1)}.zurueckrein{animation:rein .24s cubic-bezier(.2,.8,.2,1);--von:-22px}
 @keyframes rein{from{opacity:0;transform:translateX(var(--von,22px))}}
 @media (prefers-reduced-motion:reduce){.rein,.zurueckrein{animation:none}}
-@media (max-height:700px){#ablage{max-height:100px}}
+@media (max-height:700px){#ablage{max-height:max(100px,min(8rem,30dvh))}}
 
 /* Premium und die Seite zum Kündigen */
 .plan{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;cursor:pointer}

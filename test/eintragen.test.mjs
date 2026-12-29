@@ -112,3 +112,9 @@ test('Eigenes lässt sich schon auf der Startseite tippen, nicht erst hinter „
   assert.match(bau({ frei: { k: x('k') } }, T, feld), /^\[k\]<button[^>]* data-frei="g">/, 'was hinter „Alle“ getippt wurde, bleibt sichtbar');
   assert.equal(bau({ frei: { k: x('k'), g: x('g') } }, T, feld), '[k][g]');
 });
+test('Große Schrift: Im Eintragen-Blatt wird nichts mitten im Wort getrennt, Zeit und Stärke rutschen in eine eigene Zeile', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  assert.match(css, /\.neu \.bkopf\{[^}]*flex-wrap:wrap/);
+  assert.match(css, /\.ab\{[^}]*flex-wrap:wrap/);
+  assert.match(css, /\.ab b\{[^}]*overflow-wrap:break-word/, 'anywhere würde den Namen zerhacken, statt umzubrechen');
+});
