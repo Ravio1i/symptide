@@ -5,6 +5,27 @@ globalThis.Gesagt = (() => {
   const TAG = ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'];
   // Tageszeit: [Muster, übliche Stunde, gehört zur zweiten Tageshälfte]
   const TEIL = [[/vormittag/, 10], [/nachmittag/, 15, 1], [/mittag/, 12.5, 1], [/abend/, 19, 1], [/nacht/, 3], [/früh|morgens|morgen\b/, 8]];
+  // Mahlzeiten beim Namen, auch mit Tippfehlern wie "Fürhstück". Sie sagen, was es war, aber nicht wann: Frühstück gibt es auch um 11
+  const MAHL = [['Frühstück', /f\p{L}{2,4}st[üu]ck\p{L}*|breakfast/gu], ['Mittagessen', /mitt?ag\p{L}*es+en|(?<!\p{L})zum? mittag(?!\p{L})|(?<!\p{L})lunch(?!\p{L}| ?time)/gu], ['Abendessen', /abend(?:es+en|brot)|(?<!\p{L})zum? abend(?!\p{L})|(?<!\p{L})dinner(?!\p{L}| ?time)/gu]];
+  const ohneMahl = w => MAHL.reduce((x, [, r]) => x.replace(r, ' '), w);
+  // Welche Mahlzeit genannt ist, wenn es genau eine ist. "nach dem Frühstück" ist eine andere
+  function mahl(worte) {
+    const w = String(worte || '').toLowerCase().replace(/(?<!\p{L})(?:nach|vor|after|before) (?:(?:dem|the|my) )?\p{L}+/gu, ' '), l = MAHL.filter(([, r]) => w.search(r) >= 0);
+    return l.length === 1 ? l[0][0] : null;
+  }
+  const TRINKEN = /(kaffee|espresso|cappuccino|macchiato|latte|flat white|chai|tee|wasser|sprudel|cola|saft|schorle|limo|limonade|bier|radler|(?<!sch)wein|sekt|prosecco|aperol|milch|kakao|(?:heiße|trink) ?schokolade|smoothie|shake|(?<!to)mate|spezi|fanta|sprite|energy ?drink|kombucha)( \S+)?$|\b(coffee|tea|water|juice|milk|beer|wine|lemonade|soda|coke|cocoa|hot chocolate|squash|gin|cider)$/i;
+  // Bei "Müsli mit Milch" zählt, was vor dem mit steht
+  const trinkt = x => TRINKEN.test(String(x).split(/ (?:mit|in|ohne|with|without) /)[0].trim());
+  // Essen und Getränke einer Mahlzeit trennen: [Essen, Getränke]. Milch im Müsli bleibt beim Müsli, Zucker im Kaffee beim Kaffee
+  function teileAuf(teile, text = '') {
+    const essen = [], trinken = [], da = ' ' + text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' '; let vorher = null;
+    for (const t of teile) {
+      const k = t.toLowerCase(), darin = /(milch|milk|wasser|water|wein|wine|bier|beer)$/.test(k) && [' mit ', ' in ', ' with '].some(m => da.includes(m + k + ' ')), dazu = /^(zucker|honig|süßstoff|sugar|honey|sweetener)$/.test(k);
+      const ziel = vorher && (darin || dazu) ? vorher : trinkt(t) ? trinken : essen;
+      ziel.push(t); vorher = ziel;
+    }
+    return [essen, trinken];
+  }
   // Liefert den Zeitpunkt zu Worten wie "gestern abend" oder "vor zwei stunden", nie in der Zukunft
   function zeit(worte, jetzt = new Date()) {
     const w = String(worte || '').toLowerCase().replace(/[.,]/g, ' '), nie = d => d > jetzt ? new Date(jetzt) : d;
@@ -38,8 +59,9 @@ globalThis.Gesagt = (() => {
       if (!zurueck && d - jetzt > (nachts ? 0 : 18e5)) { d.setDate(d.getDate() - 1); if (!teil && h > 0 && h + min / 60 < 6.5) d.setHours(h + 12); }
       return nie(d);
     }
+    // "zum Frühstück" allein ist keine Zeit, dann gilt jetzt. An einem anderen Tag passt die übliche Stunde besser
+    if (!zurueck && !TEIL.some(([r]) => r.test(ohneMahl(w)))) return null;
     if (teil) { d.setHours(Math.floor(teil[1]), teil[1] % 1 * 60, 0, 0); if (!zurueck && d > jetzt && jetzt.getHours() < 5) d.setDate(d.getDate() - 1); return nie(d); }
-    if (!zurueck) return null;
     d.setHours(12, 0, 0, 0); return d;
   }
   // "kurz danach" zählt ab der vorher genannten Zeit, ebenfalls nie in der Zukunft
@@ -128,5 +150,5 @@ globalThis.Gesagt = (() => {
     const ohne = w.replace(/ (no|not|t|never) (\w+ )?(pain(ful)?|hurt|desire) /g, ' ');
     return angaben(schutz, stufe(ohne, / (\w+) (sexual )?desire /, muster), stufe(ohne, / (bit|lot) of pain /, muster) || stufe(ohne, / (\w+) (pain(ful)?|hurt) /, muster) || stufe(ohne, / hurts? (a )?(\w+) /, muster));
   }
-  return { zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
+  return { zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, teileAuf, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
 })();

@@ -805,11 +805,10 @@ const gegessen = n => einzeln(log().reverse().filter(e => e.kind === 'essen').fl
 const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', stuhl: 'Verdauung', sex: 'Sex', notiz: 'Notiz' };
 // Art der Mahlzeit: vorgeschlagen nach Uhrzeit, nur Getränke als Getränk. Selbst gewählt (B.artFest) gilt. Alte Einträge haben keine
 const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen', 'Getränk'];
-const TRINKEN = /(kaffee|espresso|cappuccino|macchiato|latte|tee|wasser|cola|saft|schorle|limo|limonade|bier|wein|sekt|milch|kakao|smoothie|shake|mate|spezi|fanta|sprite)( \S+)?$|\b(coffee|tea|water|juice|milk|beer|wine|lemonade|soda|coke|cocoa|hot chocolate|squash|gin|cider)$/i;
 const art = () => B.artFest || B.id ? B.art : artVon(alleTeile(), B.t);
-const artVon = (l, t) => {
+const artVon = (l, t, genannt) => {
   const d = new Date(t), h = d.getHours() + d.getMinutes() / 60;
-  return l.length && l.every(x => TRINKEN.test(x)) ? 'Getränk' : h >= 5 && h < 10.5 ? 'Frühstück' : h >= 11 && h < 15 ? 'Mittagessen' : h >= 17 && h < 22 ? 'Abendessen' : 'Snack';
+  return l.length && l.every(Gesagt.trinkt) ? 'Getränk' : genannt || (h >= 5 && h < 10.5 ? 'Frühstück' : h >= 11 && h < 15 ? 'Mittagessen' : h >= 17 && h < 22 ? 'Abendessen' : 'Snack');
 };
 const zeigeArt = () => { const a = $('#artname'); if (a) a.textContent = T(art()); blatt.querySelectorAll('[name=art]').forEach(r => { r.checked = r.value === art(); }); };
 const wann = () => { const d = new Date(B.t), t = Z.tag(d); return (t === heute() ? '' : kurz(d).replace(/^\S+ /, '') + ', ') + uhr(d); };
@@ -818,7 +817,7 @@ const REIHE = 34, zweit = n => String(n).padStart(2, '0');
 const rad = (name, werte) => `<div class="rad" tabindex="0" role="spinbutton" aria-label="${name}">${werte.map(w => `<div>${w}</div>`).join('')}</div>`;
 const raeder = () => {
   const n = Math.max(366, Z.abstand(Z.tag(radT()), heute()) + 31), tage = Array.from({ length: n }, (_, i) => { const t = Z.plus(heute(), i + 1 - n), w = Z.datum(t); return nah(t) ? titelTag(t) : kurz(w); });
-  return `<div class="card raeder num">${rad(T`Tag`, tage)}${rad(T`Stunde`, Array.from({ length: 24 }, (_, i) => zweit(i)))}${rad(T`Minute`, Array.from({ length: 60 }, (_, i) => zweit(i)))}</div>`;
+  return `<div class="card raeder num">${rad(T`Tag`, tage)}${rad(T`Stunde`, Array.from({ length: 24 }, (_, i) => zweit(i)))}${rad(T`Minute`, Array.from({ length: 60 }, (_, i) => zweit(i)))}</div><button type="button" class="c radjetzt" data-jetzt>${T`Jetzt`}</button>`;
 };
 const alleRaeder = () => [...blatt.querySelectorAll('.rad')], stand = r => Math.max(0, Math.min(r.childElementCount - 1, Math.round(r.scrollTop / REIHE)));
 function stelleRaeder(behavior = 'instant') {
@@ -1197,7 +1196,7 @@ function freiKarte(x, i) {
     offen: () => [T`„${x.worte}“`, `<span class="cap">${T`Das habe ich nicht verstanden, so wird es nicht eingetragen. Ändere es oben im Text, oder war es eine Mahlzeit?`}</span><div class="reihe"><button type="button" class="c" data-fessen="${i}">${T`Mahlzeit`}</button></div>`],
     stuhl: () => [T`Verdauung`, bristolFeld('ftyp' + i, x.typ, T`Ohne Typ wird das nicht eingetragen.`)],
     sex: () => [T`Sex`, sexReihen(x, `data-fsex="${i} `)],
-    essen: () => [T(artVon(x.teile, x.t || B.t)), x.teile.length ? `<div class="reihe">${x.teile.map((t, n) => `<button type="button" class="c" data-fteil="${i} ${n}" aria-label="${T`${E(t)} entfernen`}">${E(t)}<span class="x" aria-hidden="true">×</span></button>`).join('')}</div>` : `<input class="card feld" name="fwas${i}" maxlength="200" value="${E(x.was)}" placeholder="${T`Was gab es?`}" aria-label="${T`Was gab es?`}" autocomplete="off"><span class="cap">${T`Leer wird die Mahlzeit nicht eingetragen.`}</span>`],
+    essen: () => [T(artVon(x.teile, x.t || B.t, x.art)), x.teile.length ? `<div class="reihe">${x.teile.map((t, n) => `<button type="button" class="c" data-fteil="${i} ${n}" aria-label="${T`${E(t)} entfernen`}">${E(t)}<span class="x" aria-hidden="true">×</span></button>`).join('')}</div>` : `<input class="card feld" name="fwas${i}" maxlength="200" value="${E(x.was)}" placeholder="${T`Was gab es?`}" aria-label="${T`Was gab es?`}" autocomplete="off"><span class="cap">${T`Leer wird die Mahlzeit nicht eingetragen.`}</span>`],
   }[x.kind]();
   return `<div class="card infos fkarte"><div class="fkopf"><b>${E(titel)}</b>${freiZeit(i)}<button type="button" class="rund" data-fweg="${i}" aria-label="${T`${E(titel)} entfernen`}">${icon('zu')}</button></div>${freiRaeder(i)}${innen}</div>`;
 }
@@ -1308,6 +1307,12 @@ async function deute(text, t) {
   const { eintraege } = await db.verstehe(text, Sprachen.ist()), da = new Date(t);
   // Eigene Symptome so schreiben wie in der Auswahl
   const l = eintraege.map(({ wann, nach, worte, ...x }) => ({ ...x, t: Gesagt.danach(Gesagt.zeit(wann, da, Sprachen.ist()), nach, da)?.toISOString(), ...(x.kind === 'stuhl' && { typ: Gesagt.typ(worte, Sprachen.ist()) }), ...(x.kind === 'sex' && Gesagt.sex(worte, Sprachen.ist())), ...(x.kind === 'offen' && { worte }), ...(x.kind === 'symptom' && { name: eigene(x.side).find(n => n.toLowerCase() === x.name.toLowerCase()) || x.name }) }));
+  // Eine genannte Mahlzeit legt die Art fest. Getränke dazu werden ein eigener Eintrag zur selben Zeit
+  const mahle = eintraege.filter(x => x.kind === 'essen').length;
+  for (let i = l.length - 1; i >= 0; i--) if (l[i].kind === 'essen') {
+    const art = Gesagt.mahl(eintraege[i].wann) || (mahle === 1 ? Gesagt.mahl(text) : null), x = { ...l[i], ...(art && { art }) }, auf = Gesagt.teileAuf(x.teile, text).filter(k => k.length);
+    l.splice(i, 1, ...(auf.length ? auf.map(teile => ({ ...x, teile })) : [x]));
+  }
   l.sort((x, y) => new Date(x.t || t) - new Date(y.t || t)); // in der Reihenfolge des Tages
   const s = l.find(x => x.kind === 'stimmung');
   return { stand: '', liste: l.filter(x => x !== s), stim: s?.level || null, stimT: s?.t, hatte: !!s };
@@ -1321,11 +1326,12 @@ async function werteAus() {
 }
 function freiSpeichern() {
   if (!freiZahl()) return;
-  const jetzt = B.t, l = B.liste.filter(freiDa).map(({ was, ...x }) => {
+  const jetzt = B.t, l = B.liste.filter(freiDa).flatMap(({ was, ...x }) => {
     const t = x.t || jetzt;
     if (x.kind !== 'essen') return { ...x, ...(x.kind === 'stuhl' && { side: 'k' }), t };
     const teile = x.teile.length ? x.teile : trenne(was, 3) || [was.trim()];
-    return { kind: 'essen', art: artVon(teile, t), name: teile.join(', '), teile, t };
+    // Selbst Geschriebenes ist noch nicht in Essen und Getränke getrennt
+    return (x.teile.length ? [teile] : Gesagt.teileAuf(teile, was).filter(k => k.length)).map(l => ({ kind: 'essen', art: artVon(l, t, x.art), name: l.join(', '), teile: l, t }));
   });
   if (B.stim) l.unshift({ kind: 'stimmung', level: B.stim, t: B.stimT || jetzt });
   const basis = neueId(), ids = l.map((_, i) => basis + String(i).padStart(2, '0')), tage = l.map(e => Z.tag(e.t)).sort();
@@ -1854,6 +1860,7 @@ addEventListener('click', async ev => {
   else if ('frageja' in d) { nachfrage.close(); jaTun(); }
   else if (d.eigweg) { nachfrage.close(); loescheEigenes(d.eigweg); }
   else if ('ok' in d) speichere();
+  else if ('jetzt' in d) { setzeRadT(new Date().toISOString()); stelleRaeder(); liesRaeder(); zeigeArt(); }
   else if ('zeit' in d) { if (B.kind === 'frei') { liesRaeder(); B.dran = null; } B.zeit = !B.zeit; zeigeBlatt('[data-zeit]'); if (B.zeit && !B.id) $('.binnen').scrollTop = 0; }
   else if ('aendern' in d) { B.wahl = true; zeigeBlatt('[name=sym]:checked'); }
   else if (d.sym) {
