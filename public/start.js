@@ -7,8 +7,15 @@ globalThis.Startbild = (() => {
   const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))},${a})`;
   const misch = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
-  // 0 ist Neumond, .5 Vollmond
-  const mondalter = ms => { const a = (ms - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853; return a - Math.floor(a); };
+  // 0 ist Neumond, .5 Vollmond: der Winkel zwischen Mond und Sonne, mit den größten Störungen nach Meeus, Astronomical Algorithms, 2. Auflage, Kapitel 25 und 47.
+  // Auf etwa eine Viertelstunde genau, geprüft an der Tabelle der NASA (test/mond.test.mjs). Der gleichmäßige Umlauf allein läge bis zu 14 Stunden daneben
+  const mondalter = ms => {
+    const t = (ms - Date.UTC(2000, 0, 1, 12)) / 864e5 / 36525, sin = g => Math.sin(g * Math.PI / 180);
+    const D = 297.8502 + 445267.1115 * t, S = 357.5291 + 35999.0503 * t, M = 134.9634 + 477198.8676 * t, F = 93.2721 + 483202.0175 * t;
+    const a = (D + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + .658 * sin(2 * D) + .214 * sin(2 * M) - 2.1 * sin(S) - .114 * sin(2 * F)
+      + .059 * sin(2 * D - 2 * M) + .057 * sin(2 * D - S - M) + .053 * sin(2 * D + M) + .046 * sin(2 * D - S) - .041 * sin(S - M) - .035 * sin(D) - .03 * sin(S + M) - .02 * sin(2 * S) + .015 * sin(2 * D - 2 * F)) / 360;
+    return a - Math.floor(a);
+  };
 
   // Lage von Mond und Wasser. ort: 0 am Wasser, 1 ganz oben. hub: Stand des Wassers, folgt träge und schwappt nach. woge: wie aufgewühlt es ist
   const anfang = () => ({ ziel: RUHE, ort: 0, tempo: 0, hub: 0, hubTempo: 0, woge: 0, lauf: 0, richtung: 0, weg: 0 });
