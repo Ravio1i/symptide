@@ -158,7 +158,7 @@ test('Im Kalender ist die Phase das Muster der Linie, die Farbe gehört der Stim
   const muster = ['m', 'f', 'o', 'l'].map(a => css.match(new RegExp(`\\.woche \\.${a}:after\\{([^}]*)\\}`))[1].replace(/bottom:[^;]*;?/, ''));
   assert.equal(new Set(muster).size, 4);
   // Die Legende: Linien für die Phasen, Punkte in den Farben der Stimmung, so wie in daten.js
-  assert.match(js, /const legende = arten => [^\n]*farben\(arten, 1\)[^\n]*launen\(\)/);
+  assert.match(js, /const legende = \(arten, krank\) => [^\n]*farben\(arten, 1\)[^\n]*launen\(\)/);
   assert.equal(js.match(/\$\{legende\(/g).length, 2);
   DATEN.stimmen.forEach(([, f], i) => assert.ok(css.includes(`.lg .g${i + 1}{background:${f}}`)));
   for (const art of ['m', 'f', 'o', 'l']) assert.match(css, new RegExp(`\\.lg\\.zl \\.${art}\\{[^}]*var\\(--zl\\)`));

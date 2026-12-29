@@ -83,8 +83,8 @@ test('die letzten Mittel mit Dosis stehen als Chips da, jedes einmal, das neuest
   assert.deepEqual(D.letzteMittel([]), []);
   const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(js, /\$\{\[\.\.\.l, \.\.\.rest\]\.map\(symChip\)\.join\(''\)\}\$\{mittelChips\(\)\}/, 'unter „Häufig bei dir“');
-  assert.match(js, /B\.dazu = an \? \{ \.\.\.rest, med: \{ \.\.\.LEER\(\), name: m\.name, dose: m\.dose \} \} : rest;/, 'ein Tipp legt das Mittel in den Entwurf, ein zweiter nimmt es heraus');
-  assert.match(js, /const mittelChips = \(\) => versteckt\('med'\) \|\| B\.id \? ''/, 'nicht, wenn Medikamente ausgeblendet sind');
+  assert.match(js, /B\.dazu = an \? \{ \.\.\.rest, \[art\]: \{ \.\.\.LEER\(\), name: m\.name, dose: m\.dose \} \} : rest;/, 'ein Tipp legt das Mittel in den Entwurf, ein zweiter nimmt es heraus');
+  assert.match(js, /const chipMittel = \(\) => D\.letzteMittel\(log\(\)\.filter\(e => e\.kind === 'med' && !versteckt\(mittelArt\(e\.name\)\)\)\)/, 'nicht, wenn Medikamente oder Supplements ausgeblendet sind');
 });
 test('„Wie gestern“ nimmt Stimmung, Symptome und Mittel von gestern, sonst nichts, und trägt erst mit dem Knopf ein', () => {
   const e = (t, x) => ({ t: `2026-12-27T${t}:00`, ...x });
@@ -117,4 +117,9 @@ test('Große Schrift: Im Eintragen-Blatt wird nichts mitten im Wort getrennt, Ze
   assert.match(css, /\.neu \.bkopf\{[^}]*flex-wrap:wrap/);
   assert.match(css, /\.ab\{[^}]*flex-wrap:wrap/);
   assert.match(css, /\.ab b\{[^}]*overflow-wrap:break-word/, 'anywhere würde den Namen zerhacken, statt umzubrechen');
+});
+test('Supplement umbenennen: Es bleibt ein Supplement, bis man es umstellt', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), zeile = app.match(/const mittelJetzt = .*/)[0];
+  const jetzt = B => new Function('B', 'log', 'mittelArt', zeile + 'return mittelJetzt();')(B, () => [{ id: '1', name: 'Alt' }, { id: '2', name: 'Pille' }], n => n === 'Alt' ? 'supp' : 'med');
+  assert.equal(jetzt({ id: '1', name: 'Neu' }), 'supp'); assert.equal(jetzt({ id: '1', name: 'Neu', mart: 'med' }), 'med'); assert.equal(jetzt({ id: '2', name: 'Neu' }), 'med');
 });

@@ -54,7 +54,7 @@ window.Konto = (() => {
     }
     const neu = await ruf('GET', '/all');
     // Auf einem anderen Gerät widerrufen: Der Server ist leer, was hier liegt, bleibt hier
-    const kopie = lies(KOPIE, {}), bleibt = !neu.ich.einwilligung && !Object.keys(neu.docs).length && (ich?.einwilligung ? Object.keys(kopie).length : Object.keys(kopie).some(p => p.startsWith('log/')));
+    const kopie = lies(KOPIE, {}), bleibt = !neu.ich.einwilligung && !Object.keys(neu.docs).length && (ich?.einwilligung ? Object.keys(kopie).length : Object.keys(kopie).some(p => p.startsWith('log/') || p === 'meta/krank' && Object.keys(kopie[p]).length));
     ich = neu.ich; merke(ICH, ich); weg(ZU);
     if (bleibt) { werdeLokal(); docs = kopie; } else docs = neu.docs;
     wartet().forEach(setze); frisch = true; melde();

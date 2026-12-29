@@ -55,7 +55,7 @@ test('Die App: Knopf im Rückblick, Zeitraum, Drucken über eine eigene Kopie in
   const app = lies('app.js'), css = lies('app.css'), druck = css.slice(css.indexOf('@media print{'));
   assert.match(app, /data-termin="w4">\$\{T`Für den Termin`\}/);
   assert.match(app, /\[\['w4', T`4 Wochen`\], \['m3', T`3 Monate`\]\]/);
-  assert.match(app, /Termin\.zaehle\(log\(\), mitZyklus\(\) \? perioden\(\) : \{\}, heute\(\), terminSpanne\)/);
+  assert.match(app, /Termin\.zaehle\(log\(\), mitZyklus\(\) \? perioden\(\) : \{\}, heute\(\), terminSpanne, n => mittelArt\(n\) === 'supp'\)/);
   assert.match(druck, /html\.druckt body>:not\(#druck\)\{display:none!important\}/); assert.match(druck, /#druck\{display:block;color:#000;background:#fff/);
   assert.ok(lies('index.html').includes('<script src="/termin.js"></script>') && lies('sw.js').includes("'/termin.js'"));
 });
@@ -81,4 +81,11 @@ test('Gedruckt wird die Seite der Vorschau, und nur währenddessen ist der Rest 
   // Ohne die Klasse greift keine Regel, die den Rest ausblendet: ein Druck aus dem Browser-Menü zeigt die App
   const druck = css.slice(css.indexOf('@media print{'));
   assert.doesNotMatch(druck, /(?<!html\.druckt )body>:not\(#druck\)/);
+});
+
+test('Supplements stehen getrennt von Medikamenten, alte Einträge bleiben, wie sie sind', () => {
+  const l = [{ kind: 'med', name: 'Testmittel', t: '2026-12-20T10:00:00' }, { kind: 'med', name: 'Magnesium', t: '2026-12-21T10:00:00' }];
+  const d = Termin.zaehle(l, {}, '2026-12-23', 'w4', n => n === 'Magnesium');
+  assert.deepEqual(d.med, [{ name: 'Testmittel', tage: 1 }]); assert.deepEqual(d.supp, [{ name: 'Magnesium', tage: 1 }]);
+  assert.match(Termin.seite(d, t => t), /Supplements/); assert.equal(Termin.zaehle(l, {}, '2026-12-23', 'w4').med.length, 2);
 });

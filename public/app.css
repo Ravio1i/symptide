@@ -625,8 +625,10 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #perchip{display:contents}
 .neu #toast{top:calc(env(safe-area-inset-top) + 8px)}
 .c.per{gap:5px;border-color:var(--ac)}.c.per svg{width:15px;height:15px;margin-left:-3px}
-.kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.7em,1fr));gap:8px}
-.kacheln button{position:relative;min-height:62px;padding:8px 2px;border-radius:14px;border:1px solid var(--rand);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:var(--t1);line-height:1.2;transition:background .15s,color .15s,transform .15s}
+/* Sechs Bereiche in zwei Reihen zu dritt, bei vieren zwei und zwei. Wird die Schrift groß, bricht es von selbst um */
+.kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(6.3em,calc(33.3% - 6px)),1fr));gap:8px;font-size:var(--t1)}
+.kacheln:has(>:nth-child(4):last-child){grid-template-columns:1fr 1fr}
+.kacheln button{position:relative;min-width:0;min-height:58px;padding:7px 2px;border-radius:14px;border:1px solid var(--rand);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:var(--t1);line-height:1.2;transition:background .15s,color .15s,transform .15s}
 .kacheln button:active{transform:scale(.97)}
 .kacheln svg{width:20px;height:20px;color:var(--ac)}
 .kacheln .on{background:#fff;border-color:#fff;color:var(--bg);font-weight:600}.kacheln .on svg{color:inherit}
@@ -701,3 +703,11 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .c.gestern{flex:none;width:100%;height:auto;min-height:46px;padding:7px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;white-space:normal;text-align:left;margin-bottom:14px}
 .c.gestern span{font-size:var(--t1);color:var(--mute);overflow-wrap:anywhere}
 .c[data-mittel] svg{width:15px;height:15px;margin-right:5px}
+
+/* Krankheiten: im Kalender ein ruhiges Band hinter den Tagen, weder Phase (Linie) noch Stimmung (Farbe) */
+.woche .kr{background:linear-gradient(rgba(255,255,255,.17),rgba(255,255,255,.17)) 0 -3px/100% 28px no-repeat}
+.woche .kra{border-radius:14px 0 0 14px}.woche .kre{border-radius:0 14px 14px 0}.woche .kra.kre{border-radius:14px}
+.lg .kr{width:18px;border-radius:5px;background:rgba(255,255,255,.3)}
+.tag.kra{border-color:rgba(255,255,255,.4)}
+.krpick{padding:10px 0 14px}
+#wliste .hinweis{padding-bottom:12px}

@@ -29,3 +29,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0023](0023-webseite-zaehlt-anonym.md) | The website counts views anonymously on the server | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
 | [0024](0024-kein-zugangscode-mehr.md) | Apple, Google and email lead into the account, there is no access code any more | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |
 | [0025](0025-apps-per-knopf-verbinden.md) | Unslip connects with a button through OAuth, every person has a key of their own | Proposed | [#91](https://github.com/trashures/symptide/issues/91) |
+| [0026](0026-krankheiten-neben-dem-zeitstrahl.md) | Illnesses are stored next to the entries, supplements stay medicine entries with their own label | Proposed |  |
