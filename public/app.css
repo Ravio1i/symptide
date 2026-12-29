@@ -625,10 +625,12 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #perchip{display:contents}
 .neu #toast{top:calc(env(safe-area-inset-top) + 8px)}
 .c.per{gap:5px;border-color:var(--ac)}.c.per svg{width:15px;height:15px;margin-left:-3px}
-.kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.7em,1fr));gap:8px}
-.kacheln button{position:relative;min-height:62px;padding:8px 2px;border-radius:14px;border:1px solid var(--rand);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:var(--t1);line-height:1.2;transition:background .15s,color .15s,transform .15s}
+/* Drei und zwei, bei vier Bereichen zwei und zwei. Wird die Schrift groß, bricht es von selbst um */
+.kacheln{display:flex;flex-wrap:wrap;gap:8px}
+.kacheln button{position:relative;flex:1 1 calc(33.3% - 8px);min-height:46px;padding:6px 4px;border-radius:14px;border:1px solid var(--rand);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-size:var(--t1);line-height:1.2;transition:background .15s,color .15s,transform .15s}
 .kacheln button:active{transform:scale(.97)}
-.kacheln svg{width:20px;height:20px;color:var(--ac)}
+.kacheln button:first-child:nth-last-child(4),.kacheln button:first-child:nth-last-child(4)~button{flex-basis:calc(50% - 8px)}
+.kacheln svg{flex:none;width:18px;height:18px;color:var(--ac)}
 .kacheln .on{background:#fff;border-color:#fff;color:var(--bg);font-weight:600}.kacheln .on svg{color:inherit}
 #ablage{max-height:max(158px,min(9.9rem,30dvh));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin-bottom:8px}
 #ablage:empty,#schonda:empty{display:none}
