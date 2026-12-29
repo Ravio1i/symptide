@@ -1,4 +1,4 @@
-# ADR-0026: Krankheiten und Supplements stehen neben den Einträgen und gehen nie an die KI
+# ADR-0026: Krankheiten stehen neben den Einträgen, Supplements bleiben Einträge der Art Medizin
 
 Status: **Vorgeschlagen** · 2026-12-29
 
