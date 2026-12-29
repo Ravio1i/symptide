@@ -318,7 +318,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -482,7 +482,7 @@ function wochen(j, m, je, v, lf) {
     for (const t of tage) {
       if (!t) { g += '<span></span>'; continue; }
       const p = t <= h ? phase(t) : null, w = t > h && v?.von <= t && t <= v?.bis, sw = lf && G.stand(lf, t), neu = sw?.neu && t <= lf && sw.woche, z = (je[t] || []).length, auf = a(t), art = w ? 'v' : p?.art || '';
-      g += `<button type="button" data-ktag="${t}" class="${art}${t === h ? ' heute' : ''}${t === S.kt ? ' an' : ''}" aria-pressed="${t === S.kt}"${t === h ? ' aria-current="date"' : ''}${t > h && !w && !neu && t !== lf ? ' disabled' : ''} aria-label="${lang(Z.datum(t))}${p ? ', ' + (T(D.phasen[p.art]?.[2]) || T`Schwangerschaft`) : ''}${neu ? ', ' + T`${neu}. Woche beginnt` : ''}${t === lf ? ', ' + T`errechneter Termin` : ''}${w ? ', ' + T`Periode erwartet` : ''}${z ? `, ${z} ${z > 1 ? T`Einträge` : T`Eintrag`}, ${auf < .25 ? T`ruhiger Tag` : auf < .55 ? T`bewegter Tag` : T`heftiger Tag`}` : ''}"><b>${+t.slice(8)}</b>${neu ? `<em>${T`${neu}. W`}</em>` : ''}</button>`;
+      g += `<button type="button" data-ktag="${t}" class="${art}${t === h ? ' heute' : ''}${t === S.kt ? ' an' : ''}" aria-pressed="${t === S.kt}"${t === h ? ' aria-current="date"' : ''} tabindex="-1"${t > h && !w && !neu && t !== lf ? ' disabled' : ''} aria-label="${lang(Z.datum(t))}${p ? ', ' + (T(D.phasen[p.art]?.[2]) || T`Schwangerschaft`) : ''}${neu ? ', ' + T`${neu}. Woche beginnt` : ''}${t === lf ? ', ' + T`errechneter Termin` : ''}${w ? ', ' + T`Periode erwartet` : ''}${z ? `, ${z} ${z > 1 ? T`Einträge` : T`Eintrag`}, ${auf < .25 ? T`ruhiger Tag` : auf < .55 ? T`bewegter Tag` : T`heftiger Tag`}` : ''}"><b>${+t.slice(8)}</b>${neu ? `<em>${T`${neu}. W`}</em>` : ''}</button>`;
     }
     g += '</div>';
   }
@@ -521,13 +521,25 @@ function kalender(rein) {
   <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) && arten.size ? farben(arten) : ''}
   <section id="ktag" aria-live="polite">${tagKarte()}</section>
   <div class="liste">${!dieser && !spaeter ? '' : lf ? terminKarten(lf) : kurzVor ? `<button type="button" class="card rc" data-zyklus><span><b>${T`Nächste Periode`}</b>${T`etwa ${spanne(v.von, v.bis)}`}</span>${icon('re')}</button>` : naechste(true)}${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>`}</div></main>${nav()}`;
-  $('.kal').scrollTop = pos;
+  $('.kal').scrollTop = pos; kalHalt();
 }
+// Der Monat ist ein einziger Halt für die Tabtaste: der gewählte Tag, sonst heute, sonst der erste. Die Pfeiltasten gehen von dort weiter
+const kalTage = () => [...app.querySelectorAll('[data-ktag]:not(:disabled)')];
+function kalHalt(t) {
+  const l = kalTage(), ziel = D.kalHalt(l.map(b => b.dataset.ktag), t || S.kt, heute());
+  for (const b of l) b.tabIndex = b.dataset.ktag === ziel ? 0 : -1;
+  return l.find(b => b.dataset.ktag === ziel);
+}
+addEventListener('keydown', ev => {
+  const von = ev.target.dataset?.ktag, n = von && D.kalPfeil(ev); if (!n || ev.defaultPrevented) return;
+  const ziel = D.kalZiel(kalTage().map(b => b.dataset.ktag), von, n, Z.plus); ev.preventDefault();
+  if (ziel) kalHalt(ziel).focus();
+});
 // Ein Tipp wählt den Tag, der zweite öffnet ihn in der Timeline
 function waehleTag(t) {
   if (S.kt === t && t <= heute()) return oeffneTag(t);
   S.kt = t; app.querySelectorAll('[data-ktag]').forEach(b => { const an = b.dataset.ktag === t; b.classList.toggle('an', an); b.setAttribute('aria-pressed', an); });
-  $('#ktag').innerHTML = tagKarte();
+  kalHalt(t); $('#ktag').innerHTML = tagKarte();
 }
 // Zurück im Kalender steht man wieder am selben Tag
 function oeffneTag(t) { S.zurueck = { monat: S.monat, kt: t }; springe(t); }
