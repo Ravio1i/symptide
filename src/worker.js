@@ -508,8 +508,8 @@ async function api(req, env) {
     case 'GET /premium': return json(await kauf());
     case 'POST /premium/pruefen':
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'kauf-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      await Premium.pruefe(env, ich, url.origin);
-      return json(await kauf());
+      await Premium.pruefe(env, ich, url.origin, body.nr);
+      return json({ ...await kauf(), gescheitert: await Premium.gescheitert(db, body.nr) });
     case 'POST /premium/kaufen':
       if (!await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403); // ohne Einwilligung bekommt keine KI etwas, also gäbe es nichts zu kaufen
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'kauf-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
