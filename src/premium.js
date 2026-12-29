@@ -210,13 +210,15 @@ async function bestaetige(env, k) {
 // Wann der Vertrag endet: am Ende des bezahlten Zeitraums, oder dessen, in dem der gewünschte Tag liegt
 function ende(k) { let b = k.bis; if (k.plan === 'monat' && k.zum) for (let n = 1; b < k.zum; n++) b = plus(k.bis, n); return b; }
 const ARTEN = { ordentlich: ['Ordentliche Kündigung', 'Ordinary cancellation'], wichtig: ['Kündigung aus wichtigem Grund', 'Cancellation for good cause'], widerruf: ['Widerruf', 'Withdrawal'] };
+// Wer die Nummer mit dem Wort davor kopiert („Vertrag P-…“), meint trotzdem die Nummer
+const NUMMER = new RegExp(`\\bP-[${ZEICHEN}]{10}\\b`);
 // Die Antwort ist immer gleich, ob es den Vertrag gibt oder nicht. Was daraus wird, steht nur in der Mail an die angegebene Adresse:
 // Sonst könnte jeder ausprobieren, wer Symptide nutzt. Name und Grund werden nicht gespeichert
 export async function kuendige(env, body, ip, jetzt = Date.now()) {
   if (!kuendbar(env)) throw new Fehler(503, 'aus');
   const db = env.DB, en = body.sprache === 'en', text = (x, n) => typeof x === 'string' ? x.trim().slice(0, n) : '', art = body.art;
   if (!Object.hasOwn(ARTEN, art)) throw new Fehler(400, 'daten');
-  const email = adresse(body.email), wer = await adressHash(env, email), ipHash = await hmac(env, 'ip|' + ip), nr = text(body.nummer, 40).toUpperCase(), name = text(body.name, 100), grund = art === 'wichtig' ? text(body.grund, 1000) : '';
+  const email = adresse(body.email), wer = await adressHash(env, email), ipHash = await hmac(env, 'ip|' + ip), roh = text(body.nummer, 40).toUpperCase(), nr = roh.match(NUMMER)?.[0] || roh, name = text(body.name, 100), grund = art === 'wichtig' ? text(body.grund, 1000) : '';
   const wunsch = art === 'ordentlich' && /^\d{4}-\d\d-\d\d$/.test(body.zum || '') ? Date.parse(body.zum) || 0 : 0, zum = wunsch < plus(jetzt, 60) ? wunsch : 0;
   if (await zahl(db, 'e|' + wer, jetzt - STUNDE) >= JE_ADRESSE_STUNDE || await zahl(db, 'i|' + ipHash, jetzt - STUNDE) >= JE_IP_STUNDE) throw new Fehler(429, 'zu oft');
   await db.batch(['e|' + wer, 'i|' + ipHash].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt)));
