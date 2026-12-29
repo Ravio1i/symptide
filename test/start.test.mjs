@@ -40,9 +40,8 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
     assert.deepEqual((await wege({ google: true })).an(), ['google', 'passkey']);
     const x = await wege({ google: true, apple: true, email: true }), alle = ['apple', 'google', 'email', 'passkey']; assert.deepEqual(x.an(), alle); assert.doesNotMatch(x.form.innerHTML, /<input/);
     x.klick('email'); assert.match(x.form.innerHTML, /id="email"/); x.klick('zurueck'); assert.deepEqual(x.an(), alle);
-    // Der Zugangscode von früher steht nur da, solange der Server noch einen kennt
-    const c = await wege({ google: true, zugangscode: true }); assert.deepEqual(c.an(), ['google', 'passkey', 'zugangscode']);
-    c.klick('zugangscode'); assert.match(c.form.innerHTML, /id="code"/); c.klick('zurueck'); assert.deepEqual(c.an(), ['google', 'passkey', 'zugangscode']);
+    // Einen Zugangscode gibt es nicht mehr, auch nicht, wenn ein Server von früher ihn noch nennt
+    assert.deepEqual((await wege({ google: true, zugangscode: true })).an(), ['google', 'passkey']);
     // Hinter der Sperre des Privatmodus ohne Passkey, beim Verbinden gleich mit dem Feld
     assert.deepEqual((await wege({ google: true }, { passkey: false, zurueck() {} })).an(), ['google', 'zurueck']);
     const v = await wege({ google: true, email: true }, { verbinden: true }); assert.match(v.form.innerHTML, /id="email"/); assert.deepEqual(v.an(), []);
@@ -50,7 +49,7 @@ test('Der Startscreen ist eingebunden und zeigt nur Anmeldewege, die der Server 
     const lager = {}; globalThis.localStorage = { getItem: k => lager[k] ?? null, setItem: (k, w) => { lager[k] = String(w); } };
     try {
       globalThis.Anmelden.merkePasskey(); assert.equal(lager['symptide-passkey'], '1');
-      const g = await wege({ google: true, zugangscode: true }); assert.deepEqual(g.an(), ['passkey', 'google', 'zugangscode']);
+      const g = await wege({ google: true }); assert.deepEqual(g.an(), ['passkey', 'google']);
       assert.match(g.form.innerHTML, /^<p[^>]*><\/p><button type="button" class="btn" data-an="passkey">/);
       assert.deepEqual((await wege({ google: true }, { passkey: false, zurueck() {} })).an(), ['google', 'zurueck']);
     } finally { delete globalThis.localStorage; }

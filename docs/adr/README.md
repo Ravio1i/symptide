@@ -27,5 +27,5 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0021](0021-premium-fuer-die-ki.md) | Small amounts of AI are free, Premium lifts the limits, sold through Mollie or given as a code. Replaces 0005 once accepted | Proposed | [#3](https://github.com/trashures/symptide/issues/3) |
 | [0022](0022-coderabbit-prueft-pull-requests.md) | CodeRabbit comments on pull requests but decides nothing | Accepted |  |
 | [0023](0023-webseite-zaehlt-anonym.md) | The website counts views anonymously on the server | Proposed | [#2](https://github.com/trashures/symptide/issues/2) |
-| [0024](0024-kein-zugangscode-mehr.md) | Apple, Google and email lead into the account, the access code goes away after a transition | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |
+| [0024](0024-kein-zugangscode-mehr.md) | Apple, Google and email lead into the account, there is no access code any more | Proposed | [#4](https://github.com/trashures/symptide/issues/4) |
 | [0025](0025-apps-per-knopf-verbinden.md) | Unslip connects with a button through OAuth, every person has a key of their own | Proposed | [#91](https://github.com/trashures/symptide/issues/91) |

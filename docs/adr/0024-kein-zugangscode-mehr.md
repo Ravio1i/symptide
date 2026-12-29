@@ -10,6 +10,8 @@ Der Zugangscode stammt aus der Zeit, als der Betreiber jede Person von Hand eint
 
 Zugangscode und Startcode entfallen, neue gibt es nicht mehr. Bis alle Konten von früher einen Weg verbunden haben, melden vorhandene Codes noch an: ein kleiner Knopf unter den anderen, nur solange die Datenbank einen Code kennt. Ein Startcode gilt dabei nur, solange kein Weg verbunden ist. Danach fällt auch das weg, in der App und auf dem Server. Die Anmeldeseite zeigt Apple, Google und E-Mail gleich groß, den Passkey kleiner darunter. Damit ändert sich an ADR-0017 und ADR-0010 nur der Zugangscode, der dort noch als Weg und als Ersatz genannt ist.
 
+Nachtrag 2026-12-29: Der Übergang ist zu Ende, `POST /code` und der Knopf sind weg. Noch nicht alle Konten von früher hatten da einen Weg verbunden. Wer angemeldet ist, kann das in den Einstellungen nachholen.
+
 ## Konsequenzen
 
 - Der letzte verbundene Weg lässt sich nie trennen. Ein Passkey zählt dabei nicht, denn mit dem Gerät wäre auch das Konto weg.
