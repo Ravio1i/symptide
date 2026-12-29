@@ -23,6 +23,7 @@ const I = {
   krank: '<path d="M14 14.500V5a2.500 2.500 0 0 0-5 0v9.500a4.500 4.500 0 1 0 5 0zM11.500 9v8.500"/>',
   notiz: '<path d="M5 7h14M5 12h14M5 17h8"/>',
   essen: '<path d="M6 3v7a2.3 2.3 0 0 0 4.600 0V3M8.300 3v18M17.500 21V3c-2.300 1.500-3.800 4.500-3.800 8.300h3.800"/>',
+  nochmal: '<path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500"/>',
   mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
   fahrt: '<path d="M4.500 21L10 5M19.500 21L14 5M12 21v-3.500M12 13.500v-2.500M12 7.500V6"/>',
   erledigt: '<circle cx="12" cy="12" r="8.5"/><path d="M8.300 12.300l2.500 2.500 4.900-5.200"/>',
@@ -1061,8 +1062,10 @@ const mittelAn = m => { const x = B.dazu?.[mittelArt(m.name)]; return x?.name ==
 const chipMittel = () => D.letzteMittel(log().filter(e => e.kind === 'med' && !versteckt(mittelArt(e.name))));
 const mittelChips = () => B.id ? '' : chipMittel().map((m, i) => `<button type="button" class="c${mittelAn(m) ? ' on' : ''}" data-mittel="${i}" aria-pressed="${mittelAn(m)}">${icon(mittelArt(m.name))}${E([m.name, m.dose].filter(Boolean).join(' '))}</button>`).join('');
 // „Wie gestern“ füllt den leeren Entwurf mit Stimmung, Symptomen und Mittel von gestern. Eingetragen wird erst mit dem Knopf unten
-const gesternText = g => [...(g.stim ? [T(D.stimmen[g.stim - 1][0])] : []), ...g.mehr.map(x => nenne(x.name)), ...(g.med ? [[g.med.name, g.med.dose].filter(Boolean).join(' ')] : [])].join(', ');
-const wieGestern = () => { const g = !B.id && !B.stim && !B.mehr.length && !Object.keys(B.dazu || {}).length && !B.periode && Z.tag(B.t) === heute() && D.wieTag(log(), Z.plus(heute(), -1)); return g ? `<button type="button" class="c gestern" data-wiegestern><b>${T`Wie gestern`}</b><span>${E(gesternText(g))}</span></button>` : ''; };
+// Eine schmale Bubble vor den häufigen Symptomen: die ersten zwei stehen da, der Rest als Zahl. Vorgelesen wird alles
+const gesternListe = g => [...(g.stim ? [T(D.stimmen[g.stim - 1][0])] : []), ...g.mehr.filter(x => !versteckt(x.side + x.name)).map(x => nenne(x.name)), ...(g.med && !versteckt(mittelArt(g.med.name)) ? [[g.med.name, g.med.dose].filter(Boolean).join(' ')] : [])];
+const wieGestern = () => { const g = !B.liste?.length && !B.id && !B.stim && !B.mehr.length && !Object.keys(B.dazu || {}).length && !B.periode && Z.tag(B.t) === heute() && D.wieTag(log(), Z.plus(heute(), -1)), l = g ? gesternListe(g) : [], n = l.length > 3 ? 2 : l.length;
+  return l.length ? `<button type="button" class="c gestern" data-wiegestern aria-label="${T`Wie gestern`}: ${E(l.join(', '))}">${icon('nochmal')}${T`Wie gestern`}<span>${E(l.slice(0, n).join(', '))}</span>${l.length > n ? `<b>+${l.length - n}</b>` : ''}</button>` : ''; };
 // Eigenes tippen: hinter „Alle“ je ein Knopf für Körper und Gefühl, auf der Startseite einer, der die Felder für beides öffnet
 const freiFeld = s => B.frei?.[s] ? mitOhr('frei-' + s, `<input class="card feld" name="frei-${s}" maxlength="60" value="${E(B.frei[s].name)}" placeholder="${s === 'k' ? T`Was spürst du im Körper?` : T`Was fühlst du?`}" aria-label="${s === 'k' ? T`Eigenes, Körper` : T`Eigenes, Gefühl`}">`) : `<button type="button" class="c" data-frei="${s}">${T`+ Eigenes`}</button>`;
 const eigenesStart = () => { const zu = ['k', 'g'].filter(s => !B.frei?.[s]); return ['k', 'g'].filter(s => B.frei?.[s]).map(freiFeld).join('') + (zu.length ? `<button type="button" class="c" data-frei="${zu.join('')}">${T`+ Eigenes`}</button>` : ''); };
@@ -1093,8 +1096,8 @@ const zeigeWort = () => {
 const listeInnen = () => B.liste?.length ? `<div class="lab">${T`Außerdem erkannt`}</div>${B.liste.map(freiKarte).join('')}` : '';
 function startSeite() {
   const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k)), arten = ANDERE.filter(k => !versteckt(k) || B.dazu?.[k]);
-  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}${eigenesStart()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
-  return stimmReihe(true) + wortFeld() + `<div class="gr" id="freiliste">${listeInnen()}</div>` + (B.liste?.length ? '' : wieGestern()) + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${perChip()}</div>${auswahl()}</div>` : kurz_())
+  const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${wieGestern()}${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}${eigenesStart()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
+  return stimmReihe(true) + wortFeld() + `<div class="gr" id="freiliste">${listeInnen()}</div>` + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${wieGestern()}${perChip()}</div>${auswahl()}</div>` : kurz_())
     + (arten.length || !versteckt('krank') ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}${versteckt('krank') ? '' : `<button type="button" data-krank>${icon('krank')}<span>${T`Krankheit`}</span></button>`}</div></div>` : '');
 }
 function auswahl() {

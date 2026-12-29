@@ -54,6 +54,6 @@ test('Das Mikrofon am Feld braucht dieselbe Zustimmung und denselben Rest wie da
   assert.match(feld({ wstand: 'hoert' }), /readonly[\s\S]*Aufnahme beenden[\s\S]*data-worttonweg/, 'beim Zuhören lässt es sich beenden und verwerfen');
 });
 test('Die Gesichter stehen über dem Feld, „Wie gestern“ darunter, und ein selbst angetipptes Gesicht bleibt', () => {
-  assert.match(js, /return stimmReihe\(true\) \+ wortFeld\(\) \+ [^\n]*wieGestern\(\)\) \+/);
+  assert.match(js, /return stimmReihe\(true\) \+ wortFeld\(\) \+ [^\n]*kurz_\(\)\)/); assert.match(js, /const kurz_ = [^\n]*wieGestern\(\)/);
   assert.match(js, /if \(v\.stim && !b\.stimFest\) b\.stim = v\.stim;/); assert.match(js, /B\.stimFest = !!B\.stim;/); assert.match(js, /B\.stim \|\|= g\.stim;/);
 });

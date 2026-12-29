@@ -99,9 +99,21 @@ test('„Wie gestern“ nimmt Stimmung, Symptome und Mittel von gestern, sonst n
   const tipp = js.slice(js.indexOf("else if ('wiegestern' in d)"), js.indexOf("else if ('rueck' in d)"));
   assert.ok(!/db\.setze|speichereNeu/.test(tipp), 'der Tipp füllt nur den Entwurf');
 });
-test('„Wie gestern“ wächst mit einer langen Aufzählung mit, statt im vollen Blatt zu schrumpfen', () => {
-  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
-  assert.match(css, /\.c\.gestern\{flex:none;[^}]*height:auto;/);
+test('„Wie gestern“ ist eine Bubble vor den häufigen Symptomen: kürzt lange Listen und läuft nie über den Rand', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(css, /\.c\.gestern\{max-width:100%;white-space:nowrap\}/);
+  assert.match(css, /\.c\.gestern span\{[^}]*min-width:0;[^}]*overflow:hidden;text-overflow:ellipsis/);
+  assert.equal(js.match(/<div class="reihe">\$\{wieGestern\(\)\}/g).length, 2, 'auch hinter „Alle“');
+  const bau = (g, weg = [], b = {}) => new Function('B', 'T', 'E', 'D', 'Z', 'log', 'heute', 'versteckt', 'nenne', 'mittelArt', 'icon',
+    js.match(/const gesternListe = .*\n/)[0] + js.match(/const wieGestern = .*\n.*\n/)[0] + ' return wieGestern();')(
+    { mehr: [], ...b }, s => Array.isArray(s) ? s[0] : s, x => x, { stimmen: [['Lausig'], ['Schlecht'], ['Ok'], ['Gut'], ['Super']], wieTag: () => g }, { tag: () => 1, plus: () => 0 }, () => [], () => 1, k => weg.includes(k), n => n, () => 'med', () => '');
+  const mehr = ['Eins', 'Zwei', 'Drei'].map(name => ({ name, side: 'k' })), lang = { stim: 5, mehr, med: { name: 'Mittel', dose: '1 mg' } };
+  assert.match(bau({ stim: 3, mehr: [] }), /<span>Ok<\/span><\/button>/);
+  assert.match(bau({ stim: 5, mehr: mehr.slice(0, 2) }), /<span>Super, Eins, Zwei<\/span><\/button>/, 'für einen einzigen Rest lohnt keine Zahl');
+  assert.match(bau(lang), /aria-label="Wie gestern: Super, Eins, Zwei, Drei, Mittel 1 mg"[\s\S]*<span>Super, Eins<\/span><b>\+3<\/b>/);
+  assert.match(bau(lang, ['kEins']), /<span>Super, Zwei<\/span><b>\+2<\/b>/, 'Ausgeblendetes wird nicht genannt und nicht gezählt');
+  assert.equal(bau({ stim: 0, mehr: mehr.slice(0, 1) }, ['kEins']), ''); assert.equal(bau(null), '');
+  assert.equal(bau(lang, [], { liste: [{}] }), '', 'nicht, wenn schon etwas erkannt wurde');
 });
 test('Eigenes lässt sich schon auf der Startseite tippen, nicht erst hinter „Alle“', () => {
   const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');

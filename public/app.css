@@ -716,8 +716,10 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
   #druck .termin .tfuss{opacity:1}
 }
 
-.c.gestern{flex:none;width:100%;height:auto;min-height:46px;padding:7px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;white-space:normal;text-align:left;margin-bottom:14px}
-.c.gestern span{font-size:var(--t1);color:var(--mute);overflow-wrap:anywhere}
+.c.gestern{max-width:100%;white-space:nowrap}
+.c.gestern svg{flex:none;width:15px;height:15px;margin-right:6px;color:var(--ac)}
+.c.gestern span{flex:0 1 auto;min-width:0;margin-left:7px;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.c.gestern b{flex:none;margin-left:5px;font-weight:inherit;color:var(--mute)}
 .c[data-mittel] svg{width:15px;height:15px;margin-right:5px}
 
 /* Krankheiten: im Kalender ein ruhiges Band hinter den Tagen, weder Phase (Linie) noch Stimmung (Farbe) */
