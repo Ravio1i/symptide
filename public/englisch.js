@@ -4,12 +4,19 @@
 globalThis.ENGLISCH = {
   // Mitgelieferte Symptome, Gefühle und Themen
   namen: {
+    'Erkältung': 'Cold', 'Grippe': 'Flu', 'Corona': 'Covid', 'Magen-Darm': 'Stomach bug', 'Blasenentzündung': 'Bladder infection', 'Mandelentzündung': 'Tonsillitis', 'Nebenhöhlenentzündung': 'Sinus infection', 'Pilzinfektion': 'Yeast infection',
+    'Migräne': 'Migraine', 'Endometriose': 'Endometriosis', 'PCOS': 'PCOS', 'Reizdarm': 'Irritable bowel', 'Allergie': 'Allergy', 'Asthma': 'Asthma', 'Neurodermitis': 'Eczema', 'Schilddrüse': 'Thyroid condition', 'Diabetes': 'Diabetes', 'Rheuma': 'Rheumatism', 'Depression': 'Depression', 'Angststörung': 'Anxiety disorder',
     'Übelkeit': 'Nausea', 'Kopfschmerzen': 'Headache', 'Krämpfe': 'Cramps', 'Müdigkeit': 'Tiredness', 'Schwindel': 'Dizziness', 'Blähbauch': 'Bloating', 'Rückenschmerzen': 'Back pain', 'Heißhunger': 'Cravings',
     'Wut': 'Anger', 'Gereizt': 'Irritable', 'Traurig': 'Sad', 'Ängstlich': 'Anxious', 'Unruhig': 'Restless', 'Überfordert': 'Overwhelmed', 'Antriebslos': 'Unmotivated', 'Gut gelaunt': 'Cheerful',
     'Blutung': 'Bleeding', 'Weniger Kindsbewegungen': 'Baby moving less', 'Wassereinlagerungen': 'Swelling', 'Juckreiz': 'Itching', 'Fieber': 'Fever', 'Sodbrennen': 'Heartburn', 'Brustspannen': 'Breast tenderness', 'Wadenkrämpfe': 'Calf cramps',
     'Zyklusphasen': 'Cycle phases', 'Verdauung': 'Digestion', 'Schwangerschaft': 'Pregnancy', 'Warnzeichen in der Schwangerschaft': 'Warning signs in pregnancy', 'Wann zum Arzt': 'When to see a doctor',
   },
   texte: {
+    // Krankheiten und der allgemeine Hinweis
+    'Symptide ist keine Medizin-, Physio- oder Psychotherapie-App. Es hilft dir beim Festhalten, stellt keine Diagnosen und ersetzt keine Behandlung. Die Texte sind nicht ärztlich geprüft. Geh mit Beschwerden in eine Praxis, im Notfall ruf die 112.': 'Symptide is not a medical, physiotherapy or psychotherapy app. It helps you keep track, makes no diagnoses and does not replace treatment. The texts have not been medically reviewed. If something is wrong, see a doctor, and in an emergency call 112.',
+    'Krankheit': 'Illness', 'krank': 'ill', 'Gerade bei dir': 'Current', 'Vorübergehend': 'Temporary', 'Chronisch': 'Chronic', '+ Krankheit': '+ Illness', 'Früher': 'Earlier', '+ Eigene': '+ Your own', 'Eigene Krankheit': 'Your own illness', 'Name der Krankheit': 'Name of the illness', 'Wie lange?': 'How long?', 'Seit wann?': 'Since when?', 'Beginn': 'Start', 'Ende': 'End', 'ohne Datum': 'no date', 'noch krank': 'still ill', 'Doch noch krank': 'Still ill after all',
+    '{0} beginnt': '{0} starts', '{0} vorbei': '{0} over', '{0}: Schub beginnt': '{0}: flare-up starts', '{0}: Schub vorbei': '{0}: flare-up over', '{0}, Schub Tag {1}': '{0}, flare-up day {1}', '{0}, Tag {1}': '{0}, day {1}', 'Schub, Tag {0}': 'flare-up, day {0}', 'letzter Schub {0}': 'last flare-up {0}', 'chronisch': 'chronic', 'seit {0}, Tag {1}': 'since {0}, day {1}', 'seit {0}': 'since {0}',
+    'Schübe': 'Flare-ups', 'Schub ist vorbei': 'The flare-up is over', 'Heute beginnt ein Schub': 'A flare-up starts today', 'Schübe trägst du danach mit einem Tipp ein.': 'After that, you add flare-ups with one tap.',
     // Rückblick zum Mitnehmen
     'Für den Termin': 'For your appointment', 'Eine Seite zum Drucken oder Teilen, nur mit dem, was du eingetragen hast.': 'One page to print or share, with only what you logged.', '4 Wochen': '4 weeks', '3 Monate': '3 months', 'Drucken oder als PDF sichern': 'Print or save as PDF',
     '{0} bis {1}': '{0} to {1}', 'In diesem Zeitraum ist nichts eingetragen.': 'Nothing is logged in this range.', 'Medikamente': 'Medicines', 'Beginn {0}': 'Start {0}', 'Gezählt aus den Einträgen in Symptide. Keine Bewertung.': 'Counted from the entries in Symptide. No assessment.',

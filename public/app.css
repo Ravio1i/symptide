@@ -701,3 +701,11 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .c.gestern{flex:none;width:100%;height:auto;min-height:46px;padding:7px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;white-space:normal;text-align:left;margin-bottom:14px}
 .c.gestern span{font-size:var(--t1);color:var(--mute);overflow-wrap:anywhere}
 .c[data-mittel] svg{width:15px;height:15px;margin-right:5px}
+
+/* Krankheiten: im Kalender ein ruhiges Band hinter den Tagen, weder Phase (Linie) noch Stimmung (Farbe) */
+.woche .kr{background:linear-gradient(rgba(255,255,255,.17),rgba(255,255,255,.17)) 0 -3px/100% 28px no-repeat}
+.woche .kra{border-radius:14px 0 0 14px}.woche .kre{border-radius:0 14px 14px 0}.woche .kra.kre{border-radius:14px}
+.lg .kr{width:18px;border-radius:5px;background:rgba(255,255,255,.3)}
+.tag.kra{border-color:rgba(255,255,255,.4)}
+.krpick{padding:10px 0 14px}
+#wliste .hinweis{padding-bottom:12px}
