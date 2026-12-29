@@ -132,3 +132,16 @@ test('Der Server löscht nur ohne gültiges Ja und überschreibt beim Nachreiche
   assert.equal((await ruf('PUT /doc', { path: 'log/2', data: essen(2) }, s)).st, 403); assert.equal((await ruf('DELETE /eintraege', {}, s)).st, 400);
   assert.equal((await ruf('DELETE /eintraege', sicher, s)).st, 200); assert.equal(sql('SELECT * FROM eintraege').length, 0);
 });
+test('Adresse der Bestellung: nur auf dem Gerät, beim Kündigen eingesetzt, nach dem Abmelden weg', async () => {
+  const { geraet } = await welt(), g = geraet(), K = 'tide-kaufmail', mail = '"test"&x@example.com';
+  const seite = () => {
+    const main = { innerHTML: '', addEventListener() {} }, w = { document: { querySelector: () => main }, location: { search: '?nr=P-TEST' }, localStorage: { getItem: k => g.ls.get(k) ?? null }, URLSearchParams, T: (s, ...x) => String.raw({ raw: s }, ...x), Sprachen: { ist: () => 'de' } };
+    vm.runInNewContext(readFileSync(new URL('../public/kuendigen.js', import.meta.url), 'utf8'), w); return main.innerHTML.match(/name="email"[^>]*? value="([^"]*)"/)[1];
+  };
+  await g.rein('a'); assert.equal(seite(), '');
+  const vorher = g.rufe.length; g.db.merkeKaufmail(mail); assert.equal(g.rufe.length, vorher);
+  assert.equal(seite(), '&#34;test&#34;&#38;x@example.com');
+  g.db.merkeKaufmail(null); assert.equal(g.ls.has(K), false);
+  for (const f of [() => g.db.abmelden(), () => g.db.kontoLoeschen()]) { await g.rein('a'); g.db.merkeKaufmail(mail); await f(); assert.equal(g.ls.has(K), false); }
+  await g.rein('b'); g.ls.set(K, 'kaputt'); assert.equal(seite(), '');
+});
