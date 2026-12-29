@@ -38,7 +38,7 @@
 
     <h2>The app</h2>
     <h3>Your account</h3>
-    <p>We store an identifier, the name your access was created under, and of a passkey only the public key. If your account used to have an access code, its hash is still stored. It only works for signing in in the app up to and including version 0.9.0, not after that. A cookie keeps you signed in for up to 390 days. It is strictly necessary for signing in (section 25(2) no. 2 TDDDG). The legal basis is Art. 6(1)(b) GDPR.</p>
+    <p>We store an identifier, the name your access was created under, and of a passkey only the public key. If your account used to have an access code, its hash is still stored. It can no longer be used to sign in. A cookie keeps you signed in for up to 390 days. It is strictly necessary for signing in (section 25(2) no. 2 TDDDG). The legal basis is Art. 6(1)(b) GDPR.</p>
     <h3>Signing in with email, Google or Apple</h3>
     <p>The sign-in page shows which of these ways are available. You do not have to use any of them. We store your email address and your identifier at the provider only as a hash from which the address cannot be read, and only for as long as that way is connected to your account. You can disconnect it in the settings. The legal basis is Art. 6(1)(b) GDPR.</p>
     <p>For the code by email, Scaleway sends the email and receives your address and the text with the code for this. The code is valid for 10 minutes, we store it only as a hash. To prevent abuse we count requested codes and new accounts using hashes of your email address and your IP address. After one day they no longer count and are deleted at the next request. The legal basis for this is Art. 6(1)(f) GDPR, our interest is protection against abuse.</p>
@@ -54,7 +54,7 @@
     <h3>Suggestions in the review, only if you turn them on</h3>
     <p>For this, counted lines such as "Headache: on 3 days" go to Mistral AI, without your name. Notes, meals, medicines and sex are not sent. Suggestions are off while a pregnancy is logged.</p>
     <h3>Where the AI runs</h3>
-    <p>We call Mistral AI through its access point for the EU. According to Mistral, the data centres for it are in countries of the EU and EFTA. Mistral can keep recordings, texts and answers for up to 30 days to detect abuse. In the app up to and including version 0.9.0, the model for text still runs at Cloudflare (Workers AI), and only the recording goes to Mistral AI. The version is shown in the settings.</p>
+    <p>We call Mistral AI through its access point for the EU. According to Mistral, the data centres for it are in countries of the EU and EFTA. Mistral can keep recordings, texts and answers for up to 30 days to detect abuse.</p>
     <h3>Notifications, only if you turn them on</h3>
     <p>Reminders are delivered by your browser's service, that is Apple, Google, Mozilla or Microsoft. The content is encrypted. The service only sees that a notification is sent and when. For this we store your device's delivery address and your time zone.</p>
     <h3>How much AI you have used</h3>
@@ -74,7 +74,7 @@
 
     <h2>Who processes data for us</h2>
     <dl>
-      <div><dt>Cloudflare, Inc., USA</dt><dd>Delivery of website and app, anonymous count of the website, database (EU). In the app up to and including version 0.9.0 also the AI model for text. Cloudflare does not restrict the place where this model runs to the EU. According to Cloudflare, it does not store these texts and does not train on them.</dd></div>
+      <div><dt>Cloudflare, Inc., USA</dt><dd>Delivery of website and app, anonymous count of the website, database (EU).</dd></div>
       <div><dt>Mistral AI, France</dt><dd>AI for recordings and text, through the access point for the EU. Some subprocessors of Mistral may be located outside it.</dd></div>
       <div><dt>mailbox.org, Germany, and Google</dt><dd>Receipt and mailbox for emails you write to us.</dd></div>
       <div><dt>Scaleway, France</dt><dd>Sending the emails with the sign-in code and the confirmations for Premium.</dd></div>
