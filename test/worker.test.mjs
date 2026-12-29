@@ -200,7 +200,18 @@ test('Frei erzählt: Was in keinen Eintrag passt, kommt wörtlich als Rest zurü
   // Eine Uhrzeit ohne passenden Eintrag, und ein Text ganz ohne Einträge
   assert.equal(await rest('Um 8 Uhr Nudeln gegessen, um 10 Uhr Arzttermin', 'Essen | Nudeln | - | um 8 Uhr | Nudeln gegessen'), 'Um 10 Uhr Arzttermin');
   assert.equal(await rest('Gut geschlafen.\nWar im Kino', '-'), 'Gut geschlafen.\nWar im Kino');
-  assert.equal(await rest('Mild headache and I slept badly because of the neighbours', 'Body | Headache | mild | - | Mild headache', 'en'), 'I slept badly because of the neighbours');
+  assert.equal(await rest('Mild headache and I slept badly because of the neighbours', 'Body | Headache | mild | - | Mild headache', 'en'), 'And I slept badly because of the neighbours');
+  for (const t of ['Heute um 12 Uhr', 'Also hallo']) assert.equal(await rest(t, '-'), '', 'ohne Inhalt keine Notiz');
+  // Verneintes behält seinen Tag und zählt nicht als eingetragen, nur weil das Wort schon vorkam
+  for (const t of ['Heute keine Kopfschmerzen', 'Heute ohne Kopfschmerzen', 'Heute hatte ich keine Kopfschmerzen']) assert.equal(await rest('Gestern Kopfschmerzen. ' + t, 'Körper | Kopfschmerzen | - | gestern | Gestern Kopfschmerzen'), t);
+  assert.equal(await rest('Nudeln gegessen heute kein Kopfweh', nudeln), 'Heute kein Kopfweh');
+  assert.equal(await rest('Nudeln gegessen. Ich bin einsam', nudeln), 'Ich bin einsam', 'einsam ist kein Artikel');
+  // Beim Sex zählt als eingetragen, was zitiert wurde, nicht was nur zum Deuten danebensteht
+  assert.equal(await rest('Sex gehabt. Gut geschlafen.', '-'), 'Gut geschlafen.');
+  assert.equal(await rest('Sex gehabt ohne Kondom hat ein bisschen wehgetan', 'Sex | ohne Kondom, ein bisschen wehgetan | - | - | Sex gehabt ohne Kondom hat ein bisschen wehgetan'), '');
+  // Mehr als 20 Einträge gehen nicht zurück, was darüber liegt, bleibt im Rest
+  const viele = 'Apfel Birne Kiwi Mango Brot Käse Reis Linsen Bohnen Mais Gurke Tomate Paprika Zwiebel Spinat Quark Joghurt Honig Nüsse Tofu Hummus'.split(' ');
+  assert.equal(await rest(viele.join(', '), viele.map(x => `Essen | ${x} | - | - | ${x}`).join('\n')), 'Hummus');
 });
 test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () => {
   const s = await rein('zweite'), key = 'k'.repeat(43), sende = (body, k = key, origin = '') => ruf('POST /unslip', body, { authorization: 'Bearer ' + k, origin });

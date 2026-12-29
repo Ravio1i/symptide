@@ -66,5 +66,6 @@ test('Was in kein Feld passt, landet in der Notiz: hinter dem, was dort schon st
   b = await lauf({}, { rest: 'Gut geschlafen' }); assert.equal(b.note, 'Gut geschlafen'); assert.equal(b.wstand, 'gefuellt'); assert.ok(b.nurNotiz);
   b = await lauf({ note: 'Schon da' }, { liste: [kopf], rest: '' }); assert.equal(b.note, 'Schon da');
   assert.equal((await lauf({}, {})).wstand, 'nichts');
+  b = await lauf({ note: 'x'.repeat(4995) }, { liste: [kopf], rest: 'Gut geschlafen' }); assert.equal(b.note.length, 4995); assert.equal(b.wort, 'Gut geschlafen', 'in eine volle Notiz wird nichts halb geschrieben'); assert.equal(b.wstand, 'voll'); assert.match(feld({ wort: 'x', wstand: 'voll' }), /Notiz ist voll/);
   assert.match(js, /B\.notiert \?/); assert.doesNotMatch(feld({ wstand: 'gefuellt' }), /Notiz/);
 });

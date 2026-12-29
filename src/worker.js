@@ -251,33 +251,36 @@ function versatz(worte) {
 }
 // Was keiner Zeile zugeordnet ist, geht als rest zurück, damit es in die Notiz kann. Das entscheidet nur der Text selbst, nicht das Modell.
 // Der Text wird in Teilsätze geschnitten. Bleibt in einem mehr als Füllwörter übrig, kommt er ganz und wörtlich in den Rest, also auch Verneintes und Geplantes
-const FREI_TEILER = /(?<=[.!?;,])\s+|\s*\n\s*|\s+(?=(?:und|aber|dann|danach|sonst|außerdem|kein\p{L}*)\s)/giu;
+// Vor „heute kein“ wird getrennt, nicht dazwischen: Der Tag gehört zum Verneinten
+const FREI_TEILER = /(?<=[.!?;,])\s+|\s*\n\s*|\s+(?=(?:und|aber|dann|danach|sonst|außerdem|(?:heute|gestern|vorgestern|jetzt|aktuell|inzwischen|morgens|mittags|abends|nachts)\s+kein\p{L}*)\s)|(?<!(?<!\p{L})(?:heute|gestern|vorgestern|jetzt|aktuell|inzwischen|morgens|mittags|abends|nachts))\s+(?=kein\p{L}*\s)/giu;
 const FREI_FUELL = new RegExp('^(?:' + [
-  'ich|du|er|sie|es|wir|mir|mich|mein\\p{L}*|uns|sich|man|der|die|das|den|dem|des|ein\\p{L}*|ne|nen|n|was|etwas|bisschen|bissl|wenig|viel|sehr|ziemlich|leicht\\p{L}*|mittel\\p{L}*|stark\\p{L}*|total|richtig|echt|ganz|so|wieder|nochmal|noch|auch|nur|schon|mal|halt|eben|also|äh|ähm|ja|hallo|hey|ok|okay|naja',
-  'und|oder|aber|dann|danach|davor|dazu|dabei|sonst|außerdem|weil|dass|als|wie|mit|ohne|für|zu|zum|zur|bei|beim|im|in|am|an|auf|aufm|aufs|um|gegen|ab|seit|vor|nach|von|vom|bis|da|hier|kein\\p{L}*|nicht|nichts|alles',
-  'hab|habe|haben|hatte|hatten|hat|bin|bist|ist|war|waren|sind|gewesen|gehabt|gab|gabs|gibt|musste|muss|wurde|geht|ging|gings|gehts|s|fühl\\p{L}*|gefühlt|gegessen|gesessen|getrunken|genommen|eingenommen|gemacht|gekriegt|bekommen',
-  'heute|gestern|vorgestern|jetzt|gerade|eben|vorhin|aktuell|inzwischen|früh|morgens?|vormittags?|mittags?|nachmittags?|abends?|nachts?|nacht|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|uhr|halb|viertel|dreiviertel|kurz|stunden?|minuten?|tag\\p{L}*|später|zeit|frühstück|mittagessen|abendessen|abendbrot|essen',
+  'ich|du|er|sie|es|wir|mir|mich|mein(?:e[nmrs]?)?|uns|sich|man|der|die|das|den|dem|des|ein(?:e[nmrs]?)?|ne|nen|n|was|etwas|bisschen|bissl|wenig|viel|sehr|ziemlich|(?:leicht|stark)(?:e[nmrs]?)?|mittel|total|richtig|echt|ganz|so|wieder|nochmal|noch|auch|nur|schon|mal|halt|eben|also|äh|ähm|ja|hallo|hey|ok|okay|naja',
+  'und|oder|aber|dann|danach|davor|dazu|dabei|sonst|außerdem|weil|dass|als|wie|mit|ohne|für|zu|zum|zur|bei|beim|im|in|am|an|auf|aufm|aufs|um|gegen|ab|seit|vor|nach|von|vom|bis|da|hier|kein(?:e[nmrs]?)?|nicht|nichts|alles',
+  'hab|habe|haben|hatte|hatten|hat|bin|bist|ist|war|waren|sind|gewesen|gehabt|gab|gabs|gibt|musste|muss|wurde|geht|ging|gings|gehts|s|fühl(?:e|t|te)?|gefühlt|gegessen|gesessen|getrunken|genommen|eingenommen|gemacht|gekriegt|bekommen',
+  'heute|gestern|vorgestern|jetzt|gerade|eben|vorhin|aktuell|inzwischen|früh|morgens?|vormittags?|mittags?|nachmittags?|abends?|nachts?|nacht|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|uhr|halb|viertel|dreiviertel|kurz|stunden?|minuten?|tage?n?|später|zeit|frühstück|mittagessen|abendessen|abendbrot|essen',
   'eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|mg|ml|g|tabletten?|typ'].join('|') + ')$', 'u');
-function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr }) {
-  if (!l.length) return text.trim(); // gar nichts zum Eintragen: alles
-  const gesagt = new Set(glatt([...zeiten, ...l.flatMap(x => x.kind === 'offen' ? [] : [x.name, x.dose, x.worte, ...(x.teile || [])])].filter(Boolean).join(' ')).trim().split(' '));
+function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
+  const leer = w => /^[\d:]*$/.test(w) || fuell.test(w);
+  if (!l.length) return glatt(text).split(' ').every(leer) ? '' : text.trim(); // gar nichts zum Eintragen: alles, was etwas sagt
+  const gesagt = new Set(glatt([...zeiten, ...l.flatMap(x => x.kind === 'offen' ? [] : [x.name, x.dose, ...(x.belegt || []), ...(x.teile || [])])].filter(Boolean).join(' ')).trim().split(' '));
   const gleich = w => [...gesagt].some(v => aehnlich(w, v)), stellen = l.filter(x => x.kind !== 'offen' && x.pos >= 0), offen = l.filter(x => x.kind === 'offen');
   let von = 0, pos = 0; const teile = [];
   for (const bis of [...[...text.matchAll(teiler)].map(m => [m.index, m.index + m[0].length]), [text.length, text.length]]) {
     const worte = glatt(text.slice(von, bis[0])).trim().split(' ').filter(Boolean), a = pos, hier = [];
     for (const w of worte) { hier.push([w, pos, pos + w.length + 2]); pos += w.length + 1; } // glatt trennt mit genau einem Leerzeichen
-    const in_ = (x, y) => stellen.some(s => s.pos < y - 1 && s.ende - 1 > x), belegt = hier.some(([, x, y]) => in_(x, y)) || !nichtUhr.test(` ${worte.join(' ')} `);
-    const da_ = offen.some(o => o.pos < pos && o.ende - 1 > a) || hier.some(([w, x, y]) => !in_(x, y) && !/^[\d:]+$/.test(w) && !fuell.test(w) && !(belegt && gleich(w)));
-    if (worte.length) teile.push({ von, bis: bis[0], da_ });
+    const in_ = (x, y) => stellen.some(s => s.pos < y - 1 && s.ende - 1 > x), belegt = hier.some(([, x, y]) => in_(x, y)) || ![nichtUhr, nein].some(r => r.test(` ${worte.join(' ')} `));
+    const da_ = offen.some(o => o.pos < pos && o.ende - 1 > a) || hier.some(([w, x, y]) => !in_(x, y) && !leer(w) && !(belegt && gleich(w)));
+    if (worte.length) teile.push({ von, bis: bis[0], da_, leer: worte.every(leer) && !hier.some(([, x, y]) => in_(x, y)) });
     von = bis[1];
   }
-  // Nachbarn bleiben zusammen, mit den Satzzeichen dazwischen
+  // „Heute hatte ich“ vor „keine Kopfschmerzen“ sagt, wann. Nachbarn bleiben zusammen, mit den Satzzeichen dazwischen
+  for (let i = teile.length - 1; i--;) if (teile[i].leer && teile[i + 1].da_ && !/[.!?]\s*$/.test(text.slice(teile[i].von, teile[i].bis))) teile[i].da_ = true;
   const lauf = []; teile.forEach((x, i) => { if (x.da_) i && teile[i - 1].da_ ? lauf.at(-1).bis = x.bis : lauf.push({ ...x }); });
-  return lauf.map(x => text.slice(x.von, x.bis).trim().replace(/^(?:und|aber|and|but)\s+/i, '').replace(/[,;]$/, '')).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join('\n');
+  return lauf.map(x => text.slice(x.von, x.bis).trim().replace(/[,;]$/, '')).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join('\n');
 }
 // Alles, was an der deutschen Sprache hängt. EN.FREI in englisch.js hat dieselben Felder
 const FREI = {
-  teiler: FREI_TEILER, fuell: FREI_FUELL, regel: FREI_REGEL, beispiele: FREI_BEISPIELE, vorher: text => text.replace(/\b(\d{1,2})\.(\d\d)(?= ?uhr)/gi, '$1:$2'), // 9.30 Uhr
+  teiler: FREI_TEILER, fuell: FREI_FUELL, nein: / (?:kein\p{L}*|nicht|nichts|nie|ohne) /u, regel: FREI_REGEL, beispiele: FREI_BEISPIELE, vorher: text => text.replace(/\b(\d{1,2})\.(\d\d)(?= ?uhr)/gi, '$1:$2'), // 9.30 Uhr
   arten: { Körper: 'k', Gefühl: 'g', Stimmung: 'stimmung', Essen: 'essen', Medikament: 'med', Verdauung: 'stuhl', Sex: 'sex' },
   // [Name in der Antwort, gespeicherter Name]
   namen: { k: FREI_KOERPER.map(n => [n, n]), g: FREI_GEFUEHL.map(n => [n, n]) }, stimmung: FREI_STIMMUNG, stufen: ['leicht', 'mittel', 'stark'], stark: FREI_STARK, zahl: FREI_ZAHL,
@@ -339,7 +342,7 @@ function pruefeFrei(antwort, text, P) {
     } else if (art === 'stuhl') x = { kind: 'stuhl', worte: stelle(was) && !z.includes(stelle(was)) ? zitat + ' ' + was : zitat };
     else if (art === 'sex') {
       const wo = da.indexOf(z), s = sex.find(s => s.pos < wo + z.length + 25 && s.ende > wo - 25 && !s.worte);
-      if (s) Object.assign(s, zeit, { worte: [zitat, ...was.split(',').filter(stelle)].join(', ') });
+      if (s) Object.assign(s, zeit, { belegt: [z, was], worte: [zitat, ...was.split(',').filter(stelle)].join(', ') });
       continue;
     }
     if (!x) continue;
@@ -348,7 +351,7 @@ function pruefeFrei(antwort, text, P) {
   }
   for (const { pos, ende, worte } of P.klo(da)) if (!l.some(x => x.kind === 'stuhl' && x.pos < ende + 25 && x.ende > pos - 25)) l.push({ kind: 'stuhl', worte, pos, ende });
   // Was zum Schutz gesagt wurde, kommt aus dem Text, auch wenn die KI es weglässt
-  for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann } of sex) l.push({ kind: 'sex', worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
+  for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann, belegt = da.slice(von, bis).match(P.schutz) || [] } of sex) l.push({ kind: 'sex', belegt, worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
   // Uhrzeiten, zu denen keine Zeile kam: Essen ohne Namen wird nachgefragt, der Rest geht als offen zurück, damit nichts still verschwindet
   for (const u of uhrTeile(da, P.uhr)) {
     if (!u.worte || uhren.some(x => x.includes(` ${P.uhrKern(u.wann)} `)) || P.nichtUhr.test(` ${u.worte} `)) continue;
@@ -363,9 +366,9 @@ function pruefeFrei(antwort, text, P) {
   if (mahl) l.push({ kind: 'essen', teile: [], wann: mahl });
   // Nur Zahlen, nie der Inhalt: zeigt, ob das Modell nichts fand oder die Prüfung alles verwarf
   if (!l.length) console.log('Erzählen ohne Ergebnis, Zeilen vom Modell:', String(antwort || '').split('\n').filter(z => z.includes('|')).length);
-  const rest = restVon(text, da, l, uhren, P);
   l.sort((x, y) => (x.pos ?? 1e4) - (y.pos ?? 1e4)); haengeAn(l.filter(x => x.pos >= 0), da, P);
-  return { eintraege: l.slice(0, 20).map(({ pos, ende, ...x }) => x), rest };
+  const passt = l.slice(0, 20);
+  return { eintraege: passt.map(({ pos, ende, belegt, ...x }) => x), rest: restVon(text, da, passt, uhren, P) };
 }
 async function verstehe(key, roh, P) {
   const text = P.vorher(roh);

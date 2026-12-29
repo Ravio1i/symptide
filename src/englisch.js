@@ -74,7 +74,7 @@ function versatz(worte) {
 }
 const STARK = [/mild|slight|light|little| bit |weak|faint|somewhat/, /medium|moderate|quite|fairly|pretty/, /strong|severe|bad|heavy|terribl|awful|really|very|extreme|intense|horribl|splitting|massive/];
 // Teilsätze und Füllwörter, um zu sehen, was vom Text nicht eingetragen wurde
-const TEILER = /(?<=[.!?;,])\s+|\s*\n\s*|\s+(?=(?:and|but|then|also|afterwards|no)\s)/gi;
+const TEILER = /(?<=[.!?;,])\s+|\s*\n\s*|\s+(?=(?:and|but|then|also|afterwards|(?:today|yesterday|now|currently|tonight)\s+no)\s)|(?<!\b(?:today|yesterday|now|currently|tonight))\s+(?=no\s)/gi;
 const FUELL = new RegExp('^(?:' + [
   'i|m|ve|s|t|d|ll|you|he|she|it|we|me|my|myself|the|a|an|some|any|this|that|bit|little|lot|lots|of|very|really|quite|pretty|so|too|again|still|also|just|only|already|well|um|uh|yeah|yes|hi|hello|hey|ok|okay|mild|medium|strong|severe|bad',
   'and|or|but|then|after|afterwards|before|because|as|like|with|without|for|to|at|in|on|by|from|since|until|about|around|there|here|no|not|don|didn|haven|everything|nothing',
@@ -82,7 +82,7 @@ const FUELL = new RegExp('^(?:' + [
   'today|yesterday|now|currently|earlier|later|ago|recently|morning|noon|midday|afternoon|evening|tonight|night|last|monday|tuesday|wednesday|thursday|friday|saturday|sunday|o|clock|pm|half|quarter|past|hours?|minutes?|days?|shortly|while|breakfast|lunch|dinner',
   'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|mg|ml|g|tablets?|pills?|type'].join('|') + ')$', 'u');
 export const FREI = {
-  teiler: TEILER, fuell: FUELL, regel: REGEL, beispiele: BEISPIELE,
+  teiler: TEILER, fuell: FUELL, nein: / (?:no|not|never|without|t) /, regel: REGEL, beispiele: BEISPIELE,
   // 9.30 am und 8 p.m. in eine Schreibweise bringen
   vorher: t => t.replace(/\b(\d{1,2})\.(\d\d)(?= ?[ap]\.?m)/gi, '$1:$2').replace(/(\d) ?([ap])\.?m\b\.?/gi, (_, z, x) => `${z} ${x.toLowerCase()}m`),
   arten: { Body: 'k', Feeling: 'g', Mood: 'stimmung', Food: 'essen', Medicine: 'med', Digestion: 'stuhl', Sex: 'sex' },

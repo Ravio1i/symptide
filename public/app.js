@@ -1086,7 +1086,7 @@ const wortDazu = () => {
   const cap = s => `<span class="cap">${s}</span>`, s = B.wstand;
   if (s === 'hoert') return `<span class="cap hoerzu"><i aria-hidden="true"></i>${T`Ich höre zu. Loslassen oder nochmal tippen, wenn du fertig bist.`}</span><button type="button" class="link" data-worttonweg>${T`Verwerfen`}</button>`;
   const laeuft = { oeffnet: T`Einen Moment …`, schreibt: T`Schreibe mit …`, laeuft: T`Fülle aus …` }[s]; if (laeuft) return cap(laeuft);
-  const m = { nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
+  const m = { nichts: T`Darin habe ich nichts zum Eintragen gefunden. Schreib es anders oder tippe es unten an.`, fehler: T`Das Ausfüllen klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, voll: T`Die Notiz ist voll. Dieser Rest passt nicht mehr hinein, kürze ihn oder die Notiz.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
   return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Ausfüllen`}${icon('ab')}</button>` : m ? cap(m)
     : s === 'gefuellt' ? `${cap(B.notiert ? (n => B.nurNotiz ? T`Als Notiz übernommen: „${n}“` : T`Unten ausgefüllt. Der Rest steht in der Notiz: „${n}“`)(E(anfang_(B.notiert)) + (B.notiert.length > 120 ? ' …' : '')) : T`Unten ausgefüllt. Stimmt alles, tippe auf Eintragen.`)}<button type="button" class="link" data-wortweg>${T`Text ändern`}</button>` : '';
 };
@@ -1477,7 +1477,9 @@ async function fuelle() {
     : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) }
     : { name: x.name, dose: x.dose || '', neuMed: !mittelVon(k, 5).some(e => e.name === x.name && (e.dose || '') === (x.dose || '')) }) } };
   Object.assign(b, { liste: [...(b.liste || []), ...v.rest], dran: null, wort: '', wstand: 'gefuellt', vorher, notiert: mehr.rest || '', nurNotiz: !alle.length });
-  if (mehr.rest) b.note = [b.note?.trim(), mehr.rest].filter(Boolean).join('\n').slice(0, NOTIZ_MAX); // was sich nicht eintragen lässt
+  // Was sich nicht eintragen lässt. Passt es nicht mehr in die Notiz, bleibt es im Feld stehen statt gekürzt zu werden
+  const note = [b.note?.trim(), mehr.rest].filter(Boolean).join('\n');
+  if (mehr.rest) Object.assign(b, note.length > NOTIZ_MAX ? { wort: mehr.rest, wstand: 'voll', notiert: '' } : { note });
   gezeigt = null; zeigeBlatt(true); $('.binnen').classList.add('gefuellt'); $('#wortdazu').focus({ preventScroll: true });
 }
 async function werteAus() {
