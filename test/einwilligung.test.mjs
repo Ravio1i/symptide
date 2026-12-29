@@ -63,6 +63,13 @@ test('Die Einwilligung nennt die KI für Mahlzeiten und den Ort, aber keinen Anb
   // Wer Sprechen oder Empfehlungen schon anhat, erfährt beim neuen Ja, dass es auch dafür gilt
   assert.match(text, /meta\('ki'\)\.frei \|\| meta\('ki'\)\.ton \|\| meta\('ki'\)\.tipps/);
 });
+test('Das Nötige für das Ja steht ohne Aufklappen da, der volle Text unter „Mehr dazu“', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), text = js.match(/^function einwilligung\(\)[\s\S]*?^}/m)[0];
+  const [vorher, rest] = text.split('<details class="mehrdazu">'), [zu, danach] = rest.split('</details>');
+  for (const r of [/speichert deine Einträge in der EU/, /Krankheiten, Zyklus und Sex/, /eine KI in Europa/, /schonKi \?[^}]*Aufnahme und Text gehen an dieselbe KI/, /Widerruf jederzeit in den Einstellungen/, /keine Medizin-[^`]*112/]) assert.match(vorher, r);
+  for (const r of [/ausdrückliches Ja/, /schonKi \?[^}]*30 Tage/, /Was bis dahin passiert ist, bleibt erlaubt/, /hinweis\(\)/]) assert.match(zu, r);
+  for (const r of [/'ja-daten', T`Ich willige ein[^`]*Gesundheit und mein Sexualleben/, /'ja-alter'/, /data-einwilligen disabled/, /rechtliches\(\)/]) assert.match(danach, r);
+});
 test('Ein neues Ja schützt die Einträge vor einem hängengebliebenen Widerruf, auch wenn es zu einer anderen Fassung gehört', async () => {
   const { env, sql, ruf, a } = await aufbau(), weg = () => ruf('DELETE /eintraege', { sicher: 'ja' }, a);
   await ruf('POST /einwilligung', JA, a); await ruf('PUT /doc', eintrag, a);
