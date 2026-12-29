@@ -86,3 +86,14 @@ test('die Karte zum Rückblick steht leise über „Jetzt“, merkt sich nur auf
   assert.deepEqual(kurz.map(k => [k.name, k.url]), [['Eintragen', '/#eintragen']]);
   assert.match(js, /if \(location\.hash === '#eintragen'\) \{ S\.kurz = true;/);
 });
+
+// Art. 50 der KI-Verordnung: Was eine KI geschrieben hat, sagt das auch am fertigen Text, nicht nur beim Einschalten
+test('Unter jeder Karte mit Empfehlungen steht, dass eine KI sie geschrieben hat, auf Deutsch und Englisch', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), en = readFileSync(new URL('../public/englisch.js', import.meta.url), 'utf8');
+  const karte = app.match(/const tippKarte = .*/)[0], satz = 'Von einer KI geschrieben. Das ersetzt keinen ärztlichen Rat.';
+  assert.ok(karte.includes('<p class="cap vonki">${T`' + satz + '`}</p>'));
+  assert.ok(en.includes(`'${satz}': 'Written by an AI. This does not replace medical advice.'`));
+  // Beide Stellen, die Empfehlungen zeigen, laufen über diese Karte: die neuen und die aufgehobenen
+  assert.equal(app.match(/tippKarte\(/g).length, 2);
+});
