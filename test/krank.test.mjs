@@ -28,3 +28,11 @@ test('Zurück auf vorübergehend: Ein Ende vor dem neuen Beginn fällt weg', () 
   assert.equal(Krank.ende({ von: '2026-12-20', bis: '2026-12-03' }), null); assert.equal(Krank.ende(m.b), '2026-12-03');
   assert.equal(Krank.ende({ von: '2026-12-03', bis: '2026-12-03' }), '2026-12-03'); assert.equal(Krank.ende({ dauer: true, bis: '2026-12-03' }), null);
 });
+test('Formular: chronisch, späterer Beginn, wieder vorübergehend, speichern. Das alte Ende steht nicht mehr im Eintrag', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), saetze = [], leer = () => {};
+  const teile = [/const krankOk = .*/, /function krankSpeichern\(\) \{[\s\S]*?\n\}/, /function krankKlick\(d\) \{[\s\S]*?\n\}/].map(r => app.match(r)[0]).join('\n');
+  const { klick, K } = new Function('K', 'db', 'meta', 'heute', 'krankForm', 'zu', 'toast', 'T', 'neueId', 'krankZurueck', teile + '\nreturn { klick: krankKlick, K };')(
+    { id: 'b', ...m.b }, { ergaenze: (p, x) => saetze.push([p, x]) }, () => m, () => H, leer, leer, leer, String, () => 'neu', leer);
+  klick({ krdauer: '1' }); K.von = '2026-12-20'; klick({ krdauer: '' }); klick({ krok: '' });
+  assert.deepEqual(saetze, [['meta/krank', { b: { name: 'Magen-Darm', dauer: null, von: '2026-12-20', bis: null } }]]);
+});
