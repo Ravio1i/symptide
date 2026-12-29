@@ -127,3 +127,9 @@ test('Im Phasen-Chip bleibt der Tag ganz, bei schmalem Bildschirm steht der kurz
   assert.ok(js.includes('D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2]'));
   assert.ok(css.includes('#phase .tag span{overflow:hidden;text-overflow:ellipsis}#phase .tag{gap:0}#phase .tag span+span{flex:none;white-space:pre}'));
 });
+
+// Issue 65: Ab 521 px läuft der Strom unten aus. „Jetzt · Uhrzeit“ stand genau in diesem Auslauf, im Querformat am Handy war es kaum zu lesen
+test('Auf breiten Bildschirmen steht „Jetzt“ über dem Auslauf des Stroms', () => {
+  assert.ok(css.includes('@media (min-width:521px){#strahl{--unten:transparent}#fluss{padding-bottom:26px}'));
+  assert.match(css, /#000 calc\(100% - 16px\),var\(--unten\)\)/, 'der Auslauf ist 16 px hoch, der Abstand darunter muss größer sein');
+});
