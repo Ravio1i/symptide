@@ -57,7 +57,7 @@ export function codeInhalt(sprache, code) {
   const s = sprache === 'en' ? 'en' : 'de', { betreff, satz, hinweis } = MAIL[s];
   return [`${betreff}: ${code}`, `${satz} ${code}\n\n${hinweis}`, codeMail(s, { satz, code, hinweis })];
 }
-// Versand über Scaleway in Paris. MAIL_MODE=log (nur lokal) schreibt den Code stattdessen ins Protokoll. Ohne html geht die Mail als reiner Text hinaus
+// Versand über Scaleway in Paris. MAIL_MODE=log (nur lokal) schreibt den Code stattdessen ins Protokoll.
 export async function sende(env, an, subject, text, html) {
   if (env.MAIL_MODE === 'log') return console.log(`Mail: ${subject}\n${text}`);
   let r;

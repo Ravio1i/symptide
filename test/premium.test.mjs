@@ -89,8 +89,8 @@ test('12 Monate: Erst die bezahlte Zahlung schaltet frei, einmal, ohne Abo', asy
   a.m.zahle(k.zahlung); await a.meldung(k.zahlung); const bis = a.sql('SELECT bis FROM kaeufe')[0].bis;
   assert.equal(await a.ki(a.neu), 200); assert.ok(Math.abs(bis - plus(Date.now(), 12)) < 6e4);
   await a.meldung(k.zahlung); assert.deepEqual([a.sql('SELECT bis FROM kaeufe')[0].bis, a.mails.length, Object.keys(a.m.abos).length], [bis, 2, 0]);
-  const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL); assert.ok(!('html' in mail)); // bleibt reiner Text
-  for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x), x);
+  const [mail] = a.mails; assert.equal(mail.to[0].email, MAIL); assert.ok(mail.html.includes('href="https://app.sympti.de/kuendigen"'));
+  for (const x of [k.id, '24,99 €', 'Testweg 1', 'Widerrufsrecht', '§ 19 UStG']) assert.ok(mail.text.includes(x) && mail.html.includes(x), x);
   assert.equal(a.sql('SELECT mail FROM kaeufe')[0].mail, null);
   assert.equal(await voll(a.env, 'neu', bis + 1), false); assert.equal((await a.kaufe('jahr')).st, 409);
   assert.equal((await status(a.env, 'neu', bis - 20 * TAG)).kaufbar, true);
@@ -136,6 +136,17 @@ test('Kündigen verrät nicht, ob es einen Vertrag gibt. Was ein Mensch prüfen 
   await a.ruf('POST /kuendigen', { art: 'wichtig', email: MAIL, grund: 'geheimer Grund' }); assert.match(a.mails.at(-1).text, /geheimer Grund/); assert.equal(a.mails.at(-1).to[0].email, 'laden@example.com');
   for (const { name } of a.sql("SELECT name FROM sqlite_master WHERE type='table'")) assert.doesNotMatch(JSON.stringify(a.sql(`SELECT * FROM ${name}`)), /geheimer Grund|@example/, name);
   assert.equal((await a.ruf('POST /kuendigen', { art: 'constructor', email: MAIL })).st, 400);
+});
+test('Mails: Text und HTML sagen dasselbe, Eingaben bleiben Text, nichts wird nachgeladen', async () => {
+  const a = await aufbau(); await a.fertig('monat');
+  await a.ruf('POST /kuendigen', { art: 'wichtig', email: MAIL, name: '<img src="https://example.com/x">', grund: 'Zeile 1\nA & B </td><script>' });
+  const klar = h => h.replace(/^[\s\S]*<\/h1>/, '').replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)), worte = t => t.replace(/https:\/\/|:(?=\s|$)/g, '').split(/\s+/).filter(Boolean).join(' ');
+  assert.equal(a.mails.length, 4);
+  for (const { text, html } of a.mails) {
+    assert.equal(worte(klar(html)), worte(text));
+    assert.doesNotMatch(html, /<img|<script|<link|url\(|<[^>]*\ssrc=/i);
+  }
+  assert.ok(a.mails.at(-1).html.includes('Zeile 1<br>A &#38; B &#60;/td&#62;'));
 });
 test('Der Betreiber erfährt von Kauf, Kündigung und Widerruf, aber nicht, wer es war', async () => {
   const a = await aufbau(), k = await a.fertig('monat'), ich = () => a.mails.filter(m => m.to[0].email === 'laden@example.com').map(m => [m.subject, m.text]);

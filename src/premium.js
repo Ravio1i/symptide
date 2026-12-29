@@ -3,6 +3,7 @@
 // Eine zweite Kaufquelle, etwa ein App Store, legt eigene Zeilen in kaeufe mit anderer quelle an. voll() fragt nicht, woher eine Zeile kommt.
 import '../public/bedingungen.js';
 import { Fehler, b64, unb64, hmac, adressHash, mailDa, sende, adresse, zahl, JE_ADRESSE_STUNDE, JE_IP_STUNDE } from './anmeldung.js';
+import { brief } from './mail.js';
 
 const TAG = 864e5, STUNDE = 36e5, B = globalThis.Bedingungen, te = new TextEncoder();
 export const MONATE = { monat: 1, jahr: 12 };
@@ -185,18 +186,23 @@ export const gescheitert = async (db, nr) => typeof nr === 'string' && !!await d
 
 /* ---------- Mails ---------- */
 const SEITE = 'https://app.sympti.de/kuendigen';
-const abschnitte = l => l.map(([t, x]) => `${t}\n${x}`).join('\n\n');
 // Kurze Nachricht an den Betreiber über Kauf, Kündigung und Widerruf, ohne Name und Adresse der Person. Kommt sie nicht an, geht alles trotzdem weiter
 const geld = k => k.betrag.replace('.', ',') + ' €';
-const melde = async (env, titel, text) => { const a = anbieter(env); if (a) await sende(env, a.mail, `Premium: ${titel}`, text).catch(() => {}); };
+const melde = async (env, titel, ...teile) => { const a = anbieter(env); if (a) await sende(env, a.mail, `Premium: ${titel}`, ...brief('de', titel, teile)).catch(() => {}); };
 async function bestaetige(env, k) {
   if (!k.mail) return;
   const a = anbieter(env), en = k.sprache === 'en'; if (!a) throw new Fehler(503, 'aus');
   // Es gilt der Preis dieser Bestellung, auch wenn er sich inzwischen geändert hat
   const p = { ...preise(env), [k.plan]: k.betrag }, bis = datum(k.bis, en);
-  await sende(env, await oeffne(env, k.mail), en ? `Your order ${k.id}` : `Deine Bestellung ${k.id}`, en
-    ? `Thank you, your payment has arrived.\n\nContract number: ${k.id}\nSymptide Premium, ${B.preis(k.plan, p, en)}, ordered on ${datum(k.t, en)}\n${B.kurz(k.plan, en)}\n${k.plan === 'monat' ? 'Next payment' : 'Runs until'}: ${bis}\n\nKeep this email. With the contract number or this email address you can cancel or withdraw without signing in: ${SEITE}\n\n${abschnitte(B.text(a, p, en, grenzen(env).alles))}`
-    : `Danke, deine Zahlung ist da.\n\nVertragsnummer: ${k.id}\nSymptide Premium, ${B.preis(k.plan, p, en)}, bestellt am ${datum(k.t, en)}\n${B.kurz(k.plan, en)}\n${k.plan === 'monat' ? 'Nächste Zahlung' : 'Läuft bis'}: ${bis}\n\nHeb diese Mail auf. Mit der Vertragsnummer oder dieser E-Mail-Adresse kannst du ohne Anmeldung kündigen oder widerrufen: ${SEITE}\n\n${abschnitte(B.text(a, p, en, grenzen(env).alles))}`);
+  const X = (d, e) => en ? e : d;
+  await sende(env, await oeffne(env, k.mail), X(`Deine Bestellung ${k.id}`, `Your order ${k.id}`), ...brief(X('de', 'en'), 'Symptide Premium', [
+    X('Danke, deine Zahlung ist da.', 'Thank you, your payment has arrived.'),
+    { zeilen: [[X('Vertragsnummer', 'Contract number'), k.id], ['Symptide Premium', B.preis(k.plan, p, en)], [X('Bestellt am', 'Ordered on'), datum(k.t, en)],
+      [k.plan === 'monat' ? X('Nächste Zahlung', 'Next payment') : X('Läuft bis', 'Runs until'), bis]] },
+    B.kurz(k.plan, en),
+    { satz: X('Heb diese Mail auf. Mit der Vertragsnummer oder dieser E-Mail-Adresse kannst du ohne Anmeldung kündigen oder widerrufen', 'Keep this email. With the contract number or this email address you can cancel or withdraw without signing in'), link: SEITE },
+    { abschnitte: B.text(a, p, en, grenzen(env).alles) },
+  ]));
   await env.DB.prepare('UPDATE kaeufe SET mail=NULL WHERE id=?').bind(k.id).run();
 }
 
@@ -230,12 +236,12 @@ export async function kuendige(env, body, ip, jetzt = Date.now()) {
       + (en ? `Contract ${k.id} is cancelled and ends on ${tag}. Premium stays on until then.` : `Der Vertrag ${k.id} ist gekündigt und endet am ${tag}. Bis dahin bleibt Premium an.`)
       + (art === 'wichtig' ? en ? ' We will check your reason and get back to you.' : ' Deinen Grund prüfen wir und melden uns.' : '');
   }
-  const L = (x, y) => y && `${x}: ${y}`, titel = ARTEN[art][+en];
-  const inhalt = [en ? `Received on ${datum(jetzt, en, true)}` : `Eingegangen am ${datum(jetzt, en, true)}`, L(en ? 'Type' : 'Art', titel), L('Name', name), L(en ? 'Contract number' : 'Vertragsnummer', nr), L(en ? 'End requested' : 'Gewünschtes Ende', zum && datum(zum, en)), L(en ? 'Reason' : 'Grund', grund)].filter(Boolean).join('\n');
+  const titel = ARTEN[art][+en], betreff = en ? `Confirmation: ${titel}` : `Bestätigung: ${titel}`;
+  const zeilen = [[en ? 'Received on' : 'Eingegangen am', datum(jetzt, en, true)], [en ? 'Type' : 'Art', titel], ['Name', name], [en ? 'Contract number' : 'Vertragsnummer', nr], [en ? 'End requested' : 'Gewünschtes Ende', zum && datum(zum, en)], [en ? 'Reason' : 'Grund', grund]].filter(z => z[1]);
   let mail = true;
-  try { await sende(env, email, en ? `Confirmation: ${titel}` : `Bestätigung: ${titel}`, `${was}\n\n${en ? 'Your statement' : 'Deine Erklärung'}\n${inhalt}`); } catch (_) { mail = false; }
+  try { await sende(env, email, betreff, ...brief(en ? 'en' : 'de', betreff, [was, { titel: en ? 'Your statement' : 'Deine Erklärung', zeilen }])); } catch (_) { mail = false; }
   // Was ein Mensch ansehen muss, geht mit allen Angaben an den Betreiber, sonst nur, dass sich etwas geändert hat
-  if (!k || art === 'wichtig') await melde(env, ARTEN[art][0], `${was}\n\n${inhalt}\nE-Mail: ${email}`); else if (info) await melde(env, ...info);
+  if (!k || art === 'wichtig') await melde(env, ARTEN[art][0], was, { zeilen: [...zeilen, ['E-Mail', email]] }); else if (info) await melde(env, ...info);
   return { eingang: new Date(jetzt).toISOString(), mail };
 }
 
