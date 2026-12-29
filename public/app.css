@@ -96,6 +96,14 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .lg span{display:flex;align-items:center;gap:6px}
 .lg i{width:10px;height:10px;border-radius:50%}
 .lg .m{background:#FF9DB0}.lg .f{background:#7FE9CC}.lg .o{background:#FFD77A}.lg .l{background:#B3A6FF}
+/* Im Kalender und im Rückblick: die Phase ist das Muster der Linie, die Farbe gehört der Stimmung */
+:root{--zl:rgba(255,255,255,.72)}
+.lgs{display:flex;flex-direction:column;gap:8px}
+.lg .g1{background:#FF8A94}.lg .g2{background:#FFB27A}.lg .g3{background:#8FB8F0}.lg .g4{background:#B8E986}.lg .g5{background:#7FE9CC}
+.lg.zl i{width:18px;height:3px;border-radius:0;background:none}
+.lg.zl .m{background:var(--zl)}.lg.zl .f{height:1.5px;background:var(--zl)}
+.lg.zl .o{background:radial-gradient(circle,var(--zl) 1.4px,transparent 1.7px) 0/6px 3px round}
+.lg.zl .l{height:1.5px;background:linear-gradient(90deg,var(--zl) 50%,transparent 0) 0/6px 1.5px round}
 
 /* Zeitstrahl */
 .spalten{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);padding:0 12px 2px}
@@ -284,11 +292,11 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .woche .an b{background:#fff;color:var(--bg);font-weight:600}
 .woche button:focus-visible{outline-offset:-1px;border-radius:12px}
 .woche button:after{content:"";position:absolute;inset:auto 0 0;height:0}
-.woche .m:after{border-top:3px solid #FF9DB0}
-.woche .v:after{height:3px;background:linear-gradient(90deg,#FF9DB0 60%,transparent 0) 0/8px 3px round}
-.woche .f:after{border-top:1.5px solid rgba(127,233,204,.7);bottom:.75px}
-.woche .o:after{height:3px;background:radial-gradient(circle,#FFD77A 1.4px,transparent 1.7px) 0/7px 3px round}
-.woche .l:after{border-top:1.5px solid rgba(179,166,255,.75);bottom:.75px}
+.woche .m:after{border-top:3px solid var(--zl)}
+.woche .v:after{height:3px;background:linear-gradient(90deg,var(--zl) 60%,transparent 0) 0/8px 3px round}
+.woche .f:after{border-top:1.5px solid var(--zl);bottom:.75px}
+.woche .o:after{height:3px;background:radial-gradient(circle,var(--zl) 1.4px,transparent 1.7px) 0/7px 3px round}
+.woche .l:after{height:1.5px;bottom:.75px;background:linear-gradient(90deg,var(--zl) 50%,transparent 0) 0/6px 1.5px round}
 .woche .s:after{border-top:1.5px solid rgba(154,208,255,.7);bottom:.75px}
 .woche .w:after{border-top:1.5px solid rgba(154,208,255,.4);bottom:.75px}
 .mitw .woche{height:68px}.mitw .woche button:after{bottom:11px}
@@ -459,8 +467,8 @@ dialog[open]::backdrop{opacity:1}
 /* Dieselbe Linie wie unter den Wochen im Kalender: voll ist eingetragen, der Rest geschätzt */
 .zlinie{height:3px;margin-top:4px;display:flex;align-items:center}
 .zlinie i{flex:1;height:1.5px}
-.zlinie .m{height:3px;background:#FF9DB0}.zlinie .f{background:rgba(127,233,204,.7)}.zlinie .l{background:rgba(179,166,255,.75)}.zlinie .s{background:rgba(154,208,255,.7)}.zlinie .w{background:rgba(154,208,255,.4)}
-.zlinie .o{height:3px;background:radial-gradient(circle,#FFD77A 1.4px,transparent 1.7px) 0/7px 3px round}
+.zlinie .m{height:3px;background:var(--zl)}.zlinie .f{background:var(--zl)}.zlinie .l{background:linear-gradient(90deg,var(--zl) 50%,transparent 0) 0/6px 1.5px round}.zlinie .s{background:rgba(154,208,255,.7)}.zlinie .w{background:rgba(154,208,255,.4)}
+.zlinie .o{height:3px;background:radial-gradient(circle,var(--zl) 1.4px,transparent 1.7px) 0/7px 3px round}
 .rwellen{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
 .rwellen li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 10px}
 .rwellen .wer{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}

@@ -476,7 +476,10 @@ function naechste(knopf) {
   return knopf ? `<button type="button" class="card infos vor" data-zyklus>${innen}</button>` : `<div class="card infos vor">${innen}</div>`;
 }
 // nur: Phasen, die zu sehen sind
-const farben = nur => `<div class="cap lg">${Object.entries(D.phasen).filter(([k]) => !nur || nur.has(k)).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
+const farben = (nur, linie) => `<div class="cap lg${linie ? ' zl' : ''}">${Object.entries(D.phasen).filter(([k]) => !nur || nur.has(k)).map(([k, p]) => `<span><i class="${k}"></i>${T(p[3])}</span>`).join('')}</div>`;
+// Kalender und Rückblick: die Phase ist das Muster der Linie, die Farbe gehört allein der Stimmung. Die Legende zeigt beides
+const launen = () => `<div class="cap lg">${D.stimmen.map(([n], i) => `<span><i class="g${i + 1}"></i>${T(n)}</span>`).join('')}</div>`;
+const legende = arten => `<div class="lgs">${arten && [...arten].some(k => D.phasen[k]) ? farben(arten, 1) : ''}${launen()}</div>`;
 const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
 const launeFarbe = n => n ? D.stimmen[n - 1][1] : '#D9D4F5'; // ohne Stimmung bleibt die Welle hell
@@ -527,7 +530,7 @@ function kalender(rein) {
   const pos = $('.kal')?.scrollTop || 0, kurzVor = v && ['kommt', 'jetzt'].includes(v.lage), n = v && Z.abstand(h, v.mitte);
   const arten = new Set(Array.from({ length: raster(j, m).n }, (_, i) => schluessel(j, m, i + 1)).filter(t => t <= h).map(t => phase(t)?.art).filter(x => D.phasen[x]));
   app.innerHTML = `<header><div><h1 class="h1" aria-live="polite">${monat(new Date(j, m))}${j !== jetzt.getFullYear() ? `<span class="jahr">${j}</span>` : ''}</h1></div><div class="rechts">${dieser ? '' : `<button type="button" class="tag ac" data-monat="0">${T`Heute`}</button>`}<button type="button" class="rund" data-monat="-1" aria-label="${T`Monat zurück`}">${icon('li')}</button><button type="button" class="rund" data-monat="1" aria-label="${T`Monat vor`}"${schluessel(j, m + 1, 1) > letzterMonat() ? ' disabled' : ''}>${icon('re')}</button>${ichBubble()}</div></header>
-  <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) && arten.size ? farben(arten) : ''}
+  <main class="kal"><div class="monat${rein ? ' rein7' : ''}${lf ? ' mitw' : ''}${mitZyklus() || lf ? '' : ' ohnez'}"><div class="tage">${wochentage()}</div>${wochen(j, m, jeTag(l), v, lf)}</div>${legende(mitZyklus() && (!lf || schluessel(j, m, 1) < G.beginn(lf)) ? arten : null)}
   <section id="ktag" aria-live="polite">${tagKarte()}</section>
   <div class="liste">${!dieser && !spaeter ? '' : lf ? terminKarten(lf) : kurzVor ? `<button type="button" class="card rc" data-zyklus><span><b>${T`Nächste Periode`}</b>${T`etwa ${spanne(v.von, v.bis)}`}</span>${icon('re')}</button>` : naechste(true)}${spaeter ? '' : `<button type="button" class="card rc" data-rueck><b>${lf ? T`Rückblick` : T`Rückblick und Empfehlungen`}</b>${icon('re')}</button>`}</div></main>${nav()}`;
   $('.kal').scrollTop = pos; kalHalt();
@@ -1542,7 +1545,7 @@ const RH = 76; // Höhe der großen Welle, wie .rwelle .folge in app.css
 const zyklusLinie = tage => mitZyklus() || lauf() ? `<div class="zlinie">${tage.map(x => `<i class="${phase(x.tag)?.art || ''}"></i>`).join('')}</div>` : '';
 function rueckWelle(b, woche) {
   const hoch = b.tage.map(x => x.da ? D.aufruhr(x.l) : null), welle = Wellen.folge(hoch, b.tage.map(x => launeFarbe(x.laune)), { vor: hoch[0], nach: hoch.at(-1), id: 'rw', h: RH });
-  if (!woche) { const arten = new Set(b.tage.map(x => phase(x.tag)?.art)); return `<div class="rwelle" aria-hidden="true">${welle}${zyklusLinie(b.tage)}</div>${farben(arten)}`; }
+  if (!woche) { const arten = new Set(b.tage.map(x => phase(x.tag)?.art)); return `<div class="rwelle" aria-hidden="true">${welle}${zyklusLinie(b.tage)}</div>${legende(mitZyklus() || lauf() ? arten : null)}`; }
   const wt = fmt({ weekday: 'short' }), h = heute();
   return `<div class="rwelle">${welle}${zyklusLinie(b.tage)}<div class="rtage">${b.tage.map((x, i) => `<button type="button" data-tagwahl="${x.tag}"${x.tag === h ? ' class="heute"' : ''} aria-label="${lang(Z.datum(x.tag))}, ${x.laune ? T`Stimmung ${stimmen()[x.laune - 1]}` : x.da ? T`ohne Stimmung` : T`keine Einträge`}">${x.laune ? `<span data-stil="top:${Wellen.hub(hoch[i], RH)}px">${gesicht(x.laune)}</span>` : ''}${wt(Z.datum(x.tag)).replace('.', '')}<b>${+x.tag.slice(8)}</b></button>`).join('')}</div></div>`;
 }
