@@ -42,7 +42,7 @@ test('Trennen, Löschen und andere Geräte abmelden laufen erst nach dem Ja im B
     assert.equal(zeilen.length, 1, f); assert.match(zeilen[0], new RegExp(`erstFragen\\(.*, \\(\\) => (wegeV|v)ersuch\\(k, async \\(\\) => \\{.*await db\\.${f}\\(`), f);
   }
   for (const f of ['allesLoeschen', 'kontoLoeschen']) assert.match(js, new RegExp(`db\\.${f}\\(\\).*\\), true\\);`), f); // endgültig: Der auffällige Knopf bricht ab
-  assert.match(js, /else if \('ja' in d\) \{ nachfrage\.close\(\); jaTun\(\); \}/);
+  assert.match(js, /else if \('frageja' in d\) \{ nachfrage\.close\(\); jaTun\(\); \}/); // nicht data-ja: So heißt schon „Ja, mit Zyklus“ am Anfang
 });
 test('Ohne Konto steht oben Anmelden, den Schalter zum Speichern über Geräte hinweg gibt es erst mit Konto', () => {
   assert.match(js, /\$\{konto \? '' : block\(ez\('data-konto="anmelden"', T`Anmelden`/);

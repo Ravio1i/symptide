@@ -1843,7 +1843,7 @@ addEventListener('click', async ev => {
   else if ('raum' in d || d.pm || d.pt) pickerKlick(d);
   else if ('zu' in d) { if (performance.now() > warnBis) zu(); }
   else if ('behalten' in d) nachfrage.close();
-  else if ('ja' in d) { nachfrage.close(); jaTun(); }
+  else if ('frageja' in d) { nachfrage.close(); jaTun(); }
   else if (d.eigweg) { nachfrage.close(); loescheEigenes(d.eigweg); }
   else if ('ok' in d) speichere();
   else if ('zeit' in d) { if (B.kind === 'frei') { liesRaeder(); B.dran = null; } B.zeit = !B.zeit; zeigeBlatt('[data-zeit]'); if (B.zeit && !B.id) $('.binnen').scrollTop = 0; }
@@ -2024,7 +2024,7 @@ function rueckfrage(titel, text, knoepfe) {
 let jaTun = null;
 function erstFragen(titel, text, ja, tun, endgueltig) {
   jaTun = tun;
-  rueckfrage(titel, text, endgueltig ? `<button type="button" class="btn" data-behalten>${T`Abbrechen`}</button><button type="button" class="btn2 warn" data-ja>${ja}</button>` : `<button type="button" class="btn" data-ja>${ja}</button><button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
+  rueckfrage(titel, text, endgueltig ? `<button type="button" class="btn" data-behalten>${T`Abbrechen`}</button><button type="button" class="btn2 warn" data-frageja>${ja}</button>` : `<button type="button" class="btn" data-frageja>${ja}</button><button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
 }
 function frageNach(eig) {
   rueckfrage(T`„${E(nenne(eig.slice(1)))}“ löschen?`, T`Es verschwindet nur aus der Auswahl. Was du schon eingetragen hast, bleibt.`, `<button type="button" class="btn" data-eigweg="${E(eig)}">${T`Löschen`}</button><button type="button" class="btn2" data-behalten>${T`Behalten`}</button>`);

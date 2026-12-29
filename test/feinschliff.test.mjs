@@ -106,3 +106,12 @@ test('Der Zyklus wird dazugenommen, der Drift-Knopf trägt seinen Namen', () => 
   assert.match(js, /id="fahrtein" data-fahrt aria-label="\$\{T`Drift: durch deine Vergangenheit fahren`\}">\$\{icon\('fahrt'\)\}<span aria-hidden="true">Drift<\/span><\/button>/);
   assert.match(css, /#fahrtein\{[^}]*min-width:44px;height:44px;[^}]*display:flex;[^}]*font-size:var\(--t1\)/);
 });
+
+// „Ja, mit Zyklus“ am Anfang tat nichts mehr: Das Ja der Rückfrage hieß auch data-ja und stand in der Kette davor
+test('Kein Knopf wird in der Kette der Klicks von einem gleichnamigen davor abgefangen', () => {
+  const von = js.indexOf("addEventListener('click', async ev => {"), kette = js.slice(von, js.indexOf('\n});', von));
+  assert.ok(kette.includes("else if ('ja' in d) { merkePeriode(")); assert.ok(kette.includes("else if ('frageja' in d) { nachfrage.close(); jaTun(); }"));
+  const namen = [...kette.matchAll(/^\s*(?:else )?if \('([a-zA-Z]+)' in d\)/gm)].map(m => m[1]);
+  assert.ok(namen.length > 20); assert.deepEqual(namen.filter((n, i) => namen.indexOf(n) !== i), []);
+  assert.match(js, /data-ja data-pok disabled>\$\{T`Ja, mit Zyklus`\}/); assert.equal(js.split('data-frageja>').length, 3);
+});
