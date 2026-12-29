@@ -133,3 +133,11 @@ test('Auf breiten Bildschirmen steht „Jetzt“ über dem Auslauf des Stroms', 
   assert.ok(css.includes('@media (min-width:521px){#strahl{--unten:transparent}#fluss{padding-bottom:26px}'));
   assert.match(css, /#000 calc\(100% - 16px\),var\(--unten\)\)/, 'der Auslauf ist 16 px hoch, der Abstand darunter muss größer sein');
 });
+
+// Issue 65: Die Wellenlinie für „Ok“ las sich bei 20 px bedrückt. Eine gerade Linie ist in jeder Größe neutral
+test('Das Gesicht für „Ok“ hat einen geraden Mund, die anderen vier bleiben', () => {
+  const mund = new Function(js.match(/const MUND = \[[^\n]*\];/)[0] + ' return MUND;')();
+  assert.equal(mund.length, 5); assert.equal(mund[2], 'M14 25.500h12');
+  assert.ok(mund[1].includes('c3.500-4.600') && mund[3].includes('c3.700 4.800'), 'Schlecht und Gut behalten ihre Bögen');
+  assert.equal(new Set(mund).size, 5);
+});
