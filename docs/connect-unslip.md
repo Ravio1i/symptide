@@ -1,4 +1,4 @@
-# Connecting Unslip: what the Unslip side has to do
+# Connecting Unslip: what the Unslip side does
 
 Symptide is the authorization server and the diary, Unslip is the client. Why it works this way: [ADR-0025](adr/0025-apps-per-knopf-verbinden.md). The Symptide side is `src/verbindung.js`.
 
@@ -38,7 +38,7 @@ If Unslip moves to another address, `UNSLIP_ZIEL` in Symptide's `wrangler.jsonc`
 
 ## Sending entries
 
-`POST https://app.sympti.de/api/unslip` with `Authorization: Bearer <access_token of this person>`. The body is the same as today: `{"id":"…","data":{…}}` to write, `{"id":"…","data":null}` to delete. `id` is 1 to 50 characters from `A-Z a-z 0-9 _ -`.
+`POST https://app.sympti.de/api/unslip` with `Authorization: Bearer <access_token of this person>`. The body: `{"id":"…","data":{…}}` to write, `{"id":"…","data":null}` to delete. `id` is 1 to 50 characters from `A-Z a-z 0-9 _ -`.
 
 | Status | Meaning | What Unslip does |
 |---|---|---|
@@ -54,24 +54,16 @@ The key can only write and delete entries from Unslip in this one diary. It cann
 
 `POST https://app.sympti.de/api/oauth/revoke`, form body `token=<access_token>`, always answers `200`. Then delete the key and the queue. Do the same when the person deletes their account or all data in Unslip. Entries already sent stay in Symptide.
 
-## Changes in the Unslip code
+## The Unslip code
 
-Based on Unslip `de2bdc9`, read on 2026-12-28:
-
-- New tables, only added: one for open starts (hash of `state`, `nutzer`, `code_verifier`, `bis`), one for connections (`nutzer` as primary key, key, `seit`), and a new queue with `nutzer` in its primary key. Today's queue `symptide` has no person in it and only fits one.
-- Store the key encrypted with a Worker secret, not in plain text. It never goes to the browser or into the log, `GET /all` only says whether the person is connected.
-- `src/symptide.js`: `merkeVor` and `sende` choose the person's own key. `wandle` stays as it is. Add the `401` case, today it would be retried forever.
-- Someone with their own connection no longer uses `SYMPTIDE_KEY`, otherwise every entry is sent twice. Set `personen.symptide` to 0 when the connection is made.
-- Replace `SYMPTIDE_URL` with the new address, also under `env.dev`.
-- Tests: cancelled, expired, unknown and someone else's `state`, a `401` when sending, disconnecting, two people at the same time.
-- The Unslip privacy policy names Symptide as a recipient of back pain and exercise sessions, only after connecting.
+Built in Unslip since [unslip#43](https://github.com/trashures/unslip/pull/43): `src/verbindung.js` connects and stores the key encrypted (Worker secret `SYMPTIDE_SECRET`), `src/symptide.js` sends. The button only appears once that secret is set. Someone with their own connection no longer uses `SYMPTIDE_KEY`. Still open: the Unslip privacy policy has to name Symptide as a recipient ([unslip#42](https://github.com/trashures/unslip/issues/42)).
 
 Try on an iPhone with Unslip on the home screen whether the return leads back into the app. Symptide opens in a separate browser view there, and this has not been tested.
 
 ## Order of the switch
 
 1. Symptide with this change goes to dev, then to prod with a release. The shared key keeps working at both addresses.
-2. Unslip is changed, tested on dev against `dev.sympti.de`, then released.
+2. Unslip is tested on dev against `dev.sympti.de`, then released.
 3. Everyone connects once with the button. Check that a new entry arrives.
 4. Delete the secrets `UNSLIP_KEY` in Symptide and `SYMPTIDE_KEY` in Unslip.
 5. Switch off `app.symptide.workers.dev` ([#39](https://github.com/trashures/symptide/issues/39)).
