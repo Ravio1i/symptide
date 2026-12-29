@@ -115,3 +115,15 @@ test('Kein Knopf wird in der Kette der Klicks von einem gleichnamigen davor abge
   assert.ok(namen.length > 20); assert.deepEqual(namen.filter((n, i) => namen.indexOf(n) !== i), []);
   assert.match(js, /data-ja data-pok disabled>\$\{T`Ja, mit Zyklus`\}/); assert.equal(js.split('data-frageja>').length, 3);
 });
+
+// Issue 65: Bei 320 px stand oben „Lutealphase · T…“, die Zahl des Tages war abgeschnitten
+test('Im Phasen-Chip bleibt der Tag ganz, bei schmalem Bildschirm steht der kurze Name der Phase', () => {
+  const teile = new Function(js.match(/const chipTeile = [^\n]*/)[0] + ' return chipTeile;')();
+  assert.deepEqual(teile('Lutealphase · Tag 24'), ['Lutealphase', ' · Tag 24']);
+  assert.deepEqual(teile('12. Woche · 2. Drittel · x'), ['12. Woche · 2. Drittel', ' · x']);
+  assert.deepEqual(teile('Zyklus'), ['Zyklus']);
+  assert.equal(teile('Luteal · Tag 3').join(''), 'Luteal · Tag 3', 'zusammen steht derselbe Text da, kopfzeile() vergleicht ihn');
+  assert.ok(js.includes("chipTeile(art).map(x => `<span>${x}</span>`).join('')"));
+  assert.ok(js.includes('D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2]'));
+  assert.ok(css.includes('#phase .tag span{overflow:hidden;text-overflow:ellipsis}#phase .tag{gap:0}#phase .tag span+span{flex:none;white-space:pre}'));
+});

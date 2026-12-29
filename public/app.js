@@ -405,7 +405,7 @@ addEventListener('keydown', ev => {
 
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
 let rahmen = 0, sicht = null;
-const phasenText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
+const phasenText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
 // beimBlaettern: Steht derselbe vergangene Tag schon da, ist nichts neu zu rechnen, das hält das Blättern flüssig
 function schau(beimBlaettern) {
   const s = $('#strahl'); if (!s) return;
@@ -418,10 +418,12 @@ function schau(beimBlaettern) {
   if (!bleibt) kopfzeile(t);
   nachladen(s);
 }
+// Der Tag steht in einem eigenen Stück: Wird es eng, kürzt sich der Name der Phase, die Zahl bleibt ganz
+const chipTeile = art => { const i = art.lastIndexOf(' · '); return i < 0 ? [art] : [art.slice(0, i), art.slice(i)]; };
 function kopfzeile(t) {
   const p = himmel(t), kopf = titelTag(t), ph = $('#phase'), art = phasenText(t, p, kopf);
   if ($('#tag').textContent !== kopf) $('#tag').textContent = kopf;
-  if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-zyklus><span>${art}</span></button>` : '';
+  if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-zyklus>${chipTeile(art).map(x => `<span>${x}</span>`).join('')}</button>` : '';
 }
 // Oben angekommen kommen ältere Tage dazu
 function nachladen(s) {
