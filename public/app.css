@@ -124,7 +124,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .z.kurz:before{bottom:0}
 /* Welle eines Tages, hinter Linie und Einträgen */
 .welle{position:absolute;z-index:-2;left:calc(-1*var(--seit));width:calc(100% + 2*var(--seit));top:6px;height:150px;pointer-events:none;-webkit-mask:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(#000 30%,transparent) intersect,linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
-@media (min-width:521px){#strahl{--unten:transparent}.welle{left:calc(-1*var(--seit) - 40px);width:calc(100% + 2*var(--seit) + 80px);-webkit-mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}}
+@media (min-width:521px){#strahl{--unten:transparent}#fluss{padding-bottom:26px}.welle{left:calc(-1*var(--seit) - 40px);width:calc(100% + 2*var(--seit) + 80px);-webkit-mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(#000 30%,transparent),linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}}
 .welle:not([color]){color:var(--ac)}
 .welle .wasser{fill-opacity:.17}
 .ab0{--ab:8px}.ab1{--ab:14px}.ab2{--ab:24px}.ab3{--ab:38px}.ab4{--ab:54px}
