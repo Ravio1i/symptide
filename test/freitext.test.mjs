@@ -23,3 +23,6 @@ test('Zurück und Schließen behalten Text, Zeit und was sonst schon angetippt w
   assert.deepEqual(davor({ text: 'neu', t: '2', davor: { ...alt } }), { ...alt, wort: 'neu', t: '2', zeitFest: true });
   assert.match(js, /if \(B\?\.davor\) B = davor\(\); const offen = B &&/, 'auch beim Schließen des Blattes');
 });
+test('Die Frage nach der Zustimmung bekommt den Fokus, auch wenn das Blatt schon offen war', () => {
+  assert.match(js, /if \(!freiAn\(\)\) \{ oeffne\(T`Einfach erzählen`[^\n]*if \(typeof fokus === 'string'\) \$\('#titel'\)\.focus\(\); return; \}/);
+});
