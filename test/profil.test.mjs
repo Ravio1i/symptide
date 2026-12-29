@@ -6,7 +6,7 @@ const kat = titel => js.match(new RegExp('\\$\\{kat\\(T`' + titel + '`, (.*)\\)\
 
 test('Das Profil ist in Kategorien geordnet, leere fallen weg', () => {
   const soll = {
-    'Zyklus und Schwangerschaft': ['data-zyklus-um', 'data-zyklus', 'data-schwanger'],
+    'Zyklus und Schwangerschaft': ['data-zyklus-um', 'data-zyklus', 'data-schwanger-um', 'data-schwanger'],
     'Eintragen': ['data-konto="erinnern"', 'data-konto="auswahl"', 'data-konto="vorlagen"', 'data-freium'],
     'Verbindungen': ['data-unslip', 'data-trenneapp'],
     'Sicherheit und Daten': ['data-abgleich', 'data-privat', 'data-konto="zugang"', 'data-konto="daten"'],
@@ -25,6 +25,13 @@ test('Zurück geht im Profil eine Stufe zurück, auch von Zyklus und Schwangersc
   assert.match(js, /if \(\$\('\[data-stufe\]'\)\) return stufe\(\);/);
   assert.match(js, /else if \('stufe' in d\) stufe\(\);/);
   for (const t of ['Dein Zyklus', 'Schwangerschaft', 'Der Modus ist aus']) assert.match(js, new RegExp('stufe = kontoBlatt;\\n  oeffne\\(T`' + t + '`'));
+});
+test('Schwangerschaft ist ein Schalter: an erst nach der Seite, aus erst nach der neutralen Rückfrage', () => {
+  assert.match(kat('Zyklus und Schwangerschaft'), /schalter\('data-schwanger-um', T`Schwangerschaft`, !!lauf\(\)\) \+ \(lauf\(\) \? ez\('data-schwanger'/); // Woche und Angaben bleiben erreichbar
+  assert.match(js, /'schwangerUm' in d\) \{ if \(lauf\(\)\) endeFrage\(\); else schwangerAn\(\); \}/); // der Schalter selbst speichert nichts
+  const frage = js.match(/const endeFrage = .*/)[0], wahl = js.match(/const endeWahl = .*/)[0];
+  assert.match(frage, /endeWahl\(\)/); assert.match(frage, /data-behalten/);
+  for (const w of ['da', 'ende', 'keine']) assert.ok(wahl.includes(`data-sende="${w}"`), w);
 });
 test('Auswahl anpassen: Eigenes nutzt dieselbe Liste wie das Eintragen und lässt sich ebenso ausblenden', () => {
   const f = js.match(/function nimmEigenes\(\) \{[\s\S]*?\n\}/)[0];

@@ -1428,12 +1428,15 @@ function anBlatt(fokus) {
   `<button type="button" class="btn" data-san${t && !N.offen ? '' : ' disabled'}>${N.an ? T`Speichern` : T`Einschalten`}</button>${profil ? '' : `<button type="button" class="btn2" data-zu>${T`Abbrechen`}</button>`}`);
   if (fokus) blatt.querySelector(fokus)?.focus();
 }
+// Dieselbe Auswahl auf der Seite und in der Rückfrage am Schalter. Sie fragt nicht nach Gründen, denn das Ende kann auch ein Verlust sein
+const endeWahl = () => `<div class="liste">${sReihe('data-sende="da"', T`Das Baby ist da`, T`Die Vorhersage wartet auf deine nächste Periode`)}${sReihe('data-sende="ende"', T`Die Schwangerschaft ist zu Ende`, T`Ohne Angabe von Gründen`)}${sReihe('data-sende="keine"', T`War doch keine`, T`Alles ist wieder wie vorher`)}</div>`;
+const endeFrage = () => rueckfrage(T`Modus beenden`, T`Deine Einträge bleiben in jedem Fall erhalten.`, `${endeWahl()}<button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
 function schwangerBlatt() {
   B = null; const l = lauf(); if (!l) return schwangerAn();
   stufe = kontoBlatt;
   oeffne(T`Schwangerschaft`, '', `<div class="card infos"><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${wocheText(l) || T`Der Termin ist vorbei. Wenn du magst, beende den Modus hier.`}</span></div><button type="button" class="btn2 ac" data-saendern>${T`Termin ändern`}</button>
   <div class="liste">${wReihe(G.ZEICHEN)}${wReihe(G.THEMA)}</div>
-  <div class="gr"><div class="lab">${T`Modus beenden`}</div><div class="liste">${sReihe('data-sende="da"', T`Das Baby ist da`, T`Die Vorhersage wartet auf deine nächste Periode`)}${sReihe('data-sende="ende"', T`Die Schwangerschaft ist zu Ende`, T`Ohne Angabe von Gründen`)}${sReihe('data-sende="keine"', T`War doch keine`, T`Alles ist wieder wie vorher`)}</div></div>
+  <div class="gr"><div class="lab">${T`Modus beenden`}</div>${endeWahl()}</div>
   <p class="cap">${T`Deine Einträge bleiben in jedem Fall erhalten.`}</p>`);
 }
 // ende fehlt bei "War doch keine", dann bleibt nichts zurück. Empfehlungen müssen danach neu eingeschaltet werden
@@ -1445,9 +1448,9 @@ function beende(ende) {
   return b;
 }
 // Ohne b: Tag der Geburt, beendet den Modus. Mit b: Datum einer beendeten Schwangerschaft nachtragen
-function endeTag(b) {
+function endeTag(b, zurueck = schwangerBlatt) {
   B = null; tagPicker(b ? meta('schwanger').vorbei[b].ende : heute(), b || G.beginn(lauf()), heute());
-  stufe = b ? () => endeBlatt(b) : schwangerBlatt;
+  stufe = b ? () => endeBlatt(b) : zurueck;
   oeffne(b ? T`Datum festhalten` : T`Das Baby ist da`, '', `<p class="body">${b ? T`Wann war die Schwangerschaft zu Ende? Ungefähr reicht.` : T`Wann war die Geburt? Danach wartet die Vorhersage auf deine nächste Periode. Der Wochenfluss zählt nicht dazu.`}</p><section class="card picker"><div id="picker" class="gr">${picker()}</div></section>`, `<button type="button" class="btn" data-stag="${b || ''}">${b ? T`Speichern` : T`Modus beenden`}</button>`);
 }
 function endeBlatt(b) {
@@ -1772,7 +1775,7 @@ function kontoBlatt(seite = '') {
   // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
   const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, weg = Object.keys(meta('aus')).filter(versteckt).length, rolle = kRoll;
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${konto ? '' : block(ez('data-konto="anmelden"', T`Anmelden`, T`Um über Geräte hinweg zu speichern`, 're'))}${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
-  ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + ez('data-schwanger', lauf() ? T`Schwangerschaft` : T`Ich bin schwanger`, lauf() ? wocheText(lauf()) : '', 're'))}
+  ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + schalter('data-schwanger-um', T`Schwangerschaft`, !!lauf()) + (lauf() ? ez('data-schwanger', T`Errechneter Termin`, wocheText(lauf()), 're') : ''))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei sprechen`, freiAn())))}
   ${kat(T`Verbindungen`, db.lokal() ? '' : (db.ich().unslip || !mitUnslip() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + (db.ich().unslipSeit ? ez('data-trenneapp="unslip"', T`Unslip trennen`, T`Verbunden seit ${premTag(db.ich().unslipSeit)}`) : ''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
@@ -1929,14 +1932,17 @@ addEventListener('click', async ev => {
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
   else if ('zyklus' in d) zyklusBlatt();
   else if ('stufe' in d) stufe();
+  // An ist der Schalter erst nach dem Einschalten auf der Seite, aus erst nach der Auswahl in der Rückfrage
+  else if ('schwangerUm' in d) { if (lauf()) endeFrage(); else schwangerAn(); }
   else if ('schwanger' in d) schwangerBlatt();
   else if ('saendern' in d) schwangerAn();
   else if (d.sart) { N.art = d.sart; N.offen = !N[N.art]; anBlatt(`[data-sart=${d.sart}]`); }
   else if ('sdat' in d) { N.offen = true; anBlatt('#picker button:not(:disabled)'); }
   else if ('san' in d) { const neu = !N.an; db.ergaenze('meta/schwanger', { lauf: { termin: neuerTermin() } }); if (neu) { zu(); toast(T`Der Modus ist an`); } else schwangerBlatt(); }
-  else if (d.sende === 'da') endeTag();
-  else if (d.sende === 'ende') endeBlatt(beende(heute()));
-  else if (d.sende) { beende(); zu(); }
+  else if (d.sende) {
+    const frage = nachfrage.open; nachfrage.close();
+    if (d.sende === 'da') endeTag(null, frage ? kontoBlatt : schwangerBlatt); else if (d.sende === 'ende') endeBlatt(beende(heute())); else { beende(); zu(); }
+  }
   else if ('stag' in d) { if (d.stag) { db.ergaenze('meta/schwanger', { vorbei: { [d.stag]: { ende: P.von } } }); endeBlatt(d.stag); } else { beende(P.von); zu(); } }
   else if (d.sdatum) endeTag(d.sdatum);
   else if (d.saus) { const im = $('#titel').textContent === T`Der Modus ist aus`, x = meta('schwanger').vorbei[d.saus]; db.ergaenze('meta/schwanger', { vorbei: { [d.saus]: { aus: x.aus ? null : true } } }); if (im) endeBlatt(d.saus); else frueherNeu(); }
