@@ -859,3 +859,8 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .nzeit{display:flex;flex-wrap:wrap;gap:10px}.nzeit label{flex:1 1 130px;min-width:0;display:flex;flex-direction:column;gap:6px}
 .nzeit label:has(input:focus-visible){outline:none}[data-nacht] .nzeit input::-webkit-calendar-picker-indicator{opacity:.55}
 [data-nacht] .btn.weg:not(.email){color:var(--bg)}
+
+/* Was läuft mit? */
+.hliste{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.hliste legend{padding:0 0 10px}
+.hz{position:relative;min-height:52px;padding:0 14px;display:flex;align-items:center;gap:14px;cursor:pointer}.hz input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}.hz .name{flex:0 0 112px;font-weight:600}
+.streif{flex:1;height:22px;border-radius:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hell) 12%,transparent)}.hz:has(:checked){border-color:var(--hell);box-shadow:inset 0 0 0 1px var(--hell)}.hz:has(:focus-visible){outline:2px solid var(--hell);outline-offset:3px}
