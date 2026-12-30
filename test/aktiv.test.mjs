@@ -15,10 +15,13 @@ test('Aktivität im Text: Name, Dauer und Zeit', () => {
     'ich war im Gym und dann hatte ich Kopfschmerzen': ['Gym', null, null], 'gestern Abend 20 min meditiert': ['Meditation', 20, 'gestern abend'], 'vor 2 Stunden Yoga gemacht': ['Yoga', null, 'vor 2 stunden'], 'um 9 Uhr 30 Minuten Cardio': ['Cardio', 30, null] })) assert.deepEqual(kurz(de, t), [soll], t);
   for (const [t, soll] of Object.entries({ '30 minutes of cardio': ['Cardio', 30, null], '1h gym': ['Gym', 60, null], 'went to the gym and then had a headache': ['Gym', null, null], 'half an hour yoga yesterday': ['Yoga', 30, 'yesterday'] })) assert.deepEqual(kurz(en, t), [soll], t);
   assert.deepEqual(kurz(de, '1 Std Gym und 10 min Meditation'), [['Gym', 60, null], ['Meditation', 10, null]]);
+  // Eine Dauer zwischen zwei Aktivitäten zählt nur einmal
+  assert.deepEqual(kurz(de, 'Gym 1h, Yoga 30 min'), [['Gym', 60, null], ['Yoga', 30, null]]); assert.deepEqual(kurz(de, '30 min Yoga, 10 min Meditation'), [['Yoga', 30, null], ['Meditation', 10, null]]);
+  assert.deepEqual(kurz(de, 'war beim Yoga 1h Gym'), [['Yoga', 60, null], ['Gym', null, null]]); assert.deepEqual(kurz(en, 'I was running'), [['Laufen', null, null]]);
 });
 test('Verneintes, Geplantes und nur Erwähntes wird keine Aktivität', () => {
   for (const t of ['kein Sport heute', 'morgen gehe ich zum Sport', 'will 1h ins Gym', 'Kopfschmerzen beim Sport', 'abends schön spazieren', 'eine Stunde nach dem Yoga Kopfweh', 'kein Yoga und Gym', 'morgen Yoga und Gym', 'Gym ausgefallen', 'Meine Freundin hat 30 Minuten Yoga gemacht']) assert.deepEqual(kurz(de, t), [], t);
-  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run', 'no yoga and gym', 'my friend did 30 minutes of yoga']) assert.deepEqual(kurz(en, t), [], t);
+  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run', 'no yoga and gym', 'my friend did 30 minutes of yoga', 'my nose was running', 'I had a running nose', 'I was running late', 'I was running a fever']) assert.deepEqual(kurz(en, t), [], t);
 });
 test('Gegensatz, andere Beschwerden und Begleitung nehmen eine Aktivität nicht weg', () => {
   for (const [t, soll] of Object.entries({ 'kein Yoga aber Gym': [['Gym', null, null]], 'Ich war im Gym ohne Kopfschmerzen': [['Gym', null, null]], 'mit meiner Freundin 1h Yoga': [['Yoga', 60, null]], '30 Minuten Yoga und 10 Minuten Meditation': [['Yoga', 30, null], ['Meditation', 10, null]] })) assert.deepEqual(kurz(de, t), soll, t);
@@ -48,6 +51,10 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     }
     antwort = '-'; const klo = (await ruf('POST /frei', { text: 'um 9 Uhr auf dem Klo und 10 min Yoga', aktiv: true }, s)).eintraege;
     assert.equal(klo.find(x => x.kind === 'stuhl').wann, 'um 9 uhr', 'die Uhrzeit bleibt beim Eintrag direkt danach'); assert.equal(klo.find(x => x.kind === 'aktiv').wann, undefined);
+    for (const [t, aktiv, stuhl] of [['30 min Yoga. Um 9 Uhr auf dem Klo.', undefined, 'um 9 uhr'], ['30 min Yoga, um 9 Uhr war ich auf dem Klo', undefined, 'um 9 uhr'], ['30 min Yoga um 9 Uhr. Auf dem Klo.', 'um 9 uhr', undefined], ['30 min Yoga um 9 Uhr und dann auf dem Klo', 'um 9 uhr', 'um 9 uhr']]) {
+      const r = (await ruf('POST /frei', { text: t, aktiv: true }, s)).eintraege; assert.deepEqual(['aktiv', 'stuhl'].map(k => r.find(x => x.kind === k).wann), [aktiv, stuhl], t);
+    }
+    assert.equal((await ruf('POST /frei', { text: 'Gym 1h, Yoga 30 min', aktiv: true }, s)).rest, '');
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
     assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
   } finally { globalThis.fetch = echt; }
