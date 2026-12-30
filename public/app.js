@@ -6,7 +6,7 @@ nachfrage.setAttribute('aria-labelledby', 'fragetitel');
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Je Sprache ein eigenes Format, erst beim Anzeigen gewählt
 const fmt = o => { const f = {}; return d => (f[Sprachen.ist()] ||= new Intl.DateTimeFormat(Sprachen.gebiet(), o)).format(d); };
-const uhr = fmt({ hour: '2-digit', minute: '2-digit' }), monat = fmt({ month: 'long' });
+const uhr = fmt({ hour: '2-digit', minute: '2-digit' }), monat = fmt({ month: 'long' }), monatJahr = fmt({ month: 'long', year: 'numeric' }), monatK = fmt({ month: 'short' });
 // Mit Jahr, sobald das Datum nicht in diesem Jahr liegt
 const mitJahr = o => { const ohne = fmt(o), mit = fmt({ ...o, year: 'numeric' }); return d => (d.getFullYear() === new Date().getFullYear() ? ohne : mit)(d); };
 const kurz = mitJahr({ weekday: 'short', day: 'numeric', month: 'short' }), langOhne = fmt({ day: 'numeric', month: 'long' }), lang = mitJahr({ day: 'numeric', month: 'long' }), knapp = mitJahr({ day: 'numeric', month: 'short' });
@@ -471,17 +471,21 @@ function springe(t) {
 
 /* ---------- Drift: Fahrt durch die Vergangenheit, gezeichnet in fahrt.js ---------- */
 function drift() {
-  const l = log().filter(e => new Date(e.t) <= Date.now()), p = mitZyklus() ? perioden() : {}, marken = {}; if (!l.length) return;
+  merkeDim(); const seiten = D.an(meta('seiten')), p = mitZyklus() ? perioden() : {}, marken = {}; let l = log(); if (!l.some(e => new Date(e.t) <= Date.now())) return;
+  // Periodentage fahren nur mit, wenn eine Seite sie zeigt. Sie haben keine Uhrzeit, nur ihren Tag
+  if (mitZyklus() && seiten.some(x => x.l === 'per' || x.r === 'per')) l = [...l, ...D.perTage(p, '', heute()).map(e => ({ ...e, name: T`Periode`, dose: T`Tag ${e.nr}` }))].sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
+  l = l.filter(e => new Date(e.t) <= Date.now());
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
   if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({
-    log: l, marken, start: sicht || heute(), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [AUGEN, MUND[n - 1]], faerbe,
+    log: l, marken, start: sicht || heute(), seiten, bereich: e => D.bereich(e, istSupp), bild: b => b === 'notiz' ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c.8 5.500 3 7.700 8.500 8.500-5.500.8-7.700 3-8.500 8.500-.8-5.500-3-7.700-8.500-8.500 5.500-.8 7.700-3 8.500-8.500z"/></svg>` : dimBild(b), name: b => T(D.bereiche[b][1]), mond: meta('start').driftmond !== false,
+    staerke: e => e.kind === 'symptom' && e.level ? T(D.stark[e.level - 1]) : e.kind === 'stuhl' ? typName(e.typ) : '', monat: t => monatJahr(Z.datum(t)), monatKurz: t => monatK(Z.datum(t)).replace('.', ''), datum: t => kurz(Z.datum(t)), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [AUGEN, MUND[n - 1]], faerbe,
     tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
     // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
     farben: (t, tl) => { const f = grund(t), g = tl.findLast(schein); return [f[0], f[1], g ? schein(g) : f[1]]; },
     kopf: t => { const k = titelTag(t); return [k, phasenText(t, phase(t), k)]; },
     // Ein Licht kann für mehrere gleiche Einträge des Tages stehen: dann die Uhrzeiten und die Notizen dazu
-    karte: es => { const e = es[0], kopf = `<b>${E(einzeln(es.map(wort)).join(', '))}${es.length > 1 ? ' ×' + es.length : e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>`; return es.length < 2 ? kopf + mehr(e) : kopf + `<span class="wie num">${es.map(x => uhr(new Date(x.t))).join(' · ')}</span>${es.filter(x => x.note).map(x => `<span class="text">${E(x.note)}</span>`).join('')}`; },
+    karte: es => { const e = es[0], kopf = `<b>${E(einzeln(es.map(wort)).join(', '))}${es.length > 1 ? ' ×' + es.length : e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>`; return e.kind === 'periode' ? kopf : es.length < 2 ? kopf + mehr(e) : kopf + `<span class="wie num">${es.map(x => uhr(new Date(x.t))).join(' · ')}</span>${es.filter(x => x.note).map(x => `<span class="text">${E(x.note)}</span>`).join('')}`; },
     // Zurück in der Timeline steht man an dem Tag, bis zu dem man gefahren ist
     zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); if (S.push) setTimeout(ausMitteilung); },
   });
@@ -2090,7 +2094,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -2158,6 +2162,7 @@ addEventListener('click', async ev => {
   else if (d.fessen) { const { worte, ...x } = B.liste[d.fessen]; B.liste[d.fessen] = { ...x, kind: 'essen', teile: [] }; zeigeFrei(); $(`[name=fwas${d.fessen}]`)?.focus(); }
   // Einschalten führt über die Erklärung, wohin das Gesagte geht
   else if ('freium' in d) { if (freiAn()) { db.ergaenze('meta/ki', { frei: false, ton: false }); k.setAttribute('aria-checked', false); } else freiStart(true); }
+  else if ('driftmond' in d) { const an = meta('start').driftmond === false; db.ergaenze('meta/start', { driftmond: an }); k.setAttribute('aria-checked', an); }
   else if ('gezeiten' in d) { const an = meta('start').gezeiten === false; db.ergaenze('meta/start', { gezeiten: an }); k.setAttribute('aria-checked', an); }
   else if ('mond' in d) { const an = meta('start').mond === false; db.ergaenze('meta/start', { mond: an }); k.setAttribute('aria-checked', an); }
   // Einschalten führt über die Erklärung, was es schützt und was nicht

@@ -21,11 +21,12 @@ test('Die Strecke führt von heute in die Vergangenheit, je Tag eine Welle', () 
   assert.deepEqual(tage.map(x => x.pause), [0, 0, 6]);
   assert.deepEqual(tage.map(x => x.lichter.flatMap(l => l.es.map(e => e.id)).sort().join('')), ['f', 'cde', 'a']);
 });
-test('Körper liegt links, Gefühl rechts, Essen und Medizin in der Mitte, die Stimmung ist der Mond', () => {
+test('Der Tag läuft von links nach rechts, die Stimmung und reine Notizen liegen nicht als Licht auf der Welle', () => {
   const { tage } = Fahrt.baue(LOG), je = Object.fromEntries(tage.flatMap(t => t.lichter).map(l => [l.e.id, l]));
-  assert.ok(je.c.x < -.1 && je.f.x < -.1 && je.d.x > .1);
-  assert.ok(Math.abs(je.a.x) < .1 && Math.abs(je.e.x) < .1 && !je.a.hoch);
-  assert.equal(tage[2].mond.id, 'b'); assert.equal(tage[0].mond, null);
+  assert.ok(je.c.x < je.d.x && je.d.x < je.e.x, 'nach der Uhrzeit, nicht nach Körper und Gefühl');
+  assert.ok(je.f.x < -.5 && je.e.x > .2); assert.ok(!je.a.hoch && !je.e.hoch, 'Essen und Medizin heben keinen Berg');
+  assert.equal(je.b, undefined); assert.equal(tage[2].stimmung.id, 'b'); assert.equal(tage[0].stimmung, null);
+  const x = z => Fahrt.zeitX(um('2026-03-02', z)); assert.ok(x('06:00') < x('12:00') && x('12:00') < x('23:59')); assert.equal(x('02:00'), x('05:00'), 'die Nacht steht am linken Rand');
   for (const l of Object.values(je)) assert.ok(Math.abs(l.x) <= 1);
 });
 test('Unter jeder Beschwerde steht ein Berg, Starkes hebt ihn höher, Gutes hebt nichts', () => {
@@ -62,10 +63,11 @@ test('Aufruhr: Beschwerden und schwere Gefühle zählen, gute Gefühle, Essen un
   const viel = Array.from({ length: 30 }, () => e('symptom', { side: 'k', name: 'Test', level: 3 }));
   assert.ok(D.aufruhr([e('stimmung', { level: 1 }), ...viel]) <= 1 && D.aufruhr(viel) > .95);
 });
-test('Mehrere Einträge einer Seite stehen nebeneinander, der spätere weiter außen', () => {
-  const l = ['08:00', '12:00', '18:00', '21:00'].map((z, i) => ({ id: 'k' + i, t: um('2026-04-01', z), kind: 'symptom', side: 'k', name: 'Test', level: 2 }));
+test('Was fast zur gleichen Zeit war, rückt nur ein wenig auseinander', () => {
+  const l = Array.from({ length: 12 }, (_, i) => ({ id: 'k' + i, t: um('2026-04-01', '08:' + String(i * 4).padStart(2, '0')), kind: 'symptom', side: 'k', name: 'Test ' + i, level: 2 }));
   const x = Fahrt.baue(l).tage[0].lichter.map(q => q.x);
-  for (let i = 1; i < x.length; i++) assert.ok(x[i] < x[i - 1] - .15);
+  for (let i = 1; i < x.length; i++) assert.ok(x[i] >= x[i - 1]);
+  assert.ok(x[1] > x[0]); l.forEach((e, i) => assert.ok(Math.abs(x[i] - Fahrt.zeitX(e.t)) <= .0901, 'höchstens rund eine Stunde daneben'));
 });
 test('Eine lange Pause rückt die nächste Welle nur ein Stück weiter weg', () => {
   const { tage } = Fahrt.baue(LOG), lang = Fahrt.baue([{ id: 'x', t: um('2020-01-01', '08:00'), kind: 'essen', name: 'Brot' }, ...LOG]).tage;
@@ -102,18 +104,43 @@ test('Mehrere Notizen an einem Tag sind einzeln zu sehen und zu treffen', () => 
   assert.equal(Fahrt.getroffen([...l, { d: { id: 'licht' }, x: 100, y: 100, b: 44, h: 58 }], 116, 122).d.id, 'licht'); assert.equal(Fahrt.getroffen(l, 300, 122), undefined);
 });
 test('Ohne Einträge gibt es keine Welle', () => assert.deepEqual(Fahrt.baue([]).tage, []));
-test('Gleiches steht am Tag nur einmal da, und Wörter bekommen je Seite nur die zwei schwersten', () => {
+test('Gleiches innerhalb einer Stunde steht nur einmal da, der schwerste Eintrag vertritt die Gruppe', () => {
   const s = (id, zeit, name, level, side = 'k') => ({ id, t: um('2026-04-05', zeit), kind: 'symptom', side, name, level });
-  const t = Fahrt.baue([s('a', '07:00', 'Test eins', 1), s('b', '08:00', 'Test eins', 3), s('c', '09:00', 'Test eins', 2), s('d', '10:00', 'Test zwei', 1), s('e', '11:00', 'Test drei', 2), s('f', '12:00', 'Test vier', 3),
-    s('g', '13:00', 'Wut', 2, 'g'), { id: 'u1', t: um('2026-04-05', '14:00'), kind: 'unslip', name: 'Einheit eins' }, { id: 'u2', t: um('2026-04-05', '15:00'), kind: 'unslip', name: 'Einheit zwei' },
-    { id: 'm1', t: um('2026-04-05', '16:00'), kind: 'essen', name: 'Brot' }, { id: 'm2', t: um('2026-04-05', '19:00'), kind: 'essen', name: 'Brot' }]).tage[0];
-  const links = t.lichter.filter(l => l.ort === 'k'), eins = links.find(l => l.e.name === 'Test eins');
-  assert.deepEqual(links.map(l => l.es.map(e => e.id).join('')), ['abc', 'd', 'e', 'f', 'u1u2']);
-  assert.equal(eins.e.id, 'b', 'der schwerste Eintrag steht für die Gruppe');
-  assert.ok(eins.hoch > links.find(l => l.e.id === 'f').hoch, 'öfter eingetragen hebt den Berg weiter');
-  assert.deepEqual(links.filter(l => l.wort).map(l => l.e.name).sort(), ['Test eins', 'Test vier']);
-  assert.deepEqual(t.lichter.filter(l => l.ort === 'g').map(l => !!l.wort), [true]);
-  assert.deepEqual(t.lichter.filter(l => l.ort === 'u').map(l => [l.es.length, !!l.wort]), [[2, false]]);
+  const t = Fahrt.baue([s('a', '07:00', 'Test eins', 1), s('b', '07:20', 'Test eins', 3), s('c', '07:40', 'Test eins', 2), s('d', '10:00', 'Test eins', 3), s('g', '13:00', 'Wut', 2, 'g'),
+    { id: 'u1', t: um('2026-04-05', '14:00'), kind: 'unslip', name: 'Einheit eins' }, { id: 'u2', t: um('2026-04-05', '14:30'), kind: 'unslip', name: 'Einheit zwei' }, { id: 'm1', t: um('2026-04-05', '16:00'), kind: 'essen', name: 'Brot' }, { id: 'm2', t: um('2026-04-05', '19:00'), kind: 'essen', name: 'Brot' }]).tage[0];
+  assert.deepEqual(t.lichter.map(l => l.es.map(e => e.id).join('')), ['abc', 'd', 'g', 'u1u2', 'm1', 'm2']);
+  assert.equal(t.lichter[0].e.id, 'b'); assert.ok(t.lichter[0].hoch > t.lichter[1].hoch, 'öfter eingetragen hebt den Berg weiter');
+});
+// Ein übervoller Tag: alle 20 Minuten etwas anderes, Körper, Gefühl und Essen im Wechsel
+const VOLL = Array.from({ length: 48 }, (_, i) => ({ id: 'v' + i, t: um('2026-04-07', String(6 + Math.floor(i / 3)).padStart(2, '0') + ':' + String(i % 3 * 20).padStart(2, '0')), ...(i % 3 === 2 ? { kind: 'essen', name: 'Brot ' + i } : { kind: 'symptom', side: i % 3 ? 'g' : 'k', name: 'Test ' + i, level: 1 + i % 3 }) }));
+test('Auch ein übervoller Tag bleibt lesbar: höchstens sechs volle Punkte und zwei Namen, kein Eintrag geht verloren', () => {
+  const t = Fahrt.baue(VOLL).tage[0], plan = [...Fahrt.ordne(t, null)], voll = plan.filter(([, z]) => z.a > .5);
+  assert.equal(voll.length, 6); assert.equal(plan.filter(([, z]) => z.wort).length, 2);
+  const da = plan.filter(([, z]) => z.a > 0).flatMap(([l, z]) => (z.bund || l.es).map(e => e.id));
+  assert.deepEqual(da.sort(), VOLL.map(e => e.id).sort(), 'jeder Eintrag steckt in genau einem Punkt');
+  for (const [, z] of plan) if (z.bund) assert.ok(new Date(z.bund.at(-1).t) - new Date(z.bund[0].t) <= 2.5 * 36e5, 'ein Punkt fasst nicht den halben Tag zusammen');
+  // Zwei Einträge am Tag brauchen kein Bündel
+  assert.deepEqual([...Fahrt.ordne(Fahrt.baue(LOG).tage[2], null).values()].map(z => z.bund), [null]);
+});
+test('Im Vergleich steht links und rechts, was zur Seite gehört, je Hälfte höchstens fünf Gipfel und zwei Namen', () => {
+  const t = Fahrt.baue(VOLL).tage[0], plan = [...Fahrt.ordne(t, { id: 'x', l: 'essen', r: 'g' })], da = plan.filter(([, z]) => z.s);
+  for (const [l, z] of da) assert.ok(l.art === 'essen' ? z.x < -.1 : l.art === 'g' && z.x > .1);
+  for (const art of ['essen', 'g']) { const h = da.filter(([l]) => l.art === art); assert.equal(h.length, 5); assert.equal(h.filter(([, z]) => z.wort).length, 2); assert.equal(h.flatMap(([l, z]) => z.bund || l.es).length, 16); }
+  for (const [l, z] of plan) if (l.art === 'k') assert.deepEqual([z.hoch, z.s, z.wort], [0, 0, false]);
+  // Supplements kennt nur die App, sie sagt es mit bereich
+  const [m] = Fahrt.baue([{ id: 'm', t: um('2026-04-08', '08:00'), kind: 'med', name: 'Test' }], {}, e => globalThis.DATEN.bereich(e, () => true)).tage; assert.equal(m.lichter[0].art, 'supp');
+  // In Mind gibt es keine Berge, nur die Sterne
+  assert.ok([...Fahrt.ordne(t, { id: 'mind' }).values()].every(z => !z.hoch && !z.wort));
+});
+test('Dicht beieinander türmt sich nichts endlos auf', () => {
+  const n = z => Fahrt.baue(Array.from({ length: z }, (_, i) => ({ id: 'k' + i, t: um('2026-04-09', '1' + i % 3 + ':0' + i % 10), kind: 'symptom', side: 'k', name: 'Test ' + i, level: 3 }))).tage[0];
+  const hoch = t => { let m = 0; for (let x = -1; x <= 1; x += .01) m = Math.max(m, Fahrt.hoehe(t, x)); return m; };
+  assert.ok(hoch(n(30)) < .65); assert.ok(hoch(n(30)) < 2 * hoch(n(3)), 'zehnmal so viel ist nicht einmal doppelt so hoch');
+});
+test('Der ganze Tag steht als Text bereit, und die Drift lässt sich mit Tasten bedienen', () => {
+  const js = readFileSync(new URL('../public/fahrt.js', import.meta.url), 'utf8'), app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /data-fliste>\$\{T`Tag als Liste`\}/); assert.match(js, /id="fsagt" role="status"/); assert.match(js, /ArrowUp: 1, ArrowDown: -1, PageUp: 7, PageDown: -7/);
+  assert.match(app, /mond: meta\('start'\)\.driftmond !== false/); assert.match(app, /schalter\('data-driftmond', T`Mond in der Drift`/);
 });
 test('Die Fahrt wird geladen und für offline gemerkt', () => {
   for (const f of ['index.html', 'sw.js']) assert.ok(readFileSync(new URL('../public/' + f, import.meta.url), 'utf8').includes('/fahrt.js'), f);
