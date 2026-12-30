@@ -147,7 +147,7 @@ globalThis.Gesagt = (() => {
     const r = { t, stim: null, symptome: [], dazu: {}, rest: [] };
     if (frei && l.length && l.every(x => x.t && minute(x.t) === minute(l[0].t))) r.t = l[0].t;
     for (const x of l) {
-      const k = x.kind === 'med' ? artVon(x.name) : x.kind, ganz = k === 'essen' ? x.teile?.length : k === 'stuhl' ? x.typ : k === 'med' || k === 'supp' || k === 'sex';
+      const k = x.kind === 'med' ? artVon(x.name) : x.kind, ganz = k === 'essen' ? x.teile?.length : k === 'stuhl' ? x.typ : k === 'med' || k === 'supp' || k === 'sex' || k === 'aktiv';
       if (x.t && minute(x.t) !== minute(r.t)) r.rest.push(x);
       else if (k === 'stimmung' && !r.stim) r.stim = x.level;
       else if (k === 'symptom') r.symptome.push(x);

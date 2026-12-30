@@ -684,10 +684,11 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #perchip{display:contents}
 .neu #toast{top:calc(env(safe-area-inset-top) + 8px)}
 .c.per{gap:5px;border-color:var(--ac)}.c.per svg{width:15px;height:15px;margin-left:-3px}
-/* Sechs Bereiche in zwei Reihen zu dritt, bei vieren zwei und zwei. Wird die Schrift groß, bricht es von selbst um */
-.kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(6.3em,calc(33.3% - 6px)),1fr));gap:8px;font-size:var(--t1)}
+/* Acht Kacheln in zwei Reihen zu viert, sechs in zwei zu dritt, vier zwei und zwei. Wird die Schrift groß oder das Handy sehr schmal, bricht es von selbst um */
+.kacheln{display:grid;margin:0 -4px;letter-spacing:-.02em;grid-template-columns:repeat(auto-fit,minmax(max(5.95em,calc(25% - 4px)),1fr));gap:4px;font-size:var(--t1)}
+.kacheln:has(>:nth-child(5)):not(:has(>:nth-child(7))){grid-template-columns:repeat(auto-fit,minmax(max(6.3em,calc(33.3% - 6px)),1fr))}
 .kacheln:has(>:nth-child(4):last-child){grid-template-columns:1fr 1fr}
-.kacheln button{position:relative;min-width:0;min-height:58px;padding:7px 2px;border-radius:14px;border:1px solid var(--rand);background:color-mix(in srgb,var(--hell) 5%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:var(--t1);line-height:1.2;transition:background .15s,color .15s,transform .15s}
+.kacheln button{position:relative;min-width:0;min-height:58px;padding:7px 0;border-radius:14px;border:1px solid var(--rand);background:color-mix(in srgb,var(--hell) 5%,transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:var(--t1);line-height:1.2;transition:background .15s,color .15s,transform .15s}
 .kacheln button:active{transform:scale(.97)}
 .kacheln svg{width:20px;height:20px;color:var(--ac)}
 .kacheln .on{background:var(--voll);border-color:var(--voll);color:var(--bg);font-weight:600}.kacheln .on svg{color:inherit}
@@ -704,7 +705,8 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .posten .weg{padding:0 11px 0 7px;font-size:var(--t4);opacity:.75}
 .tippt #ablage{display:none}
 .neu .binnen{-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent);padding-bottom:16px}
-@media (max-width:370px){.kacheln button{font-size:var(--t1)}}
+.kacheln button{letter-spacing:inherit}
+@media (max-width:399px){.kacheln{margin:0 -10px}}@media (max-width:374px){.kacheln{letter-spacing:-.035em}}
 #ablage.voll{-webkit-mask-image:linear-gradient(transparent,#000 22px);mask-image:linear-gradient(transparent,#000 22px)}
 .seg.klein{width:198px;font-size:var(--t1)}.seg.klein label{height:30px}
 .dazu{padding:2px 0 4px}
@@ -811,6 +813,8 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .dimc{gap:6px}.dimc .i{width:15px;height:15px}
 .dimvor{position:relative;isolation:isolate;flex:none;margin:0 -12px;padding-bottom:10px}.dimvor .z:last-child:before{bottom:-10px}.dimvor .spalten{padding:0}
 @media (prefers-reduced-motion:reduce){.dimz{transition:none}}
+/* Aktivität: die übliche Dauer zum Antippen, daneben ein schmales Feld für jede andere */
+.dauer .feld{width:5.6em;height:34px;border-radius:17px;padding:0 12px;font-size:var(--t4)}
 
 /* Nachtmodus: weniger Fläche, weniger Schein, langsamer. Die Farben selbst kommen aus nacht.js */
 [data-nacht]{--schein:13%;--umriss:var(--mute)}[data-nacht=glut]{--schein:8%}

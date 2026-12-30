@@ -75,6 +75,7 @@ globalThis.Muster = (() => {
         for (const t of new Map(teile(e).map(t => [t.trim().toLowerCase(), t.trim()]))) if (t[0]) merke(e, 'e|' + t[0], t[1], { x: true, danach: true, feld: 'essen', wurzel: 'e|' + t[0] });
       } else if (e.kind === 'med' && k) merke(e, 'm|' + k, e.name, { x: true, danach: true, med: true, wurzel: 'm|' + k });
       else if (e.kind === 'unslip' && k) merke(e, 'u|' + k, e.name, { x: true, danach: true, wurzel: 'u|' + k });
+      else if (e.kind === 'aktiv' && k) merke(e, 'a|' + k, nenne(e.name), { x: true, danach: true, wurzel: 'a|' + k });
       else if (e.kind === 'sex') {
         merke(e, 'sex', T`Sex`, { x: true, y: true, wurzel: 'sex' });
         if (e.lust) { imFeld('lust', e); if (e.lust === 3) merke(e, 'lust', T`Viel Lust`, { y: true, feld: 'lust', wurzel: 'sex' }); }
