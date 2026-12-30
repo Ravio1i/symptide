@@ -1,6 +1,6 @@
 // Bedingungen und Widerrufsbelehrung für Premium. Dieselben Worte stehen in der App vor dem Kauf und in der Bestätigung per Mail
-// (src/premium.js), darum gibt es sie nur hier. ENTWURF, nicht anwaltlich geprüft: Vor dem ersten Verkauf muss das jemand mit Fachkenntnis lesen.
-// a: Anbieter { name, strasse, ort, mail }, p: Preise { monat, jahr } wie '2.99', g: Grenzen der KI mit alles (Anfragen am Tag) und ton (Aufnahmen am Tag). Liefert Abschnitte als [Überschrift, Text]
+// (src/premium.js) und auf der Preisseite der Webseite (deploy/webseite.mjs), darum gibt es sie nur hier. ENTWURF, nicht anwaltlich geprüft: Vor dem ersten Verkauf muss das jemand mit Fachkenntnis lesen.
+// a: Anbieter { name, strasse, ort, mail, telefon (darf fehlen) }, p: Preise { monat, jahr } wie '2.99', g: Grenzen der KI mit alles (Anfragen am Tag) und ton (Aufnahmen am Tag). Liefert Abschnitte als [Überschrift, Text]
 globalThis.Bedingungen = {
   geld: (x, en) => en ? `€${x}` : `${String(x).replace('.', ',')} €`,
   preis: (plan, p, en) => { const g = globalThis.Bedingungen.geld(p[plan], en); return plan === 'monat' ? (en ? `${g} per month` : `${g} im Monat`) : en ? `${g} once for 12 months` : `${g} einmal für 12 Monate`; },
@@ -11,7 +11,7 @@ globalThis.Bedingungen = {
   // Womit sich zahlen lässt, steht schon bei der Auswahl (§ 312j Abs. 1 BGB). Muss zu dem passen, was im Mollie-Profil an ist (README, „Premium“)
   zahlen: en => en ? 'You can pay by credit or debit card, Apple Pay or Google Pay.' : 'Zahlen kannst du mit Kredit- oder Debitkarte, Apple Pay oder Google Pay.',
   text(a, p, en, { alles, ton }) {
-    const B = globalThis.Bedingungen, wer = `${a.name}, ${a.strasse}, ${a.ort}, ${en ? 'Germany' : 'Deutschland'}, ${en ? 'email' : 'E-Mail'}: ${a.mail}`;
+    const B = globalThis.Bedingungen, wer = `${a.name}, ${a.strasse}, ${a.ort}, ${en ? 'Germany' : 'Deutschland'}, ${en ? 'email' : 'E-Mail'}: ${a.mail}${a.telefon ? `, ${en ? 'phone' : 'Telefon'}: ${a.telefon}` : ''}`;
     return en ? [
       ['Provider', wer],
       ['What you get', `Premium lifts the daily and weekly limits of the AI features: speaking freely, suggestions in the review and splitting up meals. To prevent abuse, up to ${alles} requests a day are possible, ${ton} of them recordings. You turn on speaking and suggestions yourself, meals are covered by your consent. Everything else in Symptide is free, also without Premium. In pregnancy mode the suggestions are off, also with Premium. The AI can make mistakes and does not replace medical advice.`],

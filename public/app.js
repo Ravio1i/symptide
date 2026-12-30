@@ -667,7 +667,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
-  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = kVertrag = null; vertragT = 0; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = kVertrag = null; kUnklar = false; vertragT = 0; vertragLauf++; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
@@ -1831,7 +1831,7 @@ const wegeBlock = block => {
   return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
 };
 // Nur wer einen Vertrag hat, liest hier etwas dazu. In der Widerrufsfrist erstattet der Server beim Löschen von selbst
-const kontoWeg = () => { const v = kVertrag; return !v ? T`Widerruft deine Einwilligung und löscht alles` : v.widerrufbar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, du bekommst den vollen Betrag zurück` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`; };
+const kontoWeg = () => { const v = kVertrag; return kUnklar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort` : !v ? T`Widerruft deine Einwilligung und löscht alles` : v.widerrufbar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, du bekommst den vollen Betrag zurück` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`; };
 const wegeVersuch = async (k, f) => {
   k.disabled = true;
   try { await f(); } catch (e) { toast(e.message === 'letzter' ? T`Das ist dein letzter Weg ins Konto. Verbinde erst einen anderen.` : Anmelden.fehlerText(e)); if (blatt.open && kSeite === 'zugang') kontoBlatt('zugang'); } finally { k.disabled = false; }
@@ -1840,23 +1840,28 @@ const wegeVersuch = async (k, f) => {
 // kPrem: was der Server zu Premium sagt, null solange unbekannt. W: die Bestellung, die gerade entsteht
 // kNr: die Bestellung, von der die Person gerade zurückkommt. kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
 // kVertrag: der laufende Vertrag. Er hängt am Konto und nicht an der Einwilligung, darum weiß die App auch dann davon, wenn alles nur auf dem Gerät liegt
-let kVertrag = null, vertragT = 0, kPrem = null, W = null, kNr = '', kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
+// kUnklar: Die letzte Nachfrage ging schief, dann verspricht die App nichts
+let kVertrag = null, kUnklar = false, vertragLauf = 0, vertragT = 0, kPrem = null, W = null, kNr = '', kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
-  try { kPrem = await f(); kVertrag = kPrem.vertrag; if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
+  const lauf = ++vertragLauf; // wer sich inzwischen abmeldet, bekommt die Antwort nicht mehr zu sehen
+  try { const x = await f(); if (lauf !== vertragLauf) return; kPrem = x; kVertrag = x.vertrag; kUnklar = false; if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { if (lauf !== vertragLauf) return; kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
 }
 // Für die Seiten, auf denen der Vertrag wichtig ist. Fragt nur, wo es Premium überhaupt gibt
 async function ladeVertrag(immer) {
   if (!immer && Date.now() - vertragT < 6e4) return; vertragT = Date.now();
-  if (!db.ich().id || !(await Anmelden.anbieter())?.kuendbar) return;
-  const alt = JSON.stringify(kVertrag); try { kVertrag = (await db.premium()).vertrag; } catch (_) { return; }
-  if (JSON.stringify(kVertrag) !== alt && blatt.open && !B && ['', 'daten', 'lokal'].includes(kSeite)) { const f = document.activeElement?.id === 'titel'; kontoBlatt(kSeite); if (f) $('#titel').focus(); }
+  if (!db.ich().id) return;
+  const lauf = ++vertragLauf, stand = () => JSON.stringify([kVertrag, kUnklar]), alt = stand();
+  const w = await Anmelden.anbieter(), x = w ? w.kuendbar ? await db.premium().catch(() => null) : { vertrag: null } : null;
+  if (lauf !== vertragLauf) return; // inzwischen abgemeldet oder neu gefragt
+  kUnklar = !x; if (x) kVertrag = x.vertrag;
+  if (stand() !== alt && blatt.open && !B && ['', 'daten', 'lokal'].includes(kSeite)) { const f = document.activeElement?.id === 'titel'; kontoBlatt(kSeite); if (f) $('#titel').focus(); }
 }
 const kuendLink = v => `/kuendigen?nr=${encodeURIComponent(v.nummer)}`;
 // Ohne Einwilligung bekommt die KI nichts, das Abo liefe aber weiter
 function vertragWarnung() {
-  const v = kVertrag; if (!v) return '';
+  const v = kVertrag; if (!v) return kUnklar ? `<div class="card infos fehl"><b>${icon('achtung')}${T`Hast du Premium?`}</b><span class="cap">${T`Das ließ sich gerade nicht nachsehen. Ein Monatsabo läuft weiter, bis du kündigst, auch ohne „Über Geräte hinweg speichern“.`}</span></div>` : '';
   const laeuft = v.plan === 'monat' && v.stand === 'aktiv';
   return `<div class="card infos fehl"><b>${icon('achtung')}${laeuft ? T`Dein Premium-Abo läuft weiter` : T`Du hast noch Premium`}</b><span class="cap">${T`Ohne „Über Geräte hinweg speichern“ gehen die KI-Funktionen nicht, also auch nicht mit Premium.`} ${laeuft ? T`Abgebucht wird trotzdem, bis du kündigst.` : T`Es läuft bis ${premTag(v.bis)} und wird nicht verlängert.`}</span>${laeuft ? `<a class="link" href="${kuendLink(v)}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a>` : ''}${v.widerrufbar ? `<a class="link" href="${kuendLink(v)}&art=widerruf" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a>` : ''}</div>`;
 }
@@ -2237,7 +2242,7 @@ addEventListener('click', async ev => {
   else if ('zurtuer' in d) los();
   else if ('lokalstart' in d) versuch(k, async () => { db.ohneKonto(); await los(); if (S.sprache) { db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; } }, T`Das hat nicht geklappt.`);
   // Wusste die Seite noch nichts vom Vertrag, zeigt sie erst die Warnung, der zweite Tipp gilt dann
-  else if ('lokalan' in d) versuch(k, async () => { const vorher = kVertrag; await ladeVertrag(true); if (kVertrag && !vorher) return; await db.nurLokal(); S.wahl = null; zu(); app.innerHTML = ''; male(); toast(T`Deine Einträge liegen nur noch auf diesem Gerät`); }, T`Das hat nicht geklappt. Deine Einträge sind noch da.`);
+  else if ('lokalan' in d) versuch(k, async () => { const vorher = kVertrag || kUnklar; await ladeVertrag(true); if ((kVertrag || kUnklar) && !vorher) return; await db.nurLokal(); S.wahl = null; zu(); app.innerHTML = ''; male(); toast(T`Deine Einträge liegen nur noch auf diesem Gerät`); }, T`Das hat nicht geklappt. Deine Einträge sind noch da.`);
   // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über die Einwilligung. Den Schalter gibt es nur mit Konto
   else if ('abgleich' in d) { if (!db.lokal()) { kontoBlatt('lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
