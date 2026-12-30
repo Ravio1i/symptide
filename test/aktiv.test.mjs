@@ -32,6 +32,9 @@ test('Eine selbst gewählte Dauer bleibt beim Wechseln, die vom letzten Mal nich
   const tippe = (B, name) => { new Function('B', 'd', 'aktivListe', 'zeigeBlatt', 'CSS', zeile)(B, { aktiv: name }, () => [{ name: 'Gym', min: 60 }, { name: 'Schwimmen', min: null }], () => {}, { escape: x => x }); return [B.name, B.min]; };
   const B = { name: '', min: null }; assert.deepEqual(tippe(B, 'Gym'), ['Gym', 60]); assert.deepEqual(tippe(B, 'Schwimmen'), ['Schwimmen', null]);
   Object.assign(B, { min: 45, minFest: true }); assert.deepEqual(tippe(B, 'Gym'), ['Gym', 45]);
+  // Dasselbe bei "+ Eigenes"
+  const eigen = js.match(/else if \('neuaktiv' in d\) \{([^\n]*)\}\n/)[1], neu = B => { new Function('B', 'zeigeBlatt', eigen)(B, () => {}); return B.min; };
+  assert.equal(neu({ name: 'Gym', min: 60 }), null); assert.equal(neu({ name: 'Gym', min: 45, minFest: true }), 45);
 });
 test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere App bekommt keine Art, die sie nicht kennt', async () => {
   const env = { DB: d1(), MISTRAL_KEY: 'geheim' }, O = 'https://test.example', gesendet = []; let antwort = 'Körper | Kopfschmerzen | - | dann | Kopfschmerzen\nKörper | Gym | - | - | im Gym';

@@ -2235,7 +2235,7 @@ addEventListener('click', async ev => {
   else if (d.zusupp) { const n = d.zusupp; merkeMittel(n, 'supp'); zeigeBlatt('#titel'); toast(T`${n} ist jetzt ein Supplement`, T`Rückgängig`, () => { merkeMittel(n, 'med'); if (B?.kind === 'supp') zeigeBlatt('#titel'); }); }
   else if ('neumed' in d) { Object.assign(B, { neuMed: true, name: '', dose: '' }); zeigeBlatt('#med'); }
   else if (d.aktiv) { const x = aktivListe().find(x => x.name === d.aktiv), an = B.neuAktiv || B.name !== d.aktiv; Object.assign(B, { neuAktiv: false, name: an ? d.aktiv : '', ...(!B.id && !B.minFest && { min: an && x?.min || null }) }); zeigeBlatt(`[data-aktiv="${CSS.escape(d.aktiv)}"]`); }
-  else if ('neuaktiv' in d) { Object.assign(B, { neuAktiv: true, name: '' }); zeigeBlatt('[name=aname]'); }
+  else if ('neuaktiv' in d) { Object.assign(B, { neuAktiv: true, name: '', ...(!B.id && !B.minFest && { min: null }) }); zeigeBlatt('[name=aname]'); }
   else if (d.min) { B.min = B.min === +d.min ? null : +d.min; B.minFest = !!B.min; const f = blatt.querySelector('[name=min]'); if (f) f.value = ''; zeigeDauer('[data-min]', B.min); stelleFuss(); }
   else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); x.min = x.min === +n ? null : +n; if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
   else if (d.sex) {
