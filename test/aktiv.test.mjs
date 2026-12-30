@@ -20,8 +20,8 @@ test('Aktivität im Text: Name, Dauer und Zeit', () => {
   assert.deepEqual(kurz(de, 'war beim Yoga 1h Gym'), [['Yoga', 60, null], ['Gym', null, null]]); assert.deepEqual(kurz(en, 'I was running'), [['Laufen', null, null]]);
 });
 test('Verneintes, Geplantes und nur Erwähntes wird keine Aktivität', () => {
-  for (const t of ['kein Sport heute', 'morgen gehe ich zum Sport', 'will 1h ins Gym', 'Kopfschmerzen beim Sport', 'abends schön spazieren', 'eine Stunde nach dem Yoga Kopfweh', 'kein Yoga und Gym', 'morgen Yoga und Gym', 'Gym ausgefallen', 'Meine Freundin hat 30 Minuten Yoga gemacht']) assert.deepEqual(kurz(de, t), [], t);
-  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run', 'no yoga and gym', 'my friend did 30 minutes of yoga', 'my nose was running', 'I had a running nose', 'I was running late', 'I was running a fever']) assert.deepEqual(kurz(en, t), [], t);
+  for (const t of ['kein Sport heute', 'morgen gehe ich zum Sport', 'will 1h ins Gym', 'Kopfschmerzen beim Sport', 'abends schön spazieren', 'eine Stunde nach dem Yoga Kopfweh', 'Ich plane 1h Gym', 'Ich soll 30 Minuten Yoga machen', 'Wir wollen 1h schwimmen', 'übermorgen 1h Gym', 'kein Yoga und Gym', 'morgen Yoga und Gym', 'Gym ausgefallen', 'Meine Freundin hat 30 Minuten Yoga gemacht']) assert.deepEqual(kurz(de, t), [], t);
+  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run', 'planning 1h gym', 'I need to do 30 minutes of yoga', 'no yoga and gym', 'my friend did 30 minutes of yoga', 'my nose was running', 'I had a running nose', 'I was running late', 'I was running a fever']) assert.deepEqual(kurz(en, t), [], t);
 });
 test('Gegensatz, andere Beschwerden und Begleitung nehmen eine Aktivität nicht weg', () => {
   for (const [t, soll] of Object.entries({ 'kein Yoga aber Gym': [['Gym', null, null]], 'Ich war im Gym ohne Kopfschmerzen': [['Gym', null, null]], 'mit meiner Freundin 1h Yoga': [['Yoga', 60, null]], '30 Minuten Yoga und 10 Minuten Meditation': [['Yoga', 30, null], ['Meditation', 10, null]] })) assert.deepEqual(kurz(de, t), soll, t);
