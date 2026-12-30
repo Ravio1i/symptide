@@ -22,11 +22,21 @@ globalThis.DATEN = {
   stimmen: [['Lausig', '#FF8A94'], ['Schlecht', '#FFB27A'], ['Ok', '#8FB8F0'], ['Gut', '#B8E986'], ['Super', '#7FE9CC']],
   // Schein um Jetzt je nach letztem Gefühl
   stimmung: { Wut: '#FF7A5C', Gereizt: '#FF7A5C', Traurig: '#6F86C9', Antriebslos: '#6F86C9', Ängstlich: '#5FC9D6', Unruhig: '#5FC9D6', Überfordert: '#5FC9D6', 'Gut gelaunt': '#FFD77A' },
-  // Drehen: Die Timeline hat vier Seiten, je [links, rechts, Schlüssel]. Vorn steht alles wie bisher
-  // Die gedrehten lassen sich in den Einstellungen einzeln abschalten, gemerkt unter ihrem Schlüssel in meta/seiten
-  seiten: [['Körper', 'Gefühl', 'alles'], ['Essen', 'Trinken', 'essen'], ['Medizin', 'Verdauung', 'medizin'], ['Stimmung', 'Gefühl', 'stimmung']],
-  // Welche Seiten sind an? aus ist meta/seiten, etwa { essen: false }. Die vordere bleibt immer
-  an: aus => DATEN.seiten.map((_, i) => i).filter(i => !i || aus?.[DATEN.seiten[i][2]] !== false),
+  // Dimensionen: Die Timeline hat mehrere Seiten, jede zeigt links und rechts einen Bereich. Vorn stehen immer Körper und Gefühl mit allem auf der Linie (S.seite 0).
+  // Die übrigen ordnet man im Profil selbst. Bereich: [Name in der Auswahl, kurzer Name im Kopf der Seite]
+  bereiche: { k: ['Körper', 'Körper'], g: ['Gefühl', 'Gefühl'], stimmung: ['Stimmung', 'Stimmung'], essen: ['Essen und Trinken', 'Essen'], stuhl: ['Verdauung', 'Verdauung'], med: ['Medizin', 'Medizin'], supp: ['Supplements', 'Supplements'], sex: ['Sex', 'Sex'], per: ['Periode', 'Periode'] },
+  vorn: { id: 0, l: 'k', r: 'g', an: true },
+  // Der Vorschlag, solange nichts geändert ist. m ist meta/seiten: Wer eine Seite früher abgeschaltet hat ({ essen: false }), bekommt sie nicht wieder
+  vorschlag: m => [{ id: 'bauch', l: 'essen', r: 'stuhl', an: m?.essen !== false }, { id: 'mittel', l: 'med', r: 'supp', an: m?.medizin !== false }, { id: 'intim', l: 'sex', r: 'per', an: false }],
+  // Alle Seiten außer der vorderen in ihrer Reihenfolge. In meta/seiten.dim steht je Seite nur, was vom Vorschlag abweicht: { [id]: { l, r, an, nr, weg } }
+  dim(m) {
+    const o = new Map(DATEN.vorschlag(m).map((x, nr) => [x.id, { ...x, nr }]));
+    for (const [id, x] of Object.entries(m?.dim || {})) if (x) o.set(id, { an: true, nr: 99, ...o.get(id), ...x, id });
+    const gibt = k => Object.hasOwn(DATEN.bereiche, k);
+    return [...o.values()].filter(x => !x.weg && x.l !== x.r && gibt(x.l) && gibt(x.r)).sort((a, b) => a.nr - b.nr || (a.id < b.id ? -1 : 1));
+  },
+  // Was beim Drehen vorkommt, die vordere zuerst
+  an: m => [DATEN.vorn, ...DATEN.dim(m).filter(x => x.an)],
   // Im Kalender: links und rechts ein Tag, hoch und runter eine Woche
   kalPfeil: e => e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key] || 0,
   // Der Tag, bei dem die Tabtaste hält: der gewählte, sonst heute, sonst der erste des Monats, den man antippen kann
@@ -36,12 +46,17 @@ globalThis.DATEN = {
   // Die nächste eingeschaltete Seite in Drehrichtung r
   // Pfeiltasten am Computer: rechts dreht weiter wie Wischen nach links. Mit Alt, Strg oder Cmd gehören sie dem Browser
   pfeil: e => e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : { ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0,
-  weiter: (n, r, aus) => { const l = DATEN.an(aus), i = Math.max(0, l.indexOf(n)); return l[(i + r + l.length) % l.length]; },
-  // Wo ein Eintrag auf einer gedrehten Seite steht: 'k' links, 'g' rechts, '' nur als Punkt auf der Linie
-  ort: (e, n) => [null,
-    e.kind === 'essen' ? (e.art === 'Getränk' ? 'g' : 'k') : '',
-    e.kind === 'med' ? 'k' : e.kind === 'stuhl' ? 'g' : '',
-    e.kind === 'stimmung' ? 'k' : e.kind === 'symptom' && e.side === 'g' ? 'g' : ''][n],
+  weiter: (id, r, m) => { const l = DATEN.an(m), i = Math.max(0, l.findIndex(x => x.id === id)); return l[(i + r + l.length) % l.length].id; },
+  // Zu welchem Bereich ein Eintrag gehört. supp: Ist dieses Mittel ein Supplement? Einheiten aus Unslip stehen beim Körper
+  bereich: (e, supp) => e.kind === 'symptom' ? (e.side === 'g' ? 'g' : 'k') : e.kind === 'unslip' ? 'k' : e.kind === 'med' ? (supp?.(e.name) ? 'supp' : 'med') : e.kind === 'periode' ? 'per' : e.kind,
+  // Wo ein Eintrag auf der Seite x steht: 'k' links, 'g' rechts, '' nur als Punkt auf der Linie
+  ort(e, x, supp) { const b = DATEN.bereich(e, supp); return b === x.l ? 'k' : b === x.r ? 'g' : ''; },
+  // Periodentage liegen nicht im Log. Auf einer Seite mit der Periode stehen sie trotzdem da, je Tag einer, morgens. ab und bis: Tage
+  perTage(p, ab, bis) {
+    const Z = globalThis.Zyklus, l = [];
+    for (const s of Z.starts(p)) for (let t = s, nr = 1; t <= bis && nr <= 31 && t <= (p[s].ende || s); t = Z.plus(t, 1), nr++) if (t >= ab) l.push({ id: 'periode-' + t, kind: 'periode', nr, t: new Date(Z.datum(t).setHours(7, 0)).toISOString() });
+    return l;
+  },
   // Welche Einträge der Timeline langes Halten öffnet. Die Stimmung ist das Gesamtgefühl und steht für sich
   haltbar: e => !!e && e.kind !== 'stimmung',
   // Aufruhr: Wie sehr ein Tag aufgewühlt war, bestimmt die Höhe seiner Welle, in der Fahrt wie in der Timeline.

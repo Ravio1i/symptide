@@ -2,10 +2,13 @@
 // Ihre Höhe ist der Aufruhr des Tages (DATEN.aufruhr): Ein ruhiger, guter Tag ist eine flache, glatte Welle, in der sich der Mond spiegelt,
 // ein heftiger türmt sich auf, wird kabbelig und trägt Gischt. Unter jeder Beschwerde steht ein eigener Berg, Körper links, Gefühl rechts.
 // Der Kamm trägt die Farbe des Gefühls, die Stimmung steht als Mond darüber, Essen und Medizin sind kleine Lichter in der Mitte.
+// Was jemand dazugeschrieben hat, steht als Stern am Himmel über seinem Tag, ein feiner Faden führt zur nächsten Notiz
 // Wörter gibt es wenige: je Seite die zwei schwersten Lichter des vordersten Tages. Alles Weitere zeigt das Antippen
 // baue() legt nur die Strecke fest und läuft auch ohne Browser. auf() zeichnet sie auf eine Leinwand, ohne fremde Bibliothek
 globalThis.Fahrt = (() => {
-  const Z = Zyklus, D = DATEN, ABSTAND = .36, VORN = .2, WEIT = 7.5, BODEN = .7, MUTE = '#D5D1EC', TREIBEN = .06, EILE = 8;
+  const Z = Zyklus, D = DATEN, ABSTAND = .36, VORN = .2, WEIT = 7.5, BODEN = .7, MUTE = '#D5D1EC', STERN = '#FFE9B8', STERNNAH = 2.2, TREIBEN = .06, EILE = 8;
+  // Notizen verteilen sich fest nach Tag und Nummer, damit ein Stern bei jeder Fahrt am selben Platz steht. In der Mitte ist der Mond
+  const streu = n => { const x = Math.abs(Math.sin(n) * 43758.5); return x - Math.floor(x); }, sternX = (z, i) => { const w = streu(z * 12.9 + i * 4.1); return (w < .5 ? -1 : 1) * (.24 + (w * 2 % 1) * .5); };
   const ort = e => e.kind === 'stimmung' ? 'o' : ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? e.side === 'g' ? 'g' : 'k' : 'u';
 
   // log: Einträge aufsteigend nach Zeit. marken: { Tag: Text }, etwa der Beginn einer Periode.
@@ -25,7 +28,7 @@ globalThis.Fahrt = (() => {
       const gruppen = o => { const m = new Map(); for (const e of nach[o]) { const k = e.kind === 'unslip' ? 'unslip' : e.kind + '|' + (e.kind === 'stuhl' ? '' : e.name); m.set(k, [...m.get(k) || [], e]); } return [...m.values()]; };
       const licht = (es, o, j, x) => { const lasten = es.map(e => D.last(e, laune)), n = Math.max(...lasten); return { e: es[lasten.lastIndexOf(n)], es, ort: o, reihe: j, x, hoch: o === 'u' ? 0 : berg(Math.min(3.6, n + (n ? .3 * (es.length - 1) : 0))) }; };
       if (vor) s += ABSTAND + Math.min(.3, pause * .04);
-      for (const e of l) nach[ort(e)].push(e);
+      for (const e of l) if (e.kind !== 'notiz') nach[ort(e)].push(e);
       for (const o of ['k', 'g']) {
         const g = gruppen(o), neu = g.map((es, j) => licht(es, o, j, (o === 'k' ? -1 : 1) * (.16 + (j + .5) / Math.max(g.length, 3) * .8)));
         // Ein Wort bekommen je Seite nur die zwei, die am schwersten wiegen. Alles andere zeigt sich beim Antippen
@@ -33,7 +36,9 @@ globalThis.Fahrt = (() => {
         lichter.push(...neu);
       }
       gruppen('u').forEach((es, j, g) => lichter.push(licht(es, 'u', j, (j - (g.length - 1) / 2) * .07)));
-      tage.push({ t, s, nr: tage.length, pause, l, r, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, gipfel: .1 * r + .05 * r * r + Math.max(0, ...lichter.map(x => x.hoch)) });
+      tage.push({ t, s, nr: tage.length, pause, l, r, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, sterne: [], gipfel: .1 * r + .05 * r * r + Math.max(0, ...lichter.map(x => x.hoch)) });
+      // Der Platz hängt am Datum, nicht an der Zählung: Ein neuer Tag verschiebt die alten Sterne nicht
+      const tag = tage.at(-1), z = Z.datum(t).getTime() / 864e5; tag.sterne = l.filter(e => e.note).map((e, i) => ({ e, es: [e], tag, stern: true, x: sternX(z, i), y: .14 * streu(z * 7.7 + i * 2.3) }));
       vor = t;
     }
     return { tage, ende: s };
@@ -180,6 +185,18 @@ globalThis.Fahrt = (() => {
       if (t === tage[tage.length - 1]) schreib(T`Hier beginnt, was du eingetragen hast.`, cx, Math.max(kopfUnten + 24, hor - 40), 13, MUTE, nah * a);
     }
 
+    const sternOrt = (n, d) => [mitte(d) + n.x * breit(d), hor - (n.y * F * .8 + F * .115) / Math.max(d, .62) - 14];
+    function sternbild(t, d, klar, i) {
+      const a = klar * grenze((d - .5) / .12); if (a <= 0 || !t.sterne.length) return;
+      let naechste = null; for (let j = i + 1; j < Math.min(tage.length, i + 9) && !naechste; j++) naechste = tage[j].sterne[0];
+      if (naechste) { const [x, y] = sternOrt(t.sterne.at(-1), d), [x2, y2] = sternOrt(naechste, naechste.tag.s - cam + .5); c.globalAlpha = a * .32; c.strokeStyle = STERN; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); }
+      for (const n of t.sterne) {
+        const [x, y] = sternOrt(n, d), r = Math.max(1.8, Math.min(10, 6.5 / d)), R = r * (wahl === n ? 5 : 3.4); c.globalAlpha = a; c.drawImage(schein(STERN), x - R, y - R, R * 2, R * 2);
+        c.fillStyle = '#FFF6DF'; c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill();
+        if (d < STERNNAH) treffer.push({ d: n, x: x - 16, y: y - 22, b: 32, h: 44 });
+      }
+    }
+
     function bild() {
       if (!b) return;
       const eile = ruhig ? 0 : Math.min(1.6, Math.abs(v) * .5);
@@ -201,6 +218,7 @@ globalThis.Fahrt = (() => {
       const klar = d => grenze((WEIT - d) / (WEIT * .65)) * grenze((d - .4) / .16);
       for (let i = bis - 1; i >= von; i--) {
         const t = tage[i], d = t.s - cam + .5, vorn = i > von ? tage[i - 1].s - cam + .5 : 0;
+        sternbild(t, d, klar(d), i);
         welle(t, d, klar(d), vorn && klar(vorn) >= .62 ? Math.min(h + 4, hor + (BODEN + .09) * F / vorn + 4) : h + 4, vorn ? tage[i - 1] : null, vorn);
       }
       c.globalAlpha = 1;
@@ -212,7 +230,7 @@ globalThis.Fahrt = (() => {
       if (t !== tag) { tag = t; const [titel, phase] = t.kopf ||= o.kopf(t.t); hol('#ftag').textContent = titel; hol('#fphase').textContent = phase; hol('#fphase').style.color = stil(t).ac; }
       // Die Farben der Seite ziehen erst nach, wenn die Fahrt steht
       if (sicher && tag !== gefaerbt) { gefaerbt = tag; o.faerbe(stil(tag).hex); }
-      if (wahl && Math.abs((wahl.tag || wahl).s - cam - VORN) > .55) waehle(null);
+      if (wahl && Math.abs((wahl.tag || wahl).s - cam - VORN) > (wahl.stern ? STERNNAH - .4 : .55)) waehle(null);
     }
     function takt(jetzt) {
       rahmen = 0; const dt = Math.min(.05, (jetzt - zuletzt) / 1000 || .016); zuletzt = jetzt;

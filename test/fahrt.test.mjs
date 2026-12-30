@@ -83,6 +83,15 @@ test('Der Tag zur Stelle ist der, dessen Welle zuletzt erreicht wurde', () => {
   assert.equal(Fahrt.tagBei(tage, tage[2].s - .01).t, '2026-03-09');
   assert.equal(Fahrt.tagBei(tage, 1e6).t, '2026-03-02');
 });
+test('Notizen stehen als Sterne über ihrem Tag, auch die an anderen Einträgen, und bleiben an ihrem Platz', () => {
+  const n = [{ id: 'n1', t: um('2026-04-06', '20:00'), kind: 'notiz', note: 'Test' }, { id: 'n2', t: um('2026-04-06', '21:00'), kind: 'stimmung', level: 4, note: 'Test' }, { id: 'n3', t: um('2026-04-06', '22:00'), kind: 'essen', name: 'Brot' }];
+  const [t] = Fahrt.baue(n).tage;
+  assert.deepEqual(t.sterne.map(s => s.e.id), ['n1', 'n2']);
+  assert.deepEqual(t.lichter.map(l => l.e.id), ['n3'], 'eine reine Notiz ist nur ein Stern');
+  for (const s of t.sterne) assert.ok(Math.abs(s.x) >= .24 && Math.abs(s.x) <= .74, 'die Mitte bleibt frei für den Mond');
+  const spaeter = Fahrt.baue([...n, { id: 'x', t: um('2026-04-08', '09:00'), kind: 'essen', name: 'Brot' }]).tage[1];
+  assert.deepEqual(spaeter.sterne.map(s => [s.x, s.y]), t.sterne.map(s => [s.x, s.y]));
+});
 test('Ohne Einträge gibt es keine Welle', () => assert.deepEqual(Fahrt.baue([]).tage, []));
 test('Gleiches steht am Tag nur einmal da, und Wörter bekommen je Seite nur die zwei schwersten', () => {
   const s = (id, zeit, name, level, side = 'k') => ({ id, t: um('2026-04-05', zeit), kind: 'symptom', side, name, level });
