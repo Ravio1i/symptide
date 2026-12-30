@@ -199,7 +199,7 @@ function fluss(l) {
   const mitte = (t, k, inhalt) => { h += `<div class="z ab3${erst ? ' erst' : ''}">${inhalt}</div>`; erst = false; hoch += 64; };
   for (const t of tage) {
     const ruhig = t === S.leer && !je[t].length;
-    h += `<div class="tagb" data-tag="${t}">`; hoch = 0;
+    h += `<div class="tagb" data-tag="${t}">${kr.filter(x => x.von <= t && t <= (x.bis || heute())).map(x => Krank.flut(meta('krank'), x, t, heute())).join('')}`; hoch = 0;
     if (t !== heute() || tage.length > 1) mitte(t, '', `${welle(t, je[t])}<div class="tag mitte tagw" id="t-${t}">${t === heute() ? T`Heute` : (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t))}</div>`);
     if (woche(t)) mitte(t, '', `<button type="button" class="tag mitte wo" data-schwanger>${T`${woche(t)}. Woche beginnt`}</button>`);
     if (ruhig) mitte(t, '', `<button type="button" class="tag mitte" data-am="${t}">${icon('plus')}${T`Nichts eingetragen. Nachtragen?`}</button>`);
@@ -354,7 +354,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   const frisch = !alt || gezeichnet !== S.seite; gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${(l => l.length ? Krank.flutJetzt(Math.max(...l)) : '')(Krank.laeuft(meta('krank'), heute()).map(s => Krank.hoch(meta('krank')[s.id], s.von, heute()).at(-1)))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -478,6 +478,7 @@ function drift() {
   if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({
     log: l, marken, start: sicht || heute(), seiten, bereich: e => D.bereich(e, istSupp), bild: b => b === 'notiz' ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c.8 5.500 3 7.700 8.500 8.500-5.500.8-7.700 3-8.500 8.500-.8-5.500-3-7.700-8.500-8.500 5.500-.8 7.700-3 8.500-8.500z"/></svg>` : dimBild(b), name: b => T(D.bereiche[b][1]), mond: meta('start').driftmond !== false,
+    krank: t => { const x = Krank.staerkste(meta('krank'), t, heute()), v = x && Krank.stufen(meta('krank')[x.id], x.von, t); return x && { v: x.v, name: nenne(x.name), text: krankWort(x) + (v.length ? ', ' + T(D.stark[Math.max(...v) - 1]) : '') }; },
     staerke: e => e.kind === 'symptom' && e.level ? T(D.stark[e.level - 1]) : e.kind === 'stuhl' ? typName(e.typ) : '', monat: t => monatJahr(Z.datum(t)), monatKurz: t => monatK(Z.datum(t)).replace('.', ''), datum: t => kurz(Z.datum(t)), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [AUGEN, MUND[n - 1]], faerbe,
     tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
     // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
@@ -1269,8 +1270,59 @@ function speichereNeu() {
 // K ist die Krankheit im Formular, K.offen das Feld mit dem Kalender ('von' oder 'bis'). Ein Schub beginnt und endet mit einem Tipp
 let K = null, krankVon = null;
 const krankWort = x => x.schub ? T`${nenne(x.name)}, Schub Tag ${x.tag}` : T`${nenne(x.name)}, Tag ${x.tag}`;
-// Was gerade läuft, steht als ruhige Zeile über dem Plus
-const krankJetzt = () => Krank.laeuft(meta('krank'), heute()).map(x => `<button type="button" class="tag kra" data-krauf="${E(x.id)}">${icon('krank')}${E(krankWort(x))}</button>`).join('');
+// Was gerade läuft, steht über dem Plus: als Karte, solange heute noch nicht gesagt ist, wie es ist, danach als schmale Pille. Tippen oder Wischen klappt um
+const krZu = {}, pfeilBild = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const krankTage = (von, bis, n = 30) => { const l = []; for (let t = bis; t >= von && l.length < n; t = Z.plus(t, -1)) l.unshift(t); return l; };
+const krIstZu = s => krZu[s.id]?.tag === heute() ? krZu[s.id].zu : Object.entries(meta('krank')[s.id].verlauf || {}).some(([k, v]) => v && Z.tag(k.length === 10 ? Z.datum(k) : k) === heute());
+const krankJetzt = () => Krank.laeuft(meta('krank'), heute()).map(s => {
+  const x = meta('krank')[s.id], id = E(s.id), name = E(nenne(x.name)), jetzt = Krank.stufen(x, s.von, heute()).at(-1), wort_ = jetzt ? T(D.stark[jetzt - 1]) : '', tag = s.schub ? T`Schub, Tag ${s.tag}` : T`Tag ${s.tag}`;
+  if (krIstZu(s)) return `<button type="button" class="tag krpille" data-krid="${id}" data-krzu="${id}" aria-expanded="false">${icon('krank')}<b>${name}</b><span class="cap">${tag}${wort_ ? ' · ' + wort_ : ''}</span>${pfeilBild('M6 15l6-6 6 6')}</button>`;
+  return `<div class="card mahn krk" data-krid="${id}" role="group" aria-label="${name}"><div class="mkopf"><button type="button" class="mauf" data-krauf="${id}"><b>${name} <span class="cap">${tag}</span></b>${icon('re')}</button><button type="button" class="rund krrunter" data-krzu="${id}" aria-expanded="true" aria-label="${T`Karte einklappen`}">${pfeilBild('M6 9l6 6 6-6')}</button></div>
+  <div class="krw">${Krank.welle(krankTage(s.von, heute()).flatMap(t => Krank.hoch(x, s.von, t)), 300, 46)}</div><div class="seg" role="group" aria-label="${T`Wie ist es jetzt?`}">${[1, 2, 3, 0].map(v => `<button type="button" data-krs="${id} ${v}" aria-pressed="${!!v && v === jetzt}"${v && v === jetzt ? ' class="on"' : ''}><span>${v ? T(D.stark[v - 1]) : T`vorbei`}</span></button>`).join('')}</div></div>`;
+}).join('');
+const krankNeu = (id, fokus) => { const s = $('#strahl'); if (!s) return; zeitstrahl(); s.scrollTop = s.scrollHeight; const k = app.querySelector(`[data-krid="${CSS.escape(id)}"]`); k?.classList.add('frisch'); if (fokus) (k?.matches('button') ? k : k?.querySelector('[data-krzu]'))?.focus({ preventScroll: true }); };
+const krankKlapp = (id, zu_, fokus) => { krZu[id] = { tag: heute(), zu: zu_ }; krankNeu(id, fokus); };
+// Stärke ab jetzt, 0 heißt vorbei. Ein Schub endet für sich, die Krankheit bleibt
+function krankStufe(id, v) {
+  const alt = meta('krank')[id], s = Krank.laeuft(meta('krank'), heute()).find(x => x.id === id); if (!s) return;
+  db.ergaenze('meta/krank', { [id]: v ? { verlauf: { [new Date().toISOString()]: v } } : s.schub ? { schub: { [s.von]: { bis: heute() } } } : { bis: heute() } });
+  if (v) krZu[id] = { tag: heute(), zu: true }; krankNeu(id, true); if (!v) $('[data-neu]')?.focus({ preventScroll: true });
+  toast(v ? T`Ab jetzt ${T(D.stark[v - 1])}` : T`${nenne(alt.name)} vorbei`, T`Rückgängig`, () => { delete krZu[id]; krankZurueck(id, alt); krankNeu(id); });
+}
+// Nach unten wischen klappt die Karte zu. Die Knöpfe für die Stärke bleiben davon frei
+let krGezogen = false;
+app.addEventListener('pointerdown', ev => {
+  krGezogen = false; const g = ev.target.closest('.krk .mkopf,.krk .krw'); if (!g || ev.button) return;
+  const el = g.closest('.krk'), y0 = ev.clientY, aus = new AbortController(); let dy = 0;
+  addEventListener('pointermove', e => { dy = Math.max(0, e.clientY - y0); if (dy > 6 && !krGezogen) { krGezogen = true; el.classList.add('zieht'); } if (krGezogen) { el.style.transform = `translateY(${dy * .6}px)`; el.style.opacity = 1 - Math.min(.6, dy / 220); } }, aus);
+  const ab = e => { aus.abort(); el.classList.remove('zieht'); el.style.transform = el.style.opacity = ''; if (e.type === 'pointerup' && dy > 40) krankKlapp(el.dataset.krid, true); };
+  addEventListener('pointerup', ab, aus); addEventListener('pointercancel', ab, aus);
+});
+app.addEventListener('click', ev => {
+  if (krGezogen) { krGezogen = false; if (ev.target.closest('.krk')) return ev.stopPropagation(); }
+  const z = ev.target.closest('[data-krzu]')?.dataset.krzu, s = ev.target.closest('[data-krs]')?.dataset.krs.split(' ');
+  if (z || s) { ev.stopPropagation(); if (z) krankKlapp(z, !!ev.target.closest('.krk'), true); else krankStufe(s[0], +s[1]); }
+}, true);
+// Im Blatt zieht man die Welle mit dem Finger: jede Spalte ein Tag, je höher, desto stärker. Mit der Tastatur ist jeder Punkt ein Regler
+const krMalTage = () => krankTage(K.von, K.bis || heute()).slice(-28); // mehr Punkte trifft kein Finger
+function krMaler() {
+  if (K.dauer || !K.von) return ''; const tage = krMalTage(), x = { verlauf: { ...K.verlauf, ...krVerlauf().verlauf } }, w = tage.map(t => Math.max(...Krank.hoch(x, K.von, t))), sagt = tage.map(t => Krank.stufen(x, K.von, t).length); // zu sehen ist, was gespeichert wird
+  return `<section class="kat"><h3 class="lab">${T`Wie war es? Zieh die Welle`}</h3><div class="card krmal" data-krmal>${[3, 2, 1].map(v => `<span class="cap" aria-hidden="true">${T(D.stark[v - 1])}</span>`).join('')}${Krank.welle(w, 300, 120)}${w.map((v, i) => `<i role="slider" tabindex="0" data-krt="${tage[i]}" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${v}" aria-valuetext="${sagt[i] ? T(D.stark[v - 1]) : T`noch nichts gesagt`}" aria-label="${lang(Z.datum(tage[i]))}"${sagt[i] ? '' : ' class="offen"'} data-stil="left:${(i + .5) / w.length * 100}%;top:${(116 - 108 * v / 3) / 1.2}%"></i>`).join('')}</div><div class="krtage cap"><span>${tage.length > 1 ? knapp(Z.datum(tage[0])) : ''}</span><span>${tage.at(-1) === heute() ? T`Heute` : knapp(Z.datum(tage.at(-1)))}</span></div></section>`;
+}
+function krMalNeu(m, t) { const n = document.createElement('div'); n.innerHTML = krMaler(); stile(n); m.replaceChildren(...n.querySelector('.krmal').childNodes); if (t) m.querySelector(`[data-krt="${t}"]`)?.focus({ preventScroll: true }); }
+blatt.addEventListener('pointerdown', ev => {
+  const m = ev.target.closest('[data-krmal]'); if (!m || ev.button) return; ev.preventDefault(); const tage = krMalTage(), r = m.getBoundingClientRect(), aus = new AbortController(); let letzt = null;
+  const setz = e => { const i = Math.max(0, Math.min(tage.length - 1, Math.floor((e.clientX - r.left) / r.width * tage.length))), y = (e.clientY - r.top) / r.height, a = letzt ?? i; K.mal ||= {}; for (let j = Math.min(a, i); j <= Math.max(a, i); j++) K.mal[tage[j]] = y < .22 ? 3 : y < .52 ? 2 : 1; letzt = i; krMalNeu(m); };
+  setz(ev); try { m.setPointerCapture(ev.pointerId); } catch (_) {}
+  m.addEventListener('pointermove', setz, aus); for (const n of ['pointerup', 'pointercancel']) m.addEventListener(n, () => aus.abort(), aus);
+});
+blatt.addEventListener('keydown', ev => {
+  const p = ev.target.closest?.('[data-krt]'), r = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!p || !r) return; ev.preventDefault();
+  (K.mal ||= {})[p.dataset.krt] = Math.max(1, Math.min(3, +p.getAttribute('aria-valuenow') + r)); krMalNeu(p.closest('.krmal'), p.dataset.krt);
+});
+// Was gemalt wurde, ersetzt die Angaben dieser Tage. Tage außerhalb des Zeitraums bleiben ungespeichert.
+// Der Tag danach behält, was bisher für ihn galt. Sonst zöge ein gemalter Tag alle späteren mit
+const krVerlauf = () => { if (K.dauer || !K.mal) return {}; const da = new Set(krMalTage()), l = Object.entries(K.mal).filter(([t]) => da.has(t)); const v = {}; for (const k of Object.keys(K.verlauf || {})) if (l.some(([t]) => t === (k.length === 10 ? k : Z.tag(k)))) v[k] = null; for (const [t, n] of l) v[t] = n; for (const [t] of l) { const n = Z.plus(t, 1), galt = Krank.stufen(K, K.von, t).at(-1); if (galt && da.has(n) && !(n in v) && !Object.entries(K.verlauf).some(([k, x]) => x && (k.length === 10 ? k : Z.tag(k)) === n)) v[n] = galt; } return { verlauf: v }; };
 const krankStand = x => { const s = Krank.schuebe(x).at(-1), l = Krank.laeuft({ [x.id]: x }, heute())[0]; return x.dauer ? l ? T`Schub, Tag ${l.tag}` : s ? T`letzter Schub ${vonBis(s.von, s.bis)}` : T`chronisch` : l ? T`seit ${lang(Z.datum(x.von))}, Tag ${l.tag}` : x.von === x.bis ? lang(Z.datum(x.von)) : vonBis(x.von, x.bis); };
 function krankBlatt() {
   B = null; K = null; stufe = krankVon;
@@ -1286,7 +1338,7 @@ function krankForm(fokus) {
   oeffne(x.id || x.fest ? E(nenne(x.name)) : T`Eigene Krankheit`, x.id ? `<button type="button" class="link" data-krweg>${T`Löschen`}</button>` : '', `${x.fest ? '' : `<input class="card feld" name="krname" maxlength="60" autocomplete="off" value="${E(x.name)}" placeholder="${T`Name der Krankheit`}" aria-label="${T`Name der Krankheit`}">`}
   <div class="seg" role="group" aria-label="${T`Wie lange?`}">${[['', T`Vorübergehend`], ['1', T`Chronisch`]].map(([k, n]) => `<button type="button" data-krdauer="${k}" aria-pressed="${!!x.dauer === !!k}"${!!x.dauer === !!k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
   <div class="card block">${feld('von', x.dauer ? T`Seit wann?` : T`Beginn`, x.von ? tag(x.von) : T`ohne Datum`)}${x.dauer ? '' : feld('bis', T`Ende`, x.bis ? tag(x.bis) : T`noch krank`)}</div>${!x.dauer && x.offen === 'bis' && x.bis ? `<button type="button" class="link" data-krnoch>${T`Doch noch krank`}</button>` : ''}
-  ${x.dauer && x.id ? wAbschnitt(T`Schübe`, `<button type="button" class="card rc" data-krschub="${laeuft?.von || ''}"><b>${laeuft ? T`Schub ist vorbei` : T`Heute beginnt ein Schub`}</b>${icon(laeuft ? 'erledigt' : 'plus')}</button>${s.length ? `<ul class="hilft">${s.slice(-5).reverse().map(y => `<li>${y.bis ? y.von === y.bis ? lang(Z.datum(y.von)) : vonBis(y.von, y.bis) : T`seit ${lang(Z.datum(y.von))}`}</li>`).join('')}</ul>` : ''}`) : x.dauer ? `<p class="cap">${T`Schübe trägst du danach mit einem Tipp ein.`}</p>` : ''}${hinweis()}`,
+  ${x.dauer && x.id ? wAbschnitt(T`Schübe`, `<button type="button" class="card rc" data-krschub="${laeuft?.von || ''}"><b>${laeuft ? T`Schub ist vorbei` : T`Heute beginnt ein Schub`}</b>${icon(laeuft ? 'erledigt' : 'plus')}</button>${s.length ? `<ul class="hilft">${s.slice(-5).reverse().map(y => `<li>${y.bis ? y.von === y.bis ? lang(Z.datum(y.von)) : vonBis(y.von, y.bis) : T`seit ${lang(Z.datum(y.von))}`}</li>`).join('')}</ul>` : ''}`) : x.dauer ? `<p class="cap">${T`Schübe trägst du danach mit einem Tipp ein.`}</p>` : krMaler()}${hinweis()}`,
   `<button type="button" class="btn" data-krok${krankOk() ? '' : ' disabled'}>${x.id ? T`Speichern` : T`Eintragen`}</button>`, `<button type="button" class="rund zurueck" data-stufe aria-label="${T`Zurück`}">${icon('li')}</button>`);
   if (fokus) blatt.querySelector(fokus)?.focus();
 }
@@ -1300,7 +1352,7 @@ function krankFeld(k) {
 }
 function krankSpeichern() {
   if (!krankOk()) return; const id = K.id || neueId(), alt = meta('krank')[id] || null, dauer = !!K.dauer;
-  db.ergaenze('meta/krank', { [id]: { name: K.name.trim(), dauer: dauer || null, von: K.von || (dauer ? null : heute()), bis: Krank.ende(K) } });
+  db.ergaenze('meta/krank', { [id]: { name: K.name.trim(), dauer: dauer || null, von: K.von || (dauer ? null : heute()), bis: Krank.ende(K), ...krVerlauf() } });
   zu(); toast(alt ? T`Gespeichert` : T`Eingetragen`, T`Rückgängig`, () => krankZurueck(id, alt));
 }
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
