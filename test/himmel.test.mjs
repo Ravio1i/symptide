@@ -30,3 +30,14 @@ test('Die Wahl gilt in Timeline, Kalender und Drift und wird nur als Einstellung
   assert.match(app, /const grund = .*mitlauf\(t, art\)\?\.f \|\| zyklusGrund\(t, p\);/); assert.match(app, /farben: \(t, tl\) => \{ const f = grund\(t\)/); assert.match(app, /db\.ergaenze\('meta\/start', \{ himmel: ev\.target\.value \}\)/);
   assert.doesNotMatch(lies('himmel.js'), /fetch|https?:|geolocation/); assert.match(lies('sw.js'), /'\/himmel\.js'/); assert.match(lies('index.html'), /src="\/himmel\.js"/);
 });
+test('In der Fahrt bleiben die Stimmungen vom Start, danach gilt wieder der neue Stand', () => {
+  const app = lies('app.js'), bau = new Function('stand', 'liste', `const db = { stand: () => stand.n }, log = () => liste.l, Z = { tag: t => t }; let laStand = null, laJe = {}, metaFest = null; ${app.match(/const letzteStimmung = .*/)[0]}
+    return { frage: letzteStimmung, los() { ${app.match(/letzteStimmung\(''\); metaFest = \{ laune: laJe \};/)[0]} }, aus() { metaFest = null; } };`);
+  const stand = { n: 1 }, liste = { l: [{ kind: 'stimmung', t: 'a', level: 1 }] }, f = bau(stand, liste);
+  f.los(); stand.n = 2; liste.l = [{ kind: 'stimmung', t: 'a', level: 5 }]; assert.equal(f.frage('a'), 1); f.aus(); assert.equal(f.frage('a'), 5);
+});
+test('Zurück aus Zyklus und Schwangerschaft führt auf die Seite, von der man kam', () => {
+  const app = lies('app.js'), v = (kSeite, profil) => { let wo = null; const k = (s = '') => { wo = s; }; new Function('kSeite', 'profil', 'kontoBlatt', `${app.match(/const vomHimmel = .*/)[0]} return vomHimmel();`)(kSeite, profil, k)(); return wo; };
+  assert.deepEqual([v('himmel', true), v('', true), v('himmel', false)], ['himmel', '', '']);
+  for (const n of ['zyklusBlatt', 'schwangerBlatt']) assert.match(app.slice(app.indexOf(`function ${n}()`)).slice(0, 260), /stufe = vomHimmel\(\)/, n);
+});
