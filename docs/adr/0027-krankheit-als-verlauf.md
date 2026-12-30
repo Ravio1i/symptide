@@ -8,7 +8,7 @@ Eine Erkältung ist erst leicht, dann stark, dann wieder leicht. Bisher kennt di
 
 ## Entscheidung
 
-`meta/krank` bekommt je Krankheit das Feld `verlauf`: ein Tag oder ein Zeitpunkt und dazu 1 (leicht), 2 (mittel) oder 3 (stark). Eine Angabe gilt, bis die nächste kommt, höchstens bis zum Ende der Krankheit oder des Schubs. Eingetragen wird sie nur von Hand, mit einem Tipp auf der Karte in der Timeline oder nachträglich durch Ziehen an der Welle. Timeline und Drift zeigen sie als Flut am linken Rand.
+`meta/krank` bekommt je Krankheit das Feld `verlauf`: ein Tag oder ein Zeitpunkt und dazu 1 (leicht), 2 (mittel) oder 3 (stark). Eine Angabe gilt, bis die nächste kommt, höchstens bis zum Ende der Krankheit oder des Schubs. Ein Tag mit eigener Angabe zählt nur nach dieser, nicht nach der vom Vortag. Eingetragen wird sie nur von Hand, mit einem Tipp auf der Karte in der Timeline oder nachträglich durch Ziehen an der Welle. Timeline und Drift zeigen sie als Flut am linken Rand.
 
 ## Konsequenzen
 

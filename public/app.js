@@ -1304,7 +1304,7 @@ app.addEventListener('click', ev => {
 // Im Blatt zieht man die Welle mit dem Finger: jede Spalte ein Tag, je höher, desto stärker. Mit der Tastatur ist jeder Punkt ein Regler
 const krMalTage = () => krankTage(K.von, K.bis || heute()).slice(-28); // mehr Punkte trifft kein Finger
 function krMaler() {
-  if (K.dauer || !K.von) return ''; const tage = krMalTage(), x = { verlauf: { ...K.verlauf } }, w = tage.map(t => K.mal?.[t] || Math.max(...Krank.hoch(x, K.von, t))), sagt = tage.map(t => K.mal?.[t] || Krank.stufen(x, K.von, t).length);
+  if (K.dauer || !K.von) return ''; const tage = krMalTage(), x = { verlauf: { ...K.verlauf, ...krVerlauf().verlauf } }, w = tage.map(t => Math.max(...Krank.hoch(x, K.von, t))), sagt = tage.map(t => Krank.stufen(x, K.von, t).length); // zu sehen ist, was gespeichert wird
   return `<section class="kat"><h3 class="lab">${T`Wie war es? Zieh die Welle`}</h3><div class="card krmal" data-krmal>${[3, 2, 1].map(v => `<span class="cap" aria-hidden="true">${T(D.stark[v - 1])}</span>`).join('')}${Krank.welle(w, 300, 120)}${w.map((v, i) => `<i role="slider" tabindex="0" data-krt="${tage[i]}" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${v}" aria-valuetext="${sagt[i] ? T(D.stark[v - 1]) : T`noch nichts gesagt`}" aria-label="${lang(Z.datum(tage[i]))}"${sagt[i] ? '' : ' class="offen"'} data-stil="left:${(i + .5) / w.length * 100}%;top:${(116 - 108 * v / 3) / 1.2}%"></i>`).join('')}</div><div class="krtage cap"><span>${tage.length > 1 ? knapp(Z.datum(tage[0])) : ''}</span><span>${tage.at(-1) === heute() ? T`Heute` : knapp(Z.datum(tage.at(-1)))}</span></div></section>`;
 }
 function krMalNeu(m, t) { const n = document.createElement('div'); n.innerHTML = krMaler(); stile(n); m.replaceChildren(...n.querySelector('.krmal').childNodes); if (t) m.querySelector(`[data-krt="${t}"]`)?.focus({ preventScroll: true }); }
@@ -1318,8 +1318,9 @@ blatt.addEventListener('keydown', ev => {
   const p = ev.target.closest?.('[data-krt]'), r = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!p || !r) return; ev.preventDefault();
   (K.mal ||= {})[p.dataset.krt] = Math.max(1, Math.min(3, +p.getAttribute('aria-valuenow') + r)); krMalNeu(p.closest('.krmal'), p.dataset.krt);
 });
-// Was gemalt wurde, ersetzt die Angaben dieser Tage. Tage außerhalb des Zeitraums bleiben ungespeichert
-const krVerlauf = () => { if (K.dauer || !K.mal) return {}; const da = new Set(krMalTage()), l = Object.entries(K.mal).filter(([t]) => da.has(t)); const v = {}; for (const k of Object.keys(K.verlauf || {})) if (l.some(([t]) => t === (k.length === 10 ? k : Z.tag(k)))) v[k] = null; for (const [t, n] of l) v[t] = n; return { verlauf: v }; };
+// Was gemalt wurde, ersetzt die Angaben dieser Tage. Tage außerhalb des Zeitraums bleiben ungespeichert.
+// Der Tag danach behält, was bisher für ihn galt. Sonst zöge ein gemalter Tag alle späteren mit
+const krVerlauf = () => { if (K.dauer || !K.mal) return {}; const da = new Set(krMalTage()), l = Object.entries(K.mal).filter(([t]) => da.has(t)); const v = {}; for (const k of Object.keys(K.verlauf || {})) if (l.some(([t]) => t === (k.length === 10 ? k : Z.tag(k)))) v[k] = null; for (const [t, n] of l) v[t] = n; for (const [t] of l) { const n = Z.plus(t, 1), galt = Krank.stufen(K, K.von, t).at(-1); if (galt && da.has(n) && !(n in v) && !Object.entries(K.verlauf).some(([k, x]) => x && (k.length === 10 ? k : Z.tag(k)) === n)) v[n] = galt; } return { verlauf: v }; };
 const krankStand = x => { const s = Krank.schuebe(x).at(-1), l = Krank.laeuft({ [x.id]: x }, heute())[0]; return x.dauer ? l ? T`Schub, Tag ${l.tag}` : s ? T`letzter Schub ${vonBis(s.von, s.bis)}` : T`chronisch` : l ? T`seit ${lang(Z.datum(x.von))}, Tag ${l.tag}` : x.von === x.bis ? lang(Z.datum(x.von)) : vonBis(x.von, x.bis); };
 function krankBlatt() {
   B = null; K = null; stufe = krankVon;

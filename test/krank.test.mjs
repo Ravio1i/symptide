@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import '../public/zyklus.js';
 import '../public/krank.js';
+process.env.TZ = 'Europe/Berlin'; // Die Zeitpunkte unten meinen Tage dort
 
 const H = '2026-12-29', m = {
   a: { name: 'Erkältung', von: '2026-12-27' }, b: { name: 'Magen-Darm', von: '2026-12-01', bis: '2026-12-03' },
@@ -42,6 +43,10 @@ test('Verlauf: Eine Angabe gilt, bis die nächste kommt. Ohne Angabe rät die Ap
   const s = t => Krank.stufen(V.v, '2026-12-25', t);
   assert.deepEqual(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].map(s), [[1], [3], [3], [2, 1], [1]]);
   assert.deepEqual(Krank.stufen(m.a, '2026-12-27', H), []); assert.deepEqual(Krank.hoch(m.a, '2026-12-27', H), [2], 'gezeichnet wird dann die Mitte');
+  // Der Tag mit eigener Angabe zählt nur nach ihr, auch wenn sie erst am Abend kommt
+  assert.deepEqual(Krank.stufen({ verlauf: { '2026-12-25': 3, '2026-12-26T17:00:00.000Z': 1 } }, '2026-12-25', '2026-12-26'), [1]);
+  // Ein Schub ohne Angabe bleibt in der Mitte, auch wenn ein späterer stark war
+  assert.deepEqual(Krank.hoch({ dauer: true, verlauf: { '2026-12-28': 3 } }, '2026-12-10', '2026-12-10'), [2]);
   // Ein neuer Schub erbt nichts vom vorigen
   assert.deepEqual(Krank.stufen({ dauer: true, verlauf: { '2026-12-10': 3 } }, '2026-12-28', H), []);
 });
@@ -57,6 +62,12 @@ test('Die Stücke der Flut treffen sich an den Tagesgrenzen, vorn und hinten lä
 test('Gemaltes ersetzt nur die Angaben dieser Tage und nie Tage außerhalb des Zeitraums', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), Z = globalThis.Zyklus;
   const verlauf = K => new Function('K', 'Z', 'heute', [/const krankTage = .*/, /const krMalTage = .*/, /const krVerlauf = .*/].map(r => app.match(r)[0]).join('\n') + '\nreturn krVerlauf();')(K, Z, () => H);
-  assert.deepEqual(verlauf({ ...V.v, mal: { '2026-12-28': 3, '2026-12-24': 1 } }), { verlauf: { '2026-12-28T08:00:00.000Z': null, '2026-12-28T17:00:00.000Z': null, '2026-12-28': 3 } });
+  assert.deepEqual(verlauf({ ...V.v, mal: { '2026-12-28': 3, '2026-12-24': 1 } }), { verlauf: { '2026-12-28T08:00:00.000Z': null, '2026-12-28T17:00:00.000Z': null, '2026-12-28': 3, '2026-12-29': 1 } });
+  // Nur ein Tag gemalt: die Tage danach bleiben, wie sie waren. Gab es für sie nichts, wird auch nichts erfunden
+  const alt = { von: '2026-12-25', verlauf: { '2026-12-25': 3 } }, neu = verlauf({ ...alt, mal: { '2026-12-26': 1 } }).verlauf;
+  assert.deepEqual(neu, { '2026-12-26': 1, '2026-12-27': 3 });
+  assert.deepEqual(['25', '26', '27', '28', '29'].map(t => Krank.stufen({ verlauf: { ...alt.verlauf, ...neu } }, alt.von, '2026-12-' + t)[0]), [3, 1, 3, 3, 3]);
+  assert.deepEqual(verlauf({ von: '2026-12-25', mal: { '2026-12-26': 1 } }), { verlauf: { '2026-12-26': 1 } });
+  assert.match(app, /x = \{ verlauf: \{ \.\.\.K\.verlauf, \.\.\.krVerlauf\(\)\.verlauf \} \}/, 'die Vorschau zeigt, was gespeichert wird');
   assert.deepEqual(verlauf(V.v), {}); assert.deepEqual(verlauf({ ...V.v, dauer: true, mal: { '2026-12-28': 3 } }), {});
 });

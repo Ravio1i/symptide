@@ -19,10 +19,10 @@ globalThis.Krank = (() => {
   const laeuft = (m, heute) => am(m, heute, heute).filter(s => !s.bis);
   // Wie stark es war: verlauf merkt sich 1 leicht, 2 mittel, 3 stark, je Tag (Schlüssel ein Datum) oder ab einem Zeitpunkt. Eine Angabe gilt weiter, bis die nächste kommt
   const angaben = (x, von) => Object.entries(x?.verlauf || {}).filter(([k, v]) => v >= 1 && v <= 3 && Number.isFinite(Date.parse(k))).map(([k, v]) => ({ t: k.length === 10 ? k : Z.tag(k), k, v })).filter(p => p.t >= von).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : a.k.length - b.k.length || (a.k < b.k ? -1 : 1));
-  // Die Stufen an einem Tag seit dem Beginn von. Ohne Angabe leer: Die App rät nicht
+  // Die Stufen an einem Tag seit dem Beginn von. Was jemand an dem Tag selbst sagt, gilt für den ganzen Tag: Wer morgens „leicht“ tippt, hatte keinen starken Tag, nur weil gestern einer war. Ohne Angabe leer: Die App rät nicht
   const stufen = (x, von, t) => { const l = angaben(x, von), da = l.filter(p => p.t === t); return da.length ? da.map(p => p.v) : l.filter(p => p.t < t).slice(-1).map(p => p.v); };
   // Zum Zeichnen: Ohne Angabe liegt die Welle in der Mitte
-  const hoch = (x, von, t) => { const l = stufen(x, von, t); return l.length ? l : [angaben(x, von)[0]?.v || 2]; };
+  const hoch = (x, von, t) => { const l = stufen(x, von, t); return l.length ? l : [2]; };
   // Das Stärkste, was an einem Tag lief, für die Drift. null, wenn nichts war
   const staerkste = (m, t, heute) => am(m, t, heute).map(s => ({ ...s, v: Math.max(...hoch(m[s.id], s.von, t)) })).sort((a, b) => b.v - a.v)[0] || null;
 
