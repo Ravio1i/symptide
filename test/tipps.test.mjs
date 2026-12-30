@@ -44,7 +44,11 @@ test('Spruch des Tages: aus, bis man ihn einschaltet, jeden Tag der nächste', (
   assert.equal(new Set(l).size, n); assert.equal(Tipps.spruch('2027-01-05'), l[4]);
 });
 test('Die Karte kommt allein, nicht in der Schwangerschaft und nicht vor dem ersten Eintrag', () => {
-  assert.match(js, /const tippJetzt = andere => !andere && !lauf\(\) && log\(\)\.length \?/);
+  assert.match(js, /const tippJetzt = \(\) => !\(rueckAngebot\(\) \|\| musterOffen\(\) \|\| mahnInnen\(\) \|\| einbauKarte\(false\)\) && !lauf\(\) && log\(\)\.length \?/);
   assert.match(js, /document\.hidden \|\| Schloss\.zu\(\) \|\| meta\('tipps'\)\[id\]\) return;/);
+});
+test('Gezählt wird nur eine sichtbare Karte, und nach ihrer Tageszeit verschwindet sie auch bei offener App', () => {
+  assert.match(js, /if \(a\.top >= s\.bottom \|\| a\.bottom <= s\.top\) return;/);
+  assert.match(js, /mahnInnen\(\) !== mahnStand \|\| tippJetzt\(\)\?\.id !== tippStand\) zeitstrahl\(\);/);
 });
 test('Die Datei wird geladen und offline gehalten', () => { for (const f of ['index.html', 'sw.js']) assert.ok(lies(f).includes('/tipps.js'), f); });

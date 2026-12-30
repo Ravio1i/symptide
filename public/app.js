@@ -297,13 +297,15 @@ const installiert = () => matchMedia('(display-mode: standalone)').matches || na
 const einbauKarte = andere => { const weg = einbauWeg(!!einbau, navigator.userAgent, navigator.maxTouchPoints); return einbauZeigen(weg, installiert(), einbauZu(), log().length, andere) ? `<div class="card mahn" role="group" aria-label="${T`Als App installieren`}"><p class="body"><b>${T`Leg Symptide auf den Startbildschirm.`}</b> ${weg === 'iphone' ? T`Tippe im Browser auf Teilen, dann auf "Zum Home-Bildschirm". Melde dich danach dort an.` : T`Dann ist es einen Tipp entfernt.`}</p><div class="reihe">${weg === 'frage' ? `<button type="button" class="c on" data-einbauan>${T`Installieren`}</button>` : ''}<button type="button" class="c" data-einbauweg>${weg === 'frage' ? T`Jetzt nicht` : T`Verstanden`}</button></div></div>` : ''; };
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" ${Erinnern.istEintrag(x) ? 'data-mahn' : 'data-genommen'}="${E(x.id)}">${Erinnern.istEintrag(x) ? T`Eintragen` : x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
 // Ein Tipp kommt allein, nie neben einer anderen Karte, erst nach dem ersten Eintrag und nicht in der Schwangerschaft. Nie als Mitteilung.
-// Gezählt wird er, sobald er wirklich zu sehen ist: Hinter der Sperre oder in einem Tab im Hintergrund wäre er sonst verbraucht
+// Gezählt wird er, sobald er wirklich zu sehen ist: Hinter der Sperre, in einem Tab im Hintergrund oder weiter unten in der Timeline wäre er sonst verbraucht
 const vorschlaege = () => Tipps.vorschlaege(Erinnern.liste(meta('erinnern')));
-const tippJetzt = andere => !andere && !lauf() && log().length ? Tipps.jetzt(meta('tipps')) : null;
+let tippStand = null; // Kennung des gezeichneten Tipps, die Minutenuhr vergleicht damit: Seine Tageszeit kann vorbei sein
+const tippJetzt = () => !(rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false)) && !lauf() && log().length ? Tipps.jetzt(meta('tipps')) : null;
 const tippVor = x => x.merk && vorschlaege().find(v => v.id === 'vor-' + x.merk);
-const tagesTipp = andere => { const x = tippJetzt(andere), v = x && tippVor(x); return x ? `<div class="card mahn" role="group" aria-label="${T`Tipp`}" data-tipp="${x.id}"><div class="mkopf"><button type="button" class="mauf" data-wissen="${E(x.zu)}"><b><span class="lab">${T`Tipp`}</span> ${T(x.text)}</b>${icon('re')}</button></div><p class="cap">${T(x.dazu)}</p><div class="reihe">${v ? `<button type="button" class="c on" data-tippan="${v.id}">${v.stunden ? T`Alle 2 Stunden erinnern` : T`Täglich erinnern`}</button>` : ''}<button type="button" class="c" data-tippweg>${T`Verstanden`}</button></div></div>` : ''; };
+const tagesTipp = () => { const x = tippJetzt(), v = x && tippVor(x); tippStand = x?.id; return x ? `<div class="card mahn" role="group" aria-label="${T`Tipp`}" data-tipp="${x.id}"><div class="mkopf"><button type="button" class="mauf" data-wissen="${E(x.zu)}"><b><span class="lab">${T`Tipp`}</span> ${T(x.text)}</b>${icon('re')}</button></div><p class="cap">${T(x.dazu)}</p><div class="reihe">${v ? `<button type="button" class="c on" data-tippan="${v.id}">${v.stunden ? T`Alle 2 Stunden erinnern` : T`Täglich erinnern`}</button>` : ''}<button type="button" class="c" data-tippweg>${T`Verstanden`}</button></div></div>` : ''; };
 function merkeTipp() {
-  const id = $('[data-tipp]')?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || meta('tipps')[id]) return;
+  const k = $('[data-tipp]'), id = k?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || meta('tipps')[id]) return;
+  const a = k.getBoundingClientRect(), s = $('#strahl').getBoundingClientRect(); if (a.top >= s.bottom || a.bottom <= s.top) return;
   db.ergaenze('meta/tipps', { [id]: heute() });
 }
 // Legt einen Vorschlag als Erinnerung an und gibt zurück, wie man das zurücknimmt
@@ -372,7 +374,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   const frisch = !alt || gezeichnet !== S.seite; gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${tagesTipp(!!(rueckAngebot() || musterOffen() || mahnStand || einbauKarte(false)))}${spruchZeile()}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${tagesTipp()}${spruchZeile()}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -386,7 +388,7 @@ function zeitstrahl() {
   // Die wahren Höhen einer neuen Seite kommen erst beim Zeichnen dazu. Wer unten bei Jetzt stand, bleibt darum noch ein paar Bilder lang dort,
   // außer ein Sprung zu einem Tag (halte) kommt dazwischen
   if (unten && frisch) { let n = 4; const nr = ++halteNr, tief = () => { const s = $('#strahl'); if (s && nr === halteNr && n--) { s.scrollTop = s.scrollHeight; requestAnimationFrame(tief); } }; tief(); }
-  S.neu = null; if (rede) zeigeRede(); schau(); setTimeout(merkeTipp);
+  S.neu = null; if (rede) zeigeRede(); schau();
 }
 /* ---------- Drehen ---------- */
 // Die Timeline dreht sich um die Zeitlinie: bis zur Kante, Seite wechseln, von der anderen Kante zurück
@@ -466,7 +468,7 @@ function schau(beimBlaettern) {
   $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
   const bleibt = beimBlaettern && t === sicht && t !== heute(); sicht = t;
   if (!bleibt) kopfzeile(t);
-  nachladen(s);
+  nachladen(s); merkeTipp();
 }
 // Der Tag steht in einem eigenen Stück: Wird es eng, kürzt sich der Name der Phase, die Zahl bleibt ganz
 const chipTeile = art => { const i = art.lastIndexOf(' · '); return i < 0 ? [art] : [art.slice(0, i), art.slice(i)]; };
@@ -2471,7 +2473,7 @@ setInterval(() => {
   if (!S.da || S.tab !== 'zeit' || !$('#jetzt')) return;
   $('#jetzt').textContent = T`Jetzt` + ' · ' + jetzt;
   const l = log().findLast(e => new Date(e.t) <= Date.now()), p = l ? (Date.now() - new Date(l.t)) / 6e4 : 0;
-  if (p >= 60 !== zacke || mahnInnen() !== mahnStand) zeitstrahl(); else if ($('#pause')) $('#pause').textContent = dauer(p);
+  if (p >= 60 !== zacke || mahnInnen() !== mahnStand || tippJetzt()?.id !== tippStand) zeitstrahl(); else { merkeTipp(); if ($('#pause')) $('#pause').textContent = dauer(p); }
 }, 1000);
 
 // Bei jedem Zurückkommen fragt der Abgleich den Server, auch vor der Anmeldung. Steht die Tür schon da, bleibt sie, wie sie ist:
