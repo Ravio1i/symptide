@@ -297,14 +297,14 @@ const installiert = () => matchMedia('(display-mode: standalone)').matches || na
 const einbauKarte = andere => { const weg = einbauWeg(!!einbau, navigator.userAgent, navigator.maxTouchPoints); return einbauZeigen(weg, installiert(), einbauZu(), log().length, andere) ? `<div class="card mahn" role="group" aria-label="${T`Als App installieren`}"><p class="body"><b>${T`Leg Symptide auf den Startbildschirm.`}</b> ${weg === 'iphone' ? T`Tippe im Browser auf Teilen, dann auf "Zum Home-Bildschirm". Melde dich danach dort an.` : T`Dann ist es einen Tipp entfernt.`}</p><div class="reihe">${weg === 'frage' ? `<button type="button" class="c on" data-einbauan>${T`Installieren`}</button>` : ''}<button type="button" class="c" data-einbauweg>${weg === 'frage' ? T`Jetzt nicht` : T`Verstanden`}</button></div></div>` : ''; };
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" ${Erinnern.istEintrag(x) ? 'data-mahn' : 'data-genommen'}="${E(x.id)}">${Erinnern.istEintrag(x) ? T`Eintragen` : x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
 // Ein Tipp kommt allein, nie neben einer anderen Karte, erst nach dem ersten Eintrag und nicht in der Schwangerschaft. Nie als Mitteilung.
-// Gezählt wird er, sobald er wirklich zu sehen ist: Hinter der Sperre, in einem Tab im Hintergrund oder weiter unten in der Timeline wäre er sonst verbraucht
+// Gezählt wird er, sobald er wirklich zu sehen ist: Hinter der Sperre, einem Blatt oder der Drift, in einem Tab im Hintergrund oder weiter unten in der Timeline wäre er sonst verbraucht
 const vorschlaege = () => Tipps.vorschlaege(Erinnern.liste(meta('erinnern')));
 let tippStand = null; // Kennung des gezeichneten Tipps, die Minutenuhr vergleicht damit: Seine Tageszeit kann vorbei sein
 const tippJetzt = () => !(rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false)) && !lauf() && log().length ? Tipps.jetzt(meta('tipps')) : null;
 const tippVor = x => x.merk && vorschlaege().find(v => v.id === 'vor-' + x.merk);
 const tagesTipp = () => { const x = tippJetzt(), v = x && tippVor(x); tippStand = x?.id; return x ? `<div class="card mahn" role="group" aria-label="${T`Tipp`}" data-tipp="${x.id}"><div class="mkopf"><button type="button" class="mauf" data-wissen="${E(x.zu)}"><b><span class="lab">${T`Tipp`}</span> ${T(x.text)}</b>${icon('re')}</button></div><p class="cap">${T(x.dazu)}</p><div class="reihe">${v ? `<button type="button" class="c on" data-tippan="${v.id}">${v.stunden ? T`Alle 2 Stunden erinnern` : T`Täglich erinnern`}</button>` : ''}<button type="button" class="c" data-tippweg>${T`Verstanden`}</button></div></div>` : ''; };
 function merkeTipp() {
-  const k = $('[data-tipp]'), id = k?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || meta('tipps')[id]) return;
+  const k = $('[data-tipp]'), id = k?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || blatt.open || app.inert || meta('tipps')[id]) return;
   const a = k.getBoundingClientRect(), s = $('#strahl').getBoundingClientRect(); if (a.top >= s.bottom || a.bottom <= s.top) return;
   db.ergaenze('meta/tipps', { [id]: heute() });
 }
@@ -2540,6 +2540,6 @@ async function siehNach() {
   } catch (_) {}
   ladeNeu();
 }
-document.addEventListener('visibilitychange', siehNach); addEventListener('pageshow', siehNach); blatt.addEventListener('close', () => setTimeout(ladeNeu, 7000));
+document.addEventListener('visibilitychange', siehNach); addEventListener('pageshow', siehNach); blatt.addEventListener('close', () => setTimeout(ladeNeu, 7000)); blatt.addEventListener('close', () => setTimeout(merkeTipp));
 setTimeout(siehNach, 1e4); setInterval(siehNach, 6e5);
 })();

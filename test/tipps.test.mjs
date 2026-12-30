@@ -45,7 +45,7 @@ test('Spruch des Tages: aus, bis man ihn einschaltet, jeden Tag der nächste', (
 });
 test('Die Karte kommt allein, nicht in der Schwangerschaft und nicht vor dem ersten Eintrag', () => {
   assert.match(js, /const tippJetzt = \(\) => !\(rueckAngebot\(\) \|\| musterOffen\(\) \|\| mahnInnen\(\) \|\| einbauKarte\(false\)\) && !lauf\(\) && log\(\)\.length \?/);
-  assert.match(js, /document\.hidden \|\| Schloss\.zu\(\) \|\| meta\('tipps'\)\[id\]\) return;/);
+  assert.match(js, /document\.hidden \|\| Schloss\.zu\(\) \|\| blatt\.open \|\| app\.inert \|\| meta\('tipps'\)\[id\]\) return;/);
 });
 test('Gezählt wird nur eine sichtbare Karte, und nach ihrer Tageszeit verschwindet sie auch bei offener App', () => {
   assert.match(js, /if \(a\.top >= s\.bottom \|\| a\.bottom <= s\.top\) return;/);
