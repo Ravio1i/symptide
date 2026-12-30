@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- Quelle für website/assets/vorschau.png, das Bild beim Teilen der Webseite. Es zeigt das Startbild der App (public/start.js),
+     mit fester Uhr, festem Mond und festem Zufall, damit bei jedem Aufruf dasselbe herauskommt. Neu malen, danach auf 256 Farben verkleinern:
+     npx playwright screenshot --viewport-size=1200,630 --wait-for-selector="[data-fertig]" "file://$PWD/werkzeug/vorschau.html" website/assets/vorschau.png -->
+<html lang="de">
+<meta charset="utf-8">
+<title>Vorschaubild</title>
+<style>
+  @font-face { font-family: Inter; src: url(../public/inter.woff2) format("woff2"); font-weight: 500 600; }
+  body { margin: 0; height: 630px; overflow: hidden; background: #14113A; }
+  .sky { position: absolute; inset: 0; }
+  .sky i { position: absolute; border-radius: 50%; background: #fff; }
+  /* Höher als das Bild: So sitzt der Name mittiger, und der dunkle Rand fürs Anmeldeformular liegt außerhalb */
+  #start { position: absolute; inset: 0 0 auto; height: 780px; }
+  #start canvas { width: 100%; height: 100%; }
+</style>
+<div class="sky"></div>
+<script>
+  let uhr = 0, saat = 7, naechstes = null;
+  performance.now = () => uhr;
+  Date.now = () => Date.UTC(2026, 0, 7); // abnehmender Mond, gut drei Viertel hell
+  Math.random = () => (saat = saat * 16807 % 2147483647) / 2147483647;
+  window.requestAnimationFrame = f => { naechstes = f; return 1; };
+  for (const [x, y, r, a] of [[144, 138, 2, .8], [456, 75, 1.5, .6], [756, 50, 1.5, .6], [1056, 113, 2, .8], [72, 239, 1.5, .5], [210, 300, 1.5, .5], [852, 258, 1.5, .5], [1128, 252, 1.5, .6], [250, 60, 1.5, .5], [930, 190, 1.5, .5]]) {
+    const s = document.createElement('i'); s.style.cssText = `left:${x}px;top:${y}px;width:${r}px;height:${r}px;opacity:${a}`; document.querySelector('.sky').append(s);
+  }
+</script>
+<script src="../public/daten.js"></script>
+<script src="../public/start.js"></script>
+<script>
+  document.fonts.load('600 80px Inter', 'symptide').then(() => {
+    Startbild.an();
+    while (uhr < 6800) { uhr += 1000 / 60; const f = naechstes; naechstes = null; f?.(uhr); } // gut sechs Sekunden, dann laufen schon Ringe übers Wasser
+    document.body.dataset.fertig = 1;
+  });
+</script>
+</html>
