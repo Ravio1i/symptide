@@ -357,13 +357,13 @@ function pruefeFrei(antwort, text, P, mitAktiv) {
   for (const { pos, ende, worte } of P.klo(da)) if (!l.some(x => x.kind === 'stuhl' && x.pos < ende + 25 && x.ende > pos - 25)) l.push({ kind: 'stuhl', worte, pos, ende });
   // Was zum Schutz gesagt wurde, kommt aus dem Text, auch wenn die KI es weglässt
   for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann, belegt = da.slice(von, bis).match(P.schutz) || [] } of sex) l.push({ kind: 'sex', belegt, worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
-  if (mitAktiv) for (const x of P.aktiv.finde(da)) l.push({ ...x, ...(x.wann && { wann: mitTag(x.wann, da) }) });
+  // Der geglättete Text hat keine Satzzeichen mehr, darum am Wort davor im Original nachsehen, was dort steht
+  const original = [...String(text).toLowerCase().matchAll(/[\p{L}\p{N}:]+/gu)], zeichenVor = pos => { const n = da.slice(0, pos).split(' ').filter(Boolean).length, a = original[n - 1], b = original[n]; return a && b ? String(text).slice(a.index + a[0].length, b.index) : ''; }, neuerSatz = pos => /[.!?;\n]/.test(zeichenVor(pos));
+  if (mitAktiv) for (const x of P.aktiv.finde(da, neuerSatz)) l.push({ ...x, ...(x.wann && { wann: mitTag(x.wann, da) }) });
   // Uhrzeiten, zu denen keine Zeile kam: Essen ohne Namen wird nachgefragt, der Rest geht als offen zurück, damit nichts still verschwindet
   const uhrenDa = uhrTeile(da, P.uhr), anAktiv = new Set();
   // Erst bekommen Aktivitäten ihre Uhrzeit, auch wenn schon eine Zeile vom Modell dieselbe hat: davor, direkt danach ("Yoga um 9 Uhr") oder überlappend, denn
   // bei "um 9 Uhr 30 Minuten Cardio" gehört die 30 zur Dauer. Ein genannter Tag bleibt davor stehen: gestern um 9 uhr
-  // Der geglättete Text hat keine Satzzeichen mehr, darum am Wort davor im Original nachsehen, was dort steht
-  const original = [...String(text).toLowerCase().matchAll(/[\p{L}\p{N}:]+/gu)], zeichenVor = pos => { const n = da.slice(0, pos).split(' ').filter(Boolean).length, a = original[n - 1], b = original[n]; return a && b ? String(text).slice(a.index + a[0].length, b.index) : ''; }, neuerSatz = pos => /[.!?;\n]/.test(zeichenVor(pos));
   uhrenDa.forEach((u, i) => {
     const frei = l.filter(x => x.kind === 'aktiv' && !anAktiv.has(x)), drin = frei.find(x => x.pos > u.pos && x.pos < u.ende), 
       // Die Zahl in "um 9 Uhr, 30 Minuten später" gehört nicht zur Uhrzeit

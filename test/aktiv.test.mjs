@@ -71,7 +71,14 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     assert.equal((await ruf('POST /frei', { text: 'Gym 1h, Yoga 30 min', aktiv: true }, s)).rest, '');
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
     assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
+    antwort = '-'; const satzweise = await ruf('POST /frei', { text: 'Ich war beim Yoga. 1h Kopfschmerzen', aktiv: true }, s); assert.equal(satzweise.eintraege.find(x => x.kind === 'aktiv').min, undefined);
   } finally { globalThis.fetch = echt; }
+});
+test('Dauer bleibt im eigenen Satz, eine gemeinsame Zeit gilt für beide, Ausrüstung zählt nicht', () => {
+  const satz = (x, t) => { const da = glatt(t), o = [...t.matchAll(/[\p{L}\p{N}:]+/gu)]; return x.finde(da, pos => { const n = da.slice(0, pos).split(' ').filter(Boolean).length; return !!(o[n - 1] && o[n]) && /[.!?;\n]/.test(t.slice(o[n - 1].index + o[n - 1][0].length, o[n].index)); }).map(e => [e.name, e.min ?? null, e.wann ?? null]); };
+  for (const [t, soll] of Object.entries({ 'Ich war beim Yoga. 1h Kopfschmerzen': [['Yoga', null, null]], 'Kopfschmerzen eine Stunde. Yoga gemacht': [['Yoga', null, null]], 'Yoga, 1h': [['Yoga', 60, null]], '30 Min. Yoga': [['Yoga', 30, null]],
+    'gestern Morgen 30 Minuten Yoga und 20 Minuten Gym': [['Yoga', 30, 'gestern morgen'], ['Gym', 20, 'gestern morgen']], 'gestern 30 Minuten Yoga. 20 Minuten Gym': [['Yoga', 30, 'gestern'], ['Gym', 20, null]], 'gestern 1h Yoga und heute 1h Gym': [['Yoga', 60, 'gestern'], ['Gym', 60, 'heute']] })) assert.deepEqual(satz(de, t), soll, t);
+  for (const [t, soll] of Object.entries({ 'I did yoga half an hour ago': [['Yoga', null, 'half an hour ago']], 'I did yoga an hour ago': [['Yoga', null, 'an hour ago']], 'I had running shoes': [], 'I had a run': [['Laufen', null, null]], 'I was running': [['Laufen', null, null]] })) assert.deepEqual(satz(en, t), soll, t);
 });
 test('Auswahl: Häufiges zuerst mit der Dauer vom letzten Mal, dann das Übliche ohne Doppelte', () => {
   const e = (t, name, min) => ({ kind: 'aktiv', t, name, min }), l = D.aktivWahl([e('1', 'Tanzen', 20), e('2', 'gym', 45), e('3', 'Gym', 60), { kind: 'med', t: '4', name: 'Test' }]);
