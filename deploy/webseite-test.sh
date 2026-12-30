@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prüft nach einem Deploy, ob diese Version der Webseite läuft und beide Rechtstexte ausgefüllt sind.
+# Prüft nach einem Deploy, ob diese Version der Webseite läuft und Rechtstexte und Preise ausgefüllt sind.
 #   deploy/webseite-test.sh https://get.sympti.de 0.3.0
 # Gibt nie den Inhalt einer Seite aus, darin stehen Name und Anschrift.
 set -euo pipefail
@@ -13,12 +13,14 @@ seite() { local text; text=$(hole "$1") && grep -q "<h1>$2" <<<"$text" && ! grep
 start() { seite / ''; }
 impressum() { seite /impressum/ Impressum; }
 datenschutz() { seite /datenschutz/ Datenschutz; }
+# Beide Seiten mit den Preisen, ältere Versionen haben sie noch nicht
+preise() { [ ! -d website/preise ] || { seite /preise/ Preise && seite /en/prices/ Prices; }; }
 # Ältere Versionen, auf die man zurückrollt, haben noch keine englischen Seiten
 englisch() { [ ! -d website/en ] || { seite /en/ '' && seite /en/legal-notice/ 'Legal notice' && seite /en/privacy/ Privacy; }; }
 # Der Umweg zur App, ohne ihn führt jeder Knopf ins Leere. Ältere Versionen haben ihn noch nicht
 los() { [ ! -f src/webseite.js ] || [ "$(curl -sS --max-time 20 -o /dev/null -w '%{redirect_url}' "$base/los")" = https://app.sympti.de/ ]; }
 
-for check in stand start impressum datenschutz englisch los; do
+for check in stand start impressum datenschutz preise englisch los; do
   for try in $(seq 1 "$tries"); do
     if "$check" 2>/dev/null; then echo "ok   $check"; continue 2; fi
     [ "$try" -eq "$tries" ] || sleep "$wait"

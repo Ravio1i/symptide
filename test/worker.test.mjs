@@ -245,24 +245,30 @@ test('Unslip: Schlüssel schreibt nur eigene Einträge einer Person', async () =
   assert.equal(env.DB.roh.prepare("SELECT count(*) n FROM eintraege WHERE nutzer='erste' AND path LIKE 'log/unslip-%'").get().n, 0);
   assert.equal((await ruf('GET /all', null, { authorization: 'Bearer ' + key })).st, 401); // lesen geht damit nicht
 });
+// So nimmt die App auf (public/app.js): Kopf mit 44 Bytes, mono, 16 kHz, 16 Bit
+function wav({ rate = 16000, art = 1, kanaele = 1 } = {}) {
+  const b = Buffer.alloc(48); b.write('RIFF', 0); b.writeUInt32LE(40, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(art, 20); b.writeUInt16LE(kanaele, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(4, 40); return b.toString('base64');
+}
+const WAV = wav();
 test('Aufnahme: eigene Zustimmung nötig, geht an Mistral in der EU, Stille ergibt keinen Text', async () => {
   const s = await rein('zweite'), frag = ton => ruf('POST /ton', { ton }, { s }), echt = globalThis.fetch; let bekam; delete env.MISTRAL_KEY;
   const sagt = (text, status = 200) => { globalThis.fetch = async (url, o) => { bekam = { url, ...o }; return Response.json({ text }, { status }); }; };
   try {
     sagt(' Um 9 Uhr Kopfschmerzen. ');
-    assert.equal((await ruf('POST /ton', { ton: 'QUJD' })).st, 401);
+    assert.equal((await ruf('POST /ton', { ton: WAV })).st, 401);
     await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, { s });
-    assert.equal((await frag('QUJD')).st, 403); // die Zustimmung zum Text reicht nicht für die Stimme
+    assert.equal((await frag(WAV)).st, 403); // die Zustimmung zum Text reicht nicht für die Stimme
     await ruf('PUT /doc', { path: 'meta/ki', teil: { ton: true } }, { s });
-    assert.deepEqual([(await frag('QUJD')).o.fehler, bekam], ['schluessel', undefined]); // ohne Schlüssel geht nichts raus
+    assert.deepEqual([(await frag(WAV)).o.fehler, bekam], ['schluessel', undefined]); // ohne Schlüssel geht nichts raus
     env.MISTRAL_KEY = 'geheim';
-    assert.deepEqual((await frag('QUJD')).o, { text: 'Um 9 Uhr Kopfschmerzen.' });
+    assert.deepEqual((await frag(WAV)).o, { text: 'Um 9 Uhr Kopfschmerzen.' });
     assert.match(bekam.url, /^https:\/\/api\.eu\.mistral\.ai\//); assert.equal(bekam.headers.authorization, 'Bearer geheim');
     assert.equal(bekam.body.get('language'), 'de'); assert.ok(bekam.body.getAll('context_bias').includes('Kopfschmerzen'));
-    assert.equal(await bekam.body.get('file').text(), 'ABC'); assert.equal(bekam.body.get('file').name, 'aufnahme.wav');
-    for (const t of ['', 'kein base64!', null, 'A'.repeat(5.3e6 + 1)]) assert.equal((await frag(t)).st, 400);
-    for (const t of ['', '...', 'Untertitel der Amara.org-Community', 'Vielen Dank.']) { sagt(t); assert.equal((await frag('QUJD')).o.text, ''); }
-    sagt('', 401); assert.equal((await frag('QUJD')).st, 503);
+    assert.equal((await bekam.body.get('file').text()).slice(0, 4), 'RIFF'); assert.equal(bekam.body.get('file').name, 'aufnahme.wav');
+    for (const t of ['', 'kein base64!', null, 'A'.repeat(5.3e6 + 1), 'QUJD', btoa('OggS' + '\0'.repeat(60)), wav({ rate: 8000 }), wav({ art: 85 }), wav({ kanaele: 2 })]) assert.equal((await frag(t)).st, 400);
+    for (const t of ['', '...', 'Untertitel der Amara.org-Community', 'Vielen Dank.']) { sagt(t); assert.equal((await frag(WAV)).o.text, ''); }
+    sagt('', 401); assert.equal((await frag(WAV)).st, 503);
   } finally { globalThis.fetch = echt; delete env.MISTRAL_KEY; }
 });
 test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur Belegtes', async () => {
@@ -296,7 +302,7 @@ test('Auf Englisch: eigene Regeln, gespeichert werden die deutschen Namen, nur B
   try {
     env.MISTRAL_KEY = 'geheim'; await ruf('PUT /doc', { path: 'meta/ki', teil: { ton: true } }, { s });
     globalThis.fetch = async (_, o) => { form = o.body; return Response.json({ text: 'Thank you.' }); };
-    assert.equal((await frag('/ton', { ton: 'QUJD' })).o.text, ''); assert.equal(form.get('language'), 'en'); assert.ok(form.getAll('context_bias').includes('Headache'));
+    assert.equal((await frag('/ton', { ton: WAV })).o.text, ''); assert.equal(form.get('language'), 'en'); assert.ok(form.getAll('context_bias').includes('Headache'));
   } finally { globalThis.fetch = echt; delete env.MISTRAL_KEY; }
 });
 test('Passkeys: Der Server nennt nur die eigenen, damit ein Gerät keinen zweiten anlegt', async () => {
