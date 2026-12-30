@@ -29,11 +29,19 @@ globalThis.Tagebuch = (() => {
   // Was nach einem neuen Erkennen gilt: Unverändertes behält, was man daran eingestellt hat, neu kommt nur aus dem geänderten Teil dazu.
   // Ein schon gespeicherter Eintrag (id) verschwindet nie durch eine Textänderung, er steht dann ohne Stelle da
   const gleich = (a, b) => a.kind === b.kind && (a.name || '').toLowerCase() === (b.name || '').toLowerCase() && (a.kind !== 'essen' || String(a.teile) === String(b.teile)), quer = (a, b) => !!a && !!b && a[0] < b[1] && a[1] > b[0];
+  // Hat sich am Satz etwas geändert, gilt dort das neu Gelesene: „keine“ davor, eine andere Stärke oder Uhrzeit. Ausnahme ist, was die Person selbst gestellt hat (hand, eigen)
   function abgleich(alt, neu, l, gefunden) {
-    const { da, weg, ...z } = mitziehen(alt, neu, l), [von, bis] = alt === neu ? [0, neu.length] : [z.von, z.bis], dazu = gefunden.filter(x => (!x.stelle || x.stelle[1] >= von && x.stelle[0] <= bis && von < bis) && !da.some(y => quer(x.stelle, y.stelle)));
-    for (const x of weg) { const i = dazu.findIndex(y => gleich(x, y)); if (i >= 0) da.push({ ...x, stelle: dazu.splice(i, 1)[0].stelle }); else if (x.id) da.push({ ...x, stelle: undefined }); }
-    return ordne([...da, ...dazu.filter(x => x.stelle || !da.some(y => gleich(x, y)))]);
+    const { da, weg, von, bis } = mitziehen(alt, neu, l), im = s => { const [a, z] = satzUm(neu, ...s); return alt !== neu && von <= z && bis >= a; }, offen = [...gefunden], fest = [];
+    const nimm = f => { const i = offen.findIndex(f); return i < 0 ? null : offen.splice(i, 1)[0]; };
+    for (const x of da) {
+      const y = im(x.stelle) && nimm(y => gleich(x, y) && quer(x.stelle, y.stelle));
+      if (y) fest.push(x.id || x.hand ? { ...x, stelle: y.stelle } : y); else if (!im(x.stelle) || x.id || x.eigen) fest.push(x);
+    }
+    for (const x of weg) { const y = nimm(y => gleich(x, y)); if (y) fest.push(x.hand ? { ...x, stelle: y.stelle } : { ...x, ...y, t: y.t || (x.id ? x.t : undefined) }); else if (x.id) fest.push({ ...x, stelle: undefined }); }
+    return ordne([...fest, ...offen.filter(x => x.stelle ? (alt === neu || im(x.stelle)) && !fest.some(y => quer(x.stelle, y.stelle)) : !fest.some(y => gleich(x, y)))]);
   }
+  // Nur der Text ist neu, gelesen hat ihn noch niemand: Alles bleibt, was seine Stelle verliert, steht ohne da. gespeichert: nur, was schon eingetragen ist
+  const nurText = (alt, neu, l, gespeichert) => { const { da, weg } = mitziehen(alt, neu, l); return ordne([...da, ...weg.filter(x => !gespeichert || x.id).map(x => ({ ...x, stelle: undefined }))]); };
   // In der Reihenfolge des Textes, was keine Stelle hat, zuerst: Das braucht am ehesten einen Blick
   const ordne = l => l.map((x, i) => [x, i]).sort(([a, i], [b, j]) => (a.stelle?.[0] ?? -1) - (b.stelle?.[0] ?? -1) || i - j).map(x => x[0]);
   // Trennt die Stellen von den Einträgen, denn gespeichert werden sie nur beim Tagebuch
@@ -46,8 +54,9 @@ globalThis.Tagebuch = (() => {
   // Aus welchem Tagebuch ein Eintrag kommt: Kennung des Eintrags → Tagebuch
   const woher = log => new Map(log.filter(ist).flatMap(n => n.marken.map(m => [m.id, n])));
   // Der Satz um eine Stelle, gekürzt: [davor, Stelle, danach]
+  const satzUm = (text, von, bis) => { const ende = text.slice(bis).search(/[.!?](?=\s|$)|\n/); return [Math.max(...[...text.slice(0, von).matchAll(/[.!?]\s+|\n/g)].map(m => m.index + m[0].length), 0), ende < 0 ? text.length : bis + ende]; };
   function satz(text, { von, bis }) {
-    const ab = Math.max(...[...text.slice(0, von).matchAll(/[.!?]\s+|\n/g)].map(m => m.index + m[0].length), 0), ende = text.slice(bis).search(/[.!?](?=\s|$)|\n/), z = ende < 0 ? text.length : bis + ende;
+    const [ab, z] = satzUm(text, von, bis);
     const vor = text.slice(ab, von), nach = text.slice(bis, z);
     return [vor.length > 36 ? '…' + vor.slice(-36).replace(/^\S*\s/, '') : vor, text.slice(von, bis), nach.length > 24 ? nach.slice(0, 24).replace(/\s\S*$/, '') + ' …' : nach];
   }
@@ -55,10 +64,10 @@ globalThis.Tagebuch = (() => {
   /* ---------- Ohne KI ---------- */
   // Auf dem Gerät: nur Wörter, die es schon gibt, also die Auswahl, Eigenes und schon eingetragene Mittel. Nichts wird gedeutet
   const SPRACHE = {
-    de: { nein: /(?<!\p{L})(?:kein\p{L}*|nicht|nie|ohne|weder|will|möchte|werde|muss|soll|falls|wenn)(?!\p{L})/iu, leicht: /leicht|bisschen|bissl|etwas|wenig|schwach/i, stark: /stark|heftig|sehr|schlimm|total|extrem|richtig/i,
+    de: { nein: /(?<!\p{L})(?:kein\p{L}*|nicht|nie|ohne|weder|will|wollte\p{L}*|möchte|würde|werde|muss|müsste|soll|sollte|geplant|falls|wenn)(?!\p{L})/iu, leicht: /leicht|bisschen|bissl|etwas|wenig|schwach/i, stark: /stark|heftig|sehr|schlimm|total|extrem|richtig/i,
       mass: '(?:(?:ein |ganz |ziemlich |sehr )?(?:leicht|stark|heftig|mittler|schlimm|schwach)(?:e[nmrs]?)?|(?:ein )?(?:bisschen|wenig)|etwas|ziemlich|sehr|total|extrem|richtig)\\s+',
       zeit: /(?<!\p{L})(?:(?:vorgestern|gestern|heute)(?: (?:früh|morgen|vormittag|mittag|nachmittag|abend|nacht))?(?: (?:um|gegen) \d{1,2}(?::\d\d)?(?: uhr)?)?|(?:um|gegen) \d{1,2}(?::\d\d)?(?: uhr)?|\d{1,2}(?::\d\d)? uhr|(?:am )?(?:morgens|vormittags?|mittags?|nachmittags?|abends?)|nachts|vor (?:einer|\d{1,2}) (?:stunden?|minuten))(?!\p{L})/giu },
-    en: { nein: /(?<!\p{L})(?:no|not|never|without|don['’]?t|didn['’]?t|haven['’]?t|will|want|should|if|when)(?!\p{L})/iu, leicht: /slight|mild|light|bit|little/i, stark: /strong|severe|bad|very|really|terribl|awful|extreme/i,
+    en: { nein: /(?<!\p{L})(?:no|not|never|without|don['’]?t|didn['’]?t|haven['’]?t|will|want(?:ed)?|would|should|going to|gonna|plan(?:ned)?|if|when)(?!\p{L})/iu, leicht: /slight|mild|light|bit|little/i, stark: /strong|severe|bad|very|really|terribl|awful|extreme/i,
       mass: '(?:a (?:bit|little)|slight|mild|light|strong|severe|bad|very|really|terrible|awful|extremely)\\s+',
       zeit: /(?<!\p{L})(?:(?:yesterday|this)(?: (?:morning|afternoon|evening))?(?: at \d{1,2}(?::\d\d)?(?: ?[ap]m)?)?|last night|tonight|today|in the (?:morning|afternoon|evening)|at noon|at \d{1,2}(?::\d\d)?(?: ?[ap]m)?|(?:an|\d{1,2}) (?:hours?|minutes?) ago)(?!\p{L})/giu },
   };
@@ -67,7 +76,7 @@ globalThis.Tagebuch = (() => {
   function finde(text, woerter, sprache = 'de') {
     const S = SPRACHE[sprache] || SPRACHE.de, l = [];
     for (const [w, x] of [...woerter].filter(([w]) => w?.trim().length > 1).sort((a, b) => b[0].length - a[0].length)) for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(${x.kind === 'symptom' ? S.mass : '(?!)'})?${maske(w.trim())}(?![\\p{L}\\p{N}])`, 'giu'))) {
-      const stelle = [m.index, m.index + m[0].length], ab = Math.max(...[...text.slice(0, m.index).matchAll(/[.!?;\n]|,\s|(?<!\p{L})(?:aber|but)(?!\p{L})/giu)].map(y => y.index + y[0].length), 0);
+      const stelle = [m.index, m.index + m[0].length], ab = Math.max(...[...text.slice(0, m.index).matchAll(/[.!?;\n]|,\s|(?<!\p{L})(?:aber|but|(?:und|and)(?= (?:(?:ich|i) )?(?:habe?|hatte|bin|war|dann|danach|have|had|was|am|felt|then)(?!\p{L})))(?!\p{L})/giu)].map(y => y.index + y[0].length), 0);
       // „Kopfschmerzen hatte ich keine“: Verneintes steht auch dahinter
       const rest = text.slice(stelle[1]), nach = rest.slice(0, Math.max(0, [rest.search(/[.!?;,\n]|(?<!\p{L})(?:und|aber|and|but)(?!\p{L})/iu), rest.length].find(n => n >= 0)));
       if (S.nein.test(text.slice(ab, m.index)) || S.nein.test(nach) || l.some(y => quer(y.stelle, stelle))) continue;
@@ -76,5 +85,5 @@ globalThis.Tagebuch = (() => {
     }
     return l.sort((a, b) => a.stelle[0] - b.stelle[0]);
   }
-  return { ist, stuecke, mitziehen, abgleich, ordne, teile, erzaehlt, woher, satz, finde };
+  return { ist, stuecke, mitziehen, abgleich, nurText, ordne, teile, erzaehlt, woher, satz, finde };
 })();

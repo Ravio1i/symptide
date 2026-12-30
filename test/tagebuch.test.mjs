@@ -23,9 +23,18 @@ test('Neu gelesen: Eingestelltes bleibt, Neues kommt nur aus dem geänderten Tei
   const l = [gym, { ...kopf, level: 3 }], neu = TEXT + ' Müde.', muede = { kind: 'symptom', side: 'k', name: 'Müdigkeit', level: 2, stelle: [TEXT.length + 1, TEXT.length + 5] };
   let r = B.abgleich(TEXT, neu, l, [gym, kopf, muede]); assert.deepEqual(r.map(x => [x.name, x.level]), [['Gym', undefined], ['Kopfschmerzen', 3], ['Müdigkeit', 2]]);
   r = B.abgleich(TEXT, neu, [kopf], [gym, kopf, muede]); assert.deepEqual(r.map(x => x.name), ['Kopfschmerzen', 'Müdigkeit'], 'Weggenommenes kommt nicht zurück');
-  const ohne = TEXT.replace('Kopfschmerzen', 'Ruhe'); assert.deepEqual(B.abgleich(TEXT, ohne, l, []).map(x => x.name), ['Gym']);
-  r = B.abgleich(TEXT, ohne, [gym, { ...kopf, id: 'x' }], []); assert.deepEqual(r.map(x => [x.name, x.stelle]), [['Kopfschmerzen', undefined], ['Gym', GYM]], 'der Eintrag steht dann ohne Stelle da');
+  const ohne = TEXT.replace('Kopfschmerzen', 'Ruhe'); assert.deepEqual(B.abgleich(TEXT, ohne, l, [gym]).map(x => x.name), ['Gym']);
+  r = B.abgleich(TEXT, ohne, [gym, { ...kopf, id: 'x' }], [gym]); assert.deepEqual(r.map(x => [x.name, x.stelle]), [['Kopfschmerzen', undefined], ['Gym', GYM]], 'der Eintrag steht dann ohne Stelle da');
   assert.equal(B.abgleich(TEXT, TEXT, [gym], [gym, kopf]).length, 2, 'derselbe Text, mit KI nochmal gelesen');
+});
+test('Neu gelesen: Ändert sich der Satz, gilt darin das Neue, außer man hat es selbst gestellt', () => {
+  const alt = 'Ich habe Kopfschmerzen. Yoga war gut.', k = { ...kopf, stelle: [9, 22] }, y = { kind: 'aktiv', name: 'Yoga', min: 30, stelle: [24, 28] }, nein = alt.replace('habe', 'habe keine');
+  assert.deepEqual(B.abgleich(alt, nein, [k, y], []).map(x => x.name), ['Yoga']); assert.equal(B.abgleich(alt, nein, [{ ...k, id: 'x' }], []).length, 1, 'Eingetragenes bleibt'); assert.equal(B.abgleich(alt, nein, [{ ...k, eigen: true }], []).length, 1);
+  assert.deepEqual(B.abgleich(nein, alt, [], [k, y]).map(x => x.name), ['Kopfschmerzen'], 'ohne „keine“ kommt es dazu');
+  const f = B.abgleich(alt, 'Gestern: ' + alt, [k], [{ ...k, t: 'neu', stelle: [18, 31] }]); assert.equal(f[0].t, 'neu');
+  const l = { ...k, level: 1, stelle: [0, 21] }, s = { ...k, level: 3, stelle: [0, 20] }, neu = x => B.abgleich('leichte Kopfschmerzen', 'starke Kopfschmerzen', [{ ...l, ...x }], [s])[0];
+  assert.equal(neu({}).level, 3); assert.deepEqual([neu({ id: 'x', note: 'n' }).level, neu({ id: 'x', note: 'n' }).id, neu({ id: 'x', note: 'n' }).note], [3, 'x', 'n']); assert.equal(neu({ hand: true }).level, 1);
+  const ohne = B.nurText('leichte Kopfschmerzen', 'nichts', [l, { ...l, id: 'x' }]); assert.deepEqual(ohne.map(x => x.stelle), [undefined, undefined]); assert.equal(B.nurText('leichte Kopfschmerzen', 'nichts', [l, { ...l, id: 'x' }], true).length, 1);
 });
 test('Speichern: Die Stelle steht nur beim Tagebuch, der Eintrag ist ein gewöhnlicher', () => {
   const { eintraege, marken } = B.teile([gym, { ...kopf, stelle: undefined }, kopf], ['a', 'b', 'c']);
@@ -41,16 +50,17 @@ const f = (t, s) => B.finde(t, W, s).map(x => [t.slice(...x.stelle), ...(x.level
 test('Ohne KI: bekannte Wörter mit Stärke und Zeit, Verneintes und Teile anderer Wörter nicht', () => {
   assert.deepEqual(f('Ich war gestern abend im Gym und dann hatte ich starke Kopfschmerzen.'), [['Gym', 'gestern abend'], ['starke Kopfschmerzen', 3, 'gestern abend']]);
   assert.deepEqual(f('Um 14 Uhr leichte Kopfschmerzen'), [['leichte Kopfschmerzen', 1, 'Um 14 Uhr']]); assert.deepEqual(f('Kopfschmerzen'), [['Kopfschmerzen', 2]]);
-  for (const t of ['Keine Kopfschmerzen', 'Kopfschmerzen hatte ich nicht', 'ohne Kopfschmerzen', 'Morgen will ich ins Gym', 'Das Gymnasium', 'wütend und gewutet']) assert.deepEqual(f(t), [], t);
-  assert.deepEqual(f('Keine Lust, aber Kopfschmerzen'), [['Kopfschmerzen', 2]]);
+  for (const t of ['Keine Kopfschmerzen', 'Kopfschmerzen hatte ich nicht', 'ohne Kopfschmerzen', 'Morgen will ich ins Gym', 'Ich wollte ins Gym', 'Keine Wut und Kopfschmerzen', 'Das Gymnasium', 'wütend und gewutet']) assert.deepEqual(f(t), [], t);
+  for (const t of ['Keine Lust, aber Kopfschmerzen', 'Ich hatte keine Wut und habe Kopfschmerzen']) assert.deepEqual(f(t), [['Kopfschmerzen', 2]], t);
 });
 test('Ohne KI auf Englisch', () => {
-  assert.deepEqual(f('I had a severe headache last night.', 'en'), [['severe headache', 3, 'last night']]); assert.deepEqual(f('No headache today', 'en'), []); assert.deepEqual(f("I didn't have a headache", 'en'), []);
+  assert.deepEqual(f('I had a severe headache last night.', 'en'), [['severe headache', 3, 'last night']]); assert.deepEqual(f('No headache today', 'en'), []); for (const t of ["I didn't have a headache", 'I wanted to go to the gym']) assert.deepEqual(f(t, 'en'), [], t);
 });
 test('Marken: Text und Namen landen maskiert im HTML, gestrichelt nur, was noch nicht eingetragen ist', () => {
   const E = s => String(s).replace(/</g, '&lt;'), T = (s, ...w) => s.reduce((a, x, i) => a + w[i - 1] + x), m = new Function('Tagebuch', 'E', 'T', 'wort', 'markBild', 'markFarbe', js.match(/function markiert\([\s\S]*?\n\}/)[0] + 'return markiert;')(B, E, T, e => e.name, () => '', () => 'k');
   const t = '<b>Gym</b> war gut', h = m(t, [{ von: 3, bis: 6, id: 'a' }, { von: 11, bis: 14, id: 'weg' }], id => id === 'a' ? { name: '<i>' } : null, { worte: true, vor: () => true });
-  assert.doesNotMatch(h, /<b>|<i>/); assert.match(h, /class="mk vor" role="button" tabindex="0" data-mk="a"/); assert.match(h, /data-w="11">war</, 'ein gelöschter Eintrag lässt nur den Text stehen');
+  assert.doesNotMatch(h, /<b>|<i>/); assert.match(h, /class="mk vor" role="button" tabindex="0" data-mk="a"/); assert.match(h, /data-w="11" role="button" tabindex="-1">war</, 'ein gelöschter Eintrag lässt nur den Text stehen');
+  assert.equal(h.match(/data-w="\d+" role="button" tabindex="0"/g).length, 1, 'nur ein Wort ist mit Tab zu erreichen');
   assert.doesNotMatch(m(t, [{ von: 3, bis: 6, id: 'a' }], () => ({ name: 'Gym' })), /vor"|data-w/);
 });
 test('Aktivität erkennt der Server auch nach „gestern abend“', () => {

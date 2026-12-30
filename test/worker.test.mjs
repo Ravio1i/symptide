@@ -189,6 +189,7 @@ test('Erzähltes: Auf Wunsch steht dabei, wo im geschickten Text ein Fund steht,
   const orte = async (text, ...x) => (await frei(text, ...x)).map(e => text.slice(...e.stelle));
   const text = 'Ich war im Gym,  und dann:\nstarke Kopfschmerzen!', antwort = 'Körper | Kopfschmerzen | stark | - | starke kopfschmerzen';
   assert.deepEqual(await orte(text, antwort), ['Gym', 'starke Kopfschmerzen']); assert.ok((await frei(text, antwort, 'de', {})).every(x => !('stelle' in x)));
+  const zwei = 'Um 9 Kopfschmerzen, um 12 Kopfschmerzen'; assert.deepEqual((await frei(zwei, 'Körper | Kopfschmerzen | - | um 9 | kopfschmerzen\nKörper | Kopfschmerzen | - | um 12 | kopfschmerzen')).map(x => x.stelle), [[5, 18], [26, 39]]);
   // Diese Uhrzeiten schreibt der Server vor dem Lesen um, die Stelle gilt trotzdem im Text der Person
   assert.deepEqual(await orte('Um 9.30 Uhr Kopfschmerzen', 'Körper | Kopfschmerzen | - | um 9:30 uhr | kopfschmerzen'), ['Kopfschmerzen']);
   assert.deepEqual(await orte('At 8 p.m. a headache', 'Body | Headache | - | at 8 pm | headache', 'en'), ['headache']);

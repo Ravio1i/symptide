@@ -88,3 +88,10 @@ test('Nach einer Textänderung bleibt der selbst gestellte Schalter, und eine St
   const b = nimm({ t: T0, mehr: [] }, 'mir geht es gut', { stim: 4, stimStelle: [0, 15], behalten: true }); b.buch.behalten = false; b.buch.hand = true;
   nimm(b, 'Arzttermin', {}); assert.equal(b.stim, null); assert.equal(b.buch.behalten, false);
 });
+test('Wer beim Ändern des Textes auf eine andere Seite geht, verliert weder Text noch Funde und trägt nichts doppelt ein', () => {
+  const fest = B => { new Function('B', 'Tagebuch', js.match(/function textFest\(\) \{[\s\S]*?\n\}/)[0] + 'textFest();')(B, Tagebuch); return B; };
+  const b = fest({ wort: 'Kopfschmerzen und Tee ', liste: [{ ...kopf, stelle: [0, 13] }], buch: { text: 'Kopfschmerzen', offen: true } });
+  assert.equal(b.wort, ''); assert.equal(b.buch.offen, false); assert.equal(b.buch.text, 'Kopfschmerzen und Tee'); assert.equal(b.buch.ungelesen, true); assert.equal(b.liste.length, 1); assert.match(js, /function wechsle\([^\n]*\n[^\n]*textFest\(\)/);
+  assert.equal(fest({ wort: 'Neu', liste: null }).wort, 'Neu', 'ohne gelesenen Text bleibt es ein Entwurf im Feld');
+});
+test('Nachsprechen in ein Tagebuch behält die eingetragenen Funde', () => { assert.match(js, /ton: rec, dran: null, stand: '' \}, !b\.buch && \{ liste: null/); });

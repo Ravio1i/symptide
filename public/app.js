@@ -183,8 +183,9 @@ let buecher = new Map();
 const markFarbe = e => e.kind === 'symptom' ? e.side === 'g' ? 'g' : 'k' : e.kind === 'med' ? mittelArt(e.name) : e.kind, markBild = e => ['symptom', 'stimmung'].includes(e.kind) ? dimBild(e.kind === 'stimmung' ? 'stimmung' : markFarbe(e)) : icon(bildVon(e));
 // hol: Kennung einer Marke → Eintrag. worte: Auch Unmarkiertes lässt sich antippen, wortAn ist das gewählte. Das Zeichen bricht nicht vom ersten Wort weg
 function markiert(text, marken, hol, { worte, wortAn, an, vor } = {}) {
+  let n = 0; // Von den Wörtern ist nur eins mit Tab zu erreichen, die Pfeiltasten führen zu den anderen
   return Tagebuch.stuecke(text, marken.filter(m => hol(m.id))).map(s => {
-    if (!s.ids) return worte ? s.text.replace(/[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu, (w, p) => /^[\p{L}\p{N}]/u.test(w) ? `<span class="w${wortAn === s.von + p ? ' an' : ''}" data-w="${s.von + p}">${w}</span>` : E(w)) : E(s.text);
+    if (!s.ids) return worte ? s.text.replace(/[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu, (w, p) => /^[\p{L}\p{N}]/u.test(w) ? `<span class="w${wortAn === s.von + p ? ' an' : ''}" data-w="${s.von + p}" role="button" tabindex="${wortAn === s.von + p || wortAn === undefined && !n++ ? 0 : -1}">${w}</span>` : E(w)) : E(s.text);
     const l = s.ids.map(hol), erst = s.text.match(/^\S+/)?.[0] || '';
     return `<span class="mk${s.ids.includes(an) ? ' an' : ''}${vor?.(l[0]) ? ' vor' : ''}" role="button" tabindex="0" data-mk="${E(s.ids.join(' '))}" data-fa="${markFarbe(l[0])}" aria-label="${T`${E(s.text)}, Eintrag ${E(l.map(wort).join(', '))}`}"><span class="nb">${markBild(l[0])}${E(erst)}</span>${E(s.text.slice(erst.length))}</span>`;
   }).join('');
@@ -521,7 +522,7 @@ function drift() {
     farben: (t, tl) => { const f = grund(t), g = tl.findLast(schein); return [f[0], f[1], g ? schein(g) : f[1]]; },
     kopf: t => { const k = titelTag(t); return [k, phasenText(t, phase(t), k)]; },
     // Ein Licht kann für mehrere gleiche Einträge des Tages stehen: dann die Uhrzeiten und die Notizen dazu
-    karte: es => { const e = es[0], kopf = `<b>${E(einzeln(es.map(wort)).join(', '))}${es.length > 1 ? ' ×' + es.length : e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>`; return e.kind === 'periode' ? kopf : es.length < 2 ? kopf + mehr(e) : kopf + `<span class="wie num">${es.map(x => uhr(new Date(x.t))).join(' · ')}</span>${es.filter(x => x.note).map(x => `<span class="text">${E(x.note)}</span>`).join('')}`; },
+    karte: es => { const e = es[0], kopf = `<b>${E(einzeln(es.map(wort)).join(', '))}${es.length > 1 ? ' ×' + es.length : e.dose ? ' ' + E(e.dose) : ''}</b><span class="cap">${kurz(new Date(e.t))}</span>`; return e.kind === 'periode' ? kopf : es.length < 2 ? kopf + mehr(e) + (Tagebuch.ist(e) ? `<span class="text">${E(e.note)}</span>` : '') : kopf + `<span class="wie num">${es.map(x => uhr(new Date(x.t))).join(' · ')}</span>${es.filter(x => x.note).map(x => `<span class="text">${E(x.note)}</span>`).join('')}`; },
     // Zurück in der Timeline steht man an dem Tag, bis zu dem man gefahren ist
     zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); if (S.push) setTimeout(ausMitteilung); },
   });
@@ -1087,8 +1088,13 @@ function packe() {
   nimmTeil(); clearTimeout(teilUhr); const { [B.kind]: _, ...rest } = B.dazu || {};
   B.dazu = voll() ? { ...rest, [B.kind]: felder() } : rest;
 }
+// Auf eine andere Seite, während der Text noch im Feld steht: Er gilt so, wie er da steht, und wird mit eingetragen. Neu gelesen wird er erst auf Wunsch
+function textFest() {
+  const text = B.wort?.trim(); if (!B.buch?.offen || !text) return;
+  Object.assign(B, { liste: Tagebuch.nurText(B.buch.text, text, B.liste || []), wort: '' }); Object.assign(B.buch, { offen: false, ungelesen: B.buch.text !== text, text });
+}
 function wechsle(k, fokus = '#titel') {
-  const von = B.kind; liesRaeder(); B.dran = null; wortStopp(); packe(); lade(k); if (ohr) ohrZu(); if (k === 'notiz') B.her = von;
+  const von = B.kind; liesRaeder(); textFest(); B.dran = null; wortStopp(); packe(); lade(k); if (ohr) ohrZu(); if (k === 'notiz') B.her = von;
   zeigeBlatt(true); blatt.querySelector(k === 'symptom' || von === 'notiz' ? `.binnen [data-art=${von}]` : fokus)?.focus({ preventScroll: true }); $('.binnen').classList.add(k === 'symptom' || von === 'notiz' ? 'zurueckrein' : 'rein');
   if (k === 'essen' && B.stand === 'laeuft') zerlege(0);
   if (k === 'notiz') { const f = $('#note'); f.setSelectionRange(f.value.length, f.value.length); }
@@ -1398,7 +1404,7 @@ const freiT = i => (i === 's' ? B.stimT : B.liste[i].t) || B.t;
 const freiZeit = i => `<button type="button" class="link num" data-fzeit="${i}" aria-label="${T`Zeit ändern, ${freiWann(freiT(i))}`}" aria-expanded="${B.dran === String(i)}">${freiWann(freiT(i))}</button>`;
 const freiRaeder = i => B.dran === String(i) ? raeder() : '';
 const radT = () => B.dran == null ? B.t : freiT(B.dran);
-const setzeRadT = t => { B.zeitFest = B.geaendert = true; if (B.dran == null) B.t = t; else if (B.dran === 's') B.stimT = t; else B.liste[B.dran].t = t; };
+const setzeRadT = t => { B.zeitFest = B.geaendert = true; if (B.dran == null) B.t = t; else if (B.dran === 's') B.stimT = t; else Object.assign(B.liste[B.dran], { t, hand: true }); };
 // Eine Zeile je Fund: Zeichen, Name, Angaben, Uhrzeit. Aufgeklappt lässt sich alles ändern. Fehlt noch etwas, ist sie von selbst offen
 function freiZeile(x, i) {
   const auf = B.buch.auf === String(i) || B.dran === String(i) || !freiDa(x), [titel, innen] = freiInhalt(x, i), da = x.kind === 'med' && schonText(x.name, x.t || B.t);
@@ -1478,7 +1484,7 @@ async function nimmAuf() {
   if (uebrig('erzaehlen') < 1) { b.stand = 'grenze'; return zeigeFrei(); }
   b.oeffnet = true;
   const rec = await aufnahme(() => B === b, blob => { b.ton = null; schreibeMit(b, blob); }); b.oeffnet = false;
-  if (rec) { Object.assign(b, { ton: rec, liste: null, stim: null, dran: null, stand: '' }); zeigeFrei(); }
+  if (rec) { Object.assign(b, { ton: rec, dran: null, stand: '' }, !b.buch && { liste: null, stim: null }); zeigeFrei(); }
 }
 // Sprechen auf dem Zeitstrahl: halten und loslassen, oder antippen und nochmal antippen. Dabei steht nur eine Sprechblase da, das Blatt kommt erst mit den Einträgen
 let rede = null, druck = null, frisch = false, nachBlatt = null;
@@ -1541,7 +1547,7 @@ async function deute(text, t) {
 // Dasselbe ohne KI, nur auf dem Gerät: Es findet, was in der Auswahl steht oder schon einmal eingetragen wurde
 function deuteHier(text, t) {
   const sprache = Sprachen.ist(), da = new Date(t), beide = (n, x) => [...new Set([n, nenne(n)])].map(w => [w, x]), mittel_ = [...new Set(log().filter(e => e.kind === 'med').map(e => e.name))];
-  const woerter = [...['k', 'g'].flatMap(side => [...D[side === 'k' ? 'koerper' : 'gefuehl'], ...eigene(side)].flatMap(name => beide(name, { kind: 'symptom', side, name }))), ...D.aktiv.flatMap(name => beide(name, { kind: 'aktiv', name })), ...mittel_.map(name => [name, { kind: 'med', name }])];
+  const woerter = [...['k', 'g'].flatMap(side => [...D[side === 'k' ? 'koerper' : 'gefuehl'], ...eigene(side)].flatMap(name => beide(name, { kind: 'symptom', side, name }))), ...[...new Set([...D.aktiv, ...log().filter(e => e.kind === 'aktiv').map(e => e.name)])].flatMap(name => beide(name, { kind: 'aktiv', name })), ...mittel_.map(name => [name, { kind: 'med', name }])];
   const l = Tagebuch.finde(text, woerter, sprache).map(({ wann, ...x }) => ({ ...x, t: Gesagt.zeit(wann, da, sprache)?.toISOString() })), einmal = l.filter((x, i) => l.findIndex(y => y.kind === x.kind && y.name === x.name && y.t === x.t) === i);
   return { liste: einmal, stim: null, stimStelle: null, hier: true, behalten: !l.length || Tagebuch.erzaehlt(text, l) };
 }
@@ -1558,7 +1564,7 @@ function uebernimm(b, text, mehr) {
   Object.assign(b, { liste, stand: '', dran: null, buch: { text, hier: !!mehr.hier, hand: !!alt?.hand, behalten: b.id || alt?.hand ? alt.behalten : mehr.behalten, offen: false, auf: null, wort: null } });
 }
 // Derselbe Text nochmal braucht keine neue Anfrage, außer die KI ist inzwischen an
-const schonGelesen = (b, text) => b.buch?.text === text && b.buch.hier !== freiAn() && Object.assign(b.buch, { offen: false });
+const schonGelesen = (b, text) => b.buch?.text === text && !b.buch.ungelesen && b.buch.hier !== freiAn() && Object.assign(b.buch, { offen: false });
 // Sprechen im Eintragen-Blatt: halten und loslassen, oder antippen und nochmal antippen, wie beim Mikrofon neben dem Plus.
 // b.wlauf gehört zum laufenden Vorgang. Ist es ein anderes, zählt das Ergebnis nicht mehr
 function wortStopp() { const { ton } = B; Object.assign(B, { wlauf: null, ton: null, wstand: ['laeuft', 'oeffnet', 'hoert', 'schreibt'].includes(B.wstand) ? '' : B.wstand }); stoppe(ton); }
@@ -1621,7 +1627,7 @@ function wortAls(art) {
   B.liste = Tagebuch.ordne([...(B.liste || []), x]); const i = String(B.liste.indexOf(x)); Object.assign(B.buch, { wort: null, auf: i }); zeigeFrei(); blatt.querySelector(`[data-mk~="${i}"]`)?.focus({ preventScroll: true });
 }
 // Aus den Zeilen werden Einträge, jeder mit seiner Zeit
-const ausListe = (liste, jetzt) => liste.filter(freiDa).map(({ was, eigen, war, ...x }) => {
+const ausListe = (liste, jetzt) => liste.filter(freiDa).map(({ was, eigen, hand, war, ...x }) => {
   const t = x.t || jetzt;
   if (x.kind !== 'essen') return { ...x, ...(x.kind === 'stuhl' && { side: 'k' }), t };
   const teile = x.teile.length ? x.teile : trenne(was, 3) || [was.trim()];
@@ -1633,7 +1639,7 @@ const tagebuch = (t, note, marken) => ({ kind: 'notiz', t, note, marken });
 function freiSpeichern() {
   const { id, t: jetzt, stim, stimT, stimStelle } = B, alt = new Map(log().map(e => [e.id, e])), text = bereit() ? B.buch.text : B.text.trim();
   if (id ? !text : !freiZahl() && !behaelt()) return;
-  const roh = bereit() ? B.liste : Tagebuch.abgleich(B.buch.text, text, B.liste, []), buch = id || behaelt();
+  const roh = bereit() ? B.liste : Tagebuch.nurText(B.buch.text, text, B.liste, true), buch = id || behaelt();
   const mit = [...(stim ? [{ kind: 'stimmung', level: stim, t: stimT || jetzt, ...(stimStelle && { stelle: stimStelle }) }] : []), ...ausListe(roh, jetzt)];
   const basis = neueId(), ids = mit.map((x, i) => x.id || basis + String(i).padStart(2, '0')), { eintraege, marken } = Tagebuch.teile(mit, ids), l = eintraege.map(({ id: _, ...e }) => e);
   merkeAusText(roh);
@@ -1666,7 +1672,8 @@ function freiEingabe(name, v) {
   const i = +name.replace(/\D+/, ''), x = B.liste?.[i];
   if (name === 'frei' && B.stand === 'schreibt') { B.text = v; return; }
   if (name === 'frei') { B.text = v; if (B.stand) { B.stand = ''; return zeigeFrei(); } }
-  else if (name.startsWith('fstark')) x.level = +v;
+  else if (x) x.hand = true;
+  if (name.startsWith('fstark')) x.level = +v;
   else if (name.startsWith('ftyp')) x.typ = +v;
   else if (name.startsWith('fwas')) x.was = v;
   else if (name.startsWith('fmin')) { x.min = minutenAus(v); zeigeDauer(`[data-fmin^="${i} "]`, x.min); }
@@ -2258,7 +2265,12 @@ blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck'
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
 const drin = async () => { S.da = true; await db.sync(); frische(); if (S.sprache && S.sprache !== meta('sprache').wert) db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; male(); };
-addEventListener('keydown', e => { const m = ['Enter', ' '].includes(e.key) && e.target.closest?.('[data-mk]'); if (m) { e.preventDefault(); tippeMarke(m); } });
+addEventListener('keydown', e => {
+  const m = e.target.closest?.('[data-mk],[data-w]'), r = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!m) return;
+  if (['Enter', ' '].includes(e.key)) { e.preventDefault(); return tippeMarke(m); }
+  const l = r && 'w' in m.dataset ? [...m.closest('.btext').querySelectorAll('[data-w]')] : [], z = l[l.indexOf(m) + r]; if (!z) return;
+  e.preventDefault(); m.tabIndex = -1; z.tabIndex = 0; z.focus();
+});
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
   if (lief && ev.detail && ev.target.closest('[data-e],[data-eig],#nachfrage')) { lief = false; return ev.preventDefault(); } // Loslassen nach langem Druck
@@ -2315,10 +2327,10 @@ addEventListener('click', async ev => {
   else if (d.fzeit) { liesRaeder(); B.dran = B.dran === d.fzeit ? null : d.fzeit; if (B.zeit) { B.zeit = false; gezeigt = null; zeigeBlatt(); } else zeigeFrei(); blatt.querySelector(`[data-fzeit="${d.fzeit}"]`).focus(); }
   else if (d.fweg) { liesRaeder(); B.dran = null; B.liste.splice(+d.fweg, 1); if (B.buch) B.buch.auf = null; zeigeFrei(); $('#buchlab')?.focus({ preventScroll: true }); }
   else if (d.fsex) {
-    const [i, f, w] = d.fsex.split(' '), x = B.liste[i], wert = +w || w; if (x[f] === wert) delete x[f]; else x[f] = wert;
+    const [i, f, w] = d.fsex.split(' '), x = B.liste[i], wert = +w || w; x.hand = true; if (x[f] === wert) delete x[f]; else x[f] = wert;
     blatt.querySelectorAll(`[data-fsex^="${i} ${f} "]`).forEach(b => { const an = b === k && !!x[f]; b.classList.toggle('on', an); b.setAttribute('aria-pressed', an); });
   }
-  else if (d.fteil) { liesRaeder(); B.dran = null; const [i, n] = d.fteil.split(' '), x = B.liste[i]; x.teile.splice(n, 1); if (!x.teile.length) B.liste.splice(i, 1); zeigeFrei(); }
+  else if (d.fteil) { liesRaeder(); B.dran = null; const [i, n] = d.fteil.split(' '), x = B.liste[i]; x.hand = true; x.teile.splice(n, 1); if (!x.teile.length) B.liste.splice(i, 1); zeigeFrei(); }
   else if (d.am) neuerEintrag(d.am);
   else if (d.edit) bearbeite(d.edit);
   else if (d.e) klappe(d.e);
@@ -2357,7 +2369,7 @@ addEventListener('click', async ev => {
   else if (d.aktiv) { const x = aktivListe().find(x => x.name === d.aktiv), an = B.neuAktiv || B.name !== d.aktiv; Object.assign(B, { neuAktiv: false, name: an ? d.aktiv : '', ...(!B.id && !B.minFest && { min: an && x?.min || null }) }); zeigeBlatt(`[data-aktiv="${CSS.escape(d.aktiv)}"]`); }
   else if ('neuaktiv' in d) { Object.assign(B, { neuAktiv: true, name: '', ...(!B.id && !B.minFest && { min: null }) }); zeigeBlatt('[name=aname]'); }
   else if (d.min) { B.min = B.min === +d.min ? null : +d.min; B.minFest = !!B.min; const f = blatt.querySelector('[name=min]'); if (f) f.value = ''; zeigeDauer('[data-min]', B.min); stelleFuss(); }
-  else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); x.min = x.min === +n ? null : +n; if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
+  else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); x.hand = true; x.min = x.min === +n ? null : +n; if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
   else if (d.sex) {
     const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert; B.ohne = false; const o = $('[data-ohne]'); o?.classList.remove('on'); o?.setAttribute('aria-pressed', false);
     blatt.querySelectorAll(`[data-sex^="${f} "]`).forEach(x => { const an = x === k && !!B[f]; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();

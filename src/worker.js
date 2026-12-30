@@ -405,8 +405,10 @@ function pruefeFrei(antwort, text, P, mitAktiv, roh) {
   // Nur Zahlen, nie der Inhalt: zeigt, ob das Modell nichts fand oder die Prüfung alles verwarf
   if (!l.length) console.log('Erzählen ohne Ergebnis, Zeilen vom Modell:', String(antwort || '').split('\n').filter(z => z.includes('|')).length);
   l.sort((x, y) => (x.pos ?? 1e4) - (y.pos ?? 1e4)); haengeAn(l.filter(x => x.pos >= 0), da, P);
-  const passt = l.slice(0, 20);
-  return { eintraege: passt.map(({ pos, ende, belegt, ...x }) => { const stelle = roh !== undefined && stelleIm(roh, text, pos, ende, P); return { ...x, ...(stelle && { stelle }) }; }), rest: restVon(text, da, passt, uhren, P) };
+  const passt = l.slice(0, 20), belegtAb = {};
+  // Zweimal dieselbe Beschwerde mit demselben Zitat, etwa um 9 und um 12: Markiert wird dann die nächste Stelle, nicht zweimal die erste
+  const ort = x => { const z = da.slice(x.pos, x.ende), k = [x.kind, x.name, z].join('|'), n = x.pos >= 0 && k in belegtAb ? da.indexOf(z, belegtAb[k] + 1) : -1, pos = n < 0 ? x.pos : n; belegtAb[k] = pos; return [pos, pos + x.ende - x.pos]; };
+  return { eintraege: passt.map(e => { const { pos, ende, belegt, ...x } = e, stelle = roh !== undefined && stelleIm(roh, text, ...ort(e), P); return { ...x, ...(stelle && { stelle }) }; }), rest: restVon(text, da, passt, uhren, P) };
 }
 async function verstehe(key, roh, P, mitAktiv, mitStellen) {
   const text = P.vorher(roh);
