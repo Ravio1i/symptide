@@ -152,14 +152,21 @@ const tippZu = e => {
 const stift = e => `<button type="button" class="rund rahmen stift" data-edit="${E(e.id)}" aria-label="${T`${E(wort(e))} bearbeiten`}">${icon('stift')}</button>`;
 // Der Anfang eines längeren Textes in einer Zeile, den Rest kürzt app.css
 const anfang_ = t => String(t ?? '').slice(0, 120).replace(/\s+/g, ' ').trim();
-function zeile(e, ab, erst) {
+// Die Seite, die gerade vorn ist, und die Namen der Supplements. Beides gilt für ein Zeichnen, sonst suchte jeder Eintrag erneut in den Einstellungen
+let dimJetzt = D.vorn, suppJetzt = {};
+const istSupp = name => { const k = mittelKey(name); return Object.hasOwn(suppJetzt, k) && suppJetzt[k] === true; };
+function merkeDim() { suppJetzt = meta('supplemente'); dimJetzt = D.an(meta('seiten')).find(x => x.id === S.seite) || D.vorn; S.seite = dimJetzt.id; } // vorn, falls es die Seite nicht mehr gibt
+const mitPerioden = (l, x, ab) => x.l === 'per' || x.r === 'per' ? [...l, ...D.perTage(perioden(), ab, heute())].sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0) : l;
+function zeile(e, ab, erst, x = dimJetzt) {
   // Gedreht steht nur die Dimension der Seite links und rechts, alles andere bleibt als Punkt auf der Linie
-  const o = S.seite ? D.ort(e, S.seite) : null;
+  const o = x.id === 0 ? null : D.ort(e, x, istSupp);
   if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
+  if (e.kind === 'periode') return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="platz ${o === 'g' ? 'pg' : 'pk'}"><button type="button" class="chip ${o}" data-zyklus><span class="kz">${icon('tropfen')}<span>${T`Periode`}</span><small>${T`Tag ${e.nr}`}</small></span></button></span><span class="bead"></span></div>`;
   const w = S.wahl === e.id, g = o ? o === 'g' : e.side === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = eigen || !!o, lv = eigen && e.level ? ' lv' + +e.level : ''; // Einheiten aus Unslip stehen auf der Körper-Seite
   const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${e.kind !== 'notiz' && (e.note || e.tags) ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : T`mit Details`}">${icon('notiz')}</span>` : ''}</small>`;
   const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(bildVon(e));
   const kopf = e.kind === 'essen' ? `${e.art ? `<span class="art">${E(T(e.art))}</span>` : ''}<span class="was${e.art ? ' leise' : ''}${e.art || essen(e).length > 1 ? ' zu' : ''}">${E(name)}</span>`
+    : e.kind === 'stuhl' && o && Number.isInteger(+e.typ) ? `<span class="art">${name}</span><span class="was leise zu">${T(D.bristolKurz[e.typ - 1])}</span>`
     : e.kind === 'notiz' ? `<span class="art">${name}</span><span class="was leise zu">${E(anfang_(e.note))}</span>` : `<span>${E(name)}${e.dose ? ' ' + E(e.dose) : ''}</span>`;
   return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
 }
@@ -180,7 +187,7 @@ function welle(t, l) {
 }
 function fluss(l) {
   const jetzt = Date.now(), ab = S.tage >= 9999 ? '' : Z.plus(heute(), -S.tage), p = mitZyklus() ? perioden() : {};
-  const sicht = l.filter(e => Z.tag(e.t) >= ab), je = {};
+  const sicht = mitPerioden(l.filter(e => Z.tag(e.t) >= ab), mitZyklus() ? dimJetzt : D.vorn, ab), je = {};
   for (const e of sicht) (je[Z.tag(e.t)] ||= []).push(e);
   for (const s of Z.starts(p)) for (const x of [s, p[s].ende]) if (x && x >= ab && x <= heute()) je[x] ||= [];
   const kr = Krank.zeiten(meta('krank')); for (const t of Krank.grenzen(meta('krank'))) if (t >= ab && t <= heute()) je[t] ||= [];
@@ -203,7 +210,7 @@ function fluss(l) {
     je[t].forEach((e, i) => {
       const min = i ? (new Date(e.t) - new Date(je[t][i - 1].t)) / 6e4 : 60;
       const ab = min < 20 ? 0 : min < 75 ? 1 : min < 200 ? 2 : min < 420 ? 3 : 4;
-      h += zeile(e, ab, erst); erst = false; hoch += S.seite && !D.ort(e, S.seite) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? 30 : e.kind === 'stimmung' ? 28 : 26) + [8, 14, 24, 38, 54][ab];
+      h += zeile(e, ab, erst); erst = false; hoch += S.seite && !D.ort(e, dimJetzt, istSupp) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? 30 : e.kind === 'stimmung' ? 28 : 26) + [8, 14, 24, 38, 54][ab];
     });
     if (s_.some(s => p[s].ende === t && s !== t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode endet`}</button>`);
     for (const x of kr) if (x.bis === t) krMarke(x, x.schub ? T`${E(nenne(x.name))}: Schub vorbei` : T`${E(nenne(x.name))} vorbei`);
@@ -341,12 +348,12 @@ function ausMitteilung() {
 const vollInnen = () => !db.voll() ? '' : `<p class="body">${T`Der Speicher dieses Browsers ist voll. Was du jetzt einträgst, geht verloren, sobald du Symptide schließt.`}</p><p class="cap">${T`Lade deine Daten herunter, oder speichere sie in den Einstellungen über Geräte hinweg.`}</p><div class="reihe"><button type="button" class="c" data-sichern>${T`Daten herunterladen`}</button><button type="button" class="c" data-konto>${T`Einstellungen`}</button></div>`;
 const zeigeVoll = () => { const v = $('#vollwarn'), h = vollInnen(); if (v && v.dataset.an !== String(!!h)) { v.dataset.an = String(!!h); v.innerHTML = h; v.hidden = !h; } };
 function zeitstrahl() {
-  if (!D.an(meta('seiten')).includes(S.seite)) S.seite = 0; // die Seite wurde gerade abgeschaltet
+  merkeDim();
   const l = log(), f = fluss(l), alt = $('#strahl'), rest = alt ? alt.scrollHeight - alt.scrollTop : null, unten = !alt || alt.scrollHeight - alt.scrollTop - alt.clientHeight < 40;
   // Älteres kommt oben dazu: Der Tag, der gerade zu sehen ist, bleibt an seiner Stelle
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
-  gezeichnet = S.seite; zacke = f.zacke;
+  const frisch = !alt || gezeichnet !== S.seite; gezeichnet = S.seite; zacke = f.zacke;
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
@@ -358,6 +365,9 @@ function zeitstrahl() {
   zeigeVoll();
   $('#fahrtein').hidden = !l.length;
   drehKopf();
+  // Die wahren Höhen einer neuen Seite kommen erst beim Zeichnen dazu. Wer unten bei Jetzt stand, bleibt darum noch ein paar Bilder lang dort,
+  // außer ein Sprung zu einem Tag (halte) kommt dazwischen
+  if (unten && frisch) { let n = 4; const nr = ++halteNr, tief = () => { const s = $('#strahl'); if (s && nr === halteNr && n--) { s.scrollTop = s.scrollHeight; requestAnimationFrame(tief); } }; tief(); }
   S.neu = null; if (rede) zeigeRede(); schau();
 }
 /* ---------- Drehen ---------- */
@@ -365,10 +375,10 @@ function zeitstrahl() {
 const KIPP = w => `perspective(max(900px,160vw)) rotateY(${w}deg)`, ruhig = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let dreht = false, drehZeit = 0;
 function drehKopf() {
-  const k = $('#dreh'), [l, r] = D.seiten[S.seite].map(x => T(x)), an = D.an(meta('seiten')); if (!k) return;
-  k.innerHTML = `<span>${l}</span><span class="pkt" aria-hidden="true">${an.length > 1 ? an.map(i => `<i${i === S.seite ? ' class="on"' : ''}></i>`).join('') : ''}</span><span>${r}</span>`;
+  const k = $('#dreh'), [l, r] = [dimJetzt.l, dimJetzt.r].map(x => T(D.bereiche[x][1])), an = D.an(meta('seiten')); if (!k) return;
+  k.innerHTML = `<span>${l}</span><span class="pkt" aria-hidden="true">${an.length > 1 ? an.map(x => `<i${x.id === S.seite ? ' class="on"' : ''}></i>`).join('') : ''}</span><span>${r}</span>`;
   k.disabled = an.length < 2;
-  k.setAttribute('aria-label', an.length < 2 ? `${l}, ${r}` : T`Seite ${an.indexOf(S.seite) + 1} von ${an.length}: ${l} und ${r}. Weiterdrehen`);
+  k.setAttribute('aria-label', an.length < 2 ? `${l}, ${r}` : T`Seite ${an.findIndex(x => x.id === S.seite) + 1} von ${an.length}: ${l} und ${r}. Weiterdrehen`);
 }
 // Beim Wechsel bleibt der Eintrag in der Mitte des Bildes an seiner Stelle, ganz unten bleibt unten
 function drehWechsel(r) {
@@ -1945,6 +1955,70 @@ function mondSeite(vorn) {
 }
 // Um Mitternacht rückt die offene Seite einen Tag weiter
 function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
+/* ---------- Dimensionen: welche Seiten die Timeline hat ---------- */
+// Q: die Seite, die gerade bearbeitet wird, als { id, l, r }. Ohne id ist sie neu
+let Q = null;
+const DIMBILD = { k: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20c.8-3.8 3.600-5.600 7.200-5.600s6.400 1.800 7.200 5.600"/>', g: '<path d="M3 12c2.500-6 5-6 7.500 0s5 6 10.500-1"/>', stimmung: '<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14.200c1.800 2.400 5.200 2.400 7 0M9.300 9.500v.6M14.700 9.500v.6"/>', per: I.tropfen };
+const dimBild = b => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${DIMBILD[b] || I[b]}</svg>`, dimPaar = x => `<span class="dpaar" aria-hidden="true">${dimBild(x.l)}<i></i>${dimBild(x.r)}</span>`;
+const dimName = x => T`${T(D.bereiche[x.l][1])} und ${T(D.bereiche[x.r][1])}`;
+function dimSeite(zurueck) {
+  Q = null; const l = D.dim(meta('seiten'));
+  oeffne(T`Dimensionen`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt links und rechts einen Bereich, alles andere bleibt als Punkt auf der Linie.`}</p>
+  <div class="dimliste"><div class="card dimz fest">${dimPaar(D.vorn)}<span class="name">${dimName(D.vorn)}<span class="cap">${T`Immer vorn, mit allem auf der Linie`}</span></span></div>
+  ${l.map(x => `<div class="card dimz ${x.an ? '' : 'aus'}" data-dz="${E(x.id)}"><button type="button" class="griffel" data-dimgriff aria-label="${T`${dimName(x)} verschieben, mit den Pfeiltasten hoch und runter`}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button><button type="button" class="dimauf" data-dimauf="${E(x.id)}" aria-label="${T`${dimName(x)} bearbeiten`}">${dimPaar(x)}<span class="name">${dimName(x)}</span></button><button type="button" class="schalter" role="switch" data-diman="${E(x.id)}" aria-checked="${x.an}" aria-label="${dimName(x)}"></button></div>`).join('')}
+  <button type="button" class="card dimz neue" data-dimauf="">${icon('plus')}<span class="name">${T`Eigene Seite`}</span></button></div>
+  <button type="button" class="link" data-dimvor${D.dimGeaendert(meta('seiten')) ? '' : ' hidden'}>${T`Vorschlag wiederherstellen`}</button>`, '', zurueck);
+}
+// Bearbeiten: oben, wie die Seite mit den letzten eigenen Einträgen aussieht, darunter die Wahl für links und rechts
+function dimForm() {
+  const rolle = blatt.querySelector('.dimvor') ? $('.binnen').scrollTop : 0; merkeDim();
+  const alle = mitPerioden(log(), mitZyklus() ? Q : D.vorn, Z.plus(heute(), -60)), nur = o => alle.filter(e => D.ort(e, Q, istSupp) === o).slice(-2), wahl = S.wahl; S.wahl = null;
+  const vor = [...nur('k'), ...nur('g')].sort((a, b) => a.t < b.t ? -1 : 1).map((e, i) => zeile(e, 0, !i, { ...Q, id: 'vorschau' }).replaceAll(' data-e=', ' data-v=')).join(''); S.wahl = wahl;
+  const teil = (s, titel) => `<section class="kat" role="group" aria-label="${titel}"><h3 class="lab">${titel}</h3><div class="reihe">${Object.keys(D.bereiche).filter(b => b !== 'per' || mitZyklus() || Q.l === b || Q.r === b).map(b => `<button type="button" class="c dimc${Q[s] === b ? ' on' : ''}" data-dimw="${s} ${b}" aria-pressed="${Q[s] === b}">${dimBild(b)}${T(D.bereiche[b][0])}</button>`).join('')}</div></section>`;
+  oeffne(Q.id ? T`Seite ändern` : T`Eigene Seite`, Q.id ? `<button type="button" class="link" data-dimweg>${T`Löschen`}</button>` : '', `<div class="dimvor" inert><div class="spalten lab"><span>${T(D.bereiche[Q.l][1])}</span><span></span><span>${T(D.bereiche[Q.r][1])}</span></div>${vor}</div>${teil('l', T`Links`)}${teil('r', T`Rechts`)}`,
+    `<button type="button" class="btn" data-dimok>${Q.id ? T`Speichern` : T`Hinzufügen`}</button>`, `<button type="button" class="rund zurueck" data-konto="seiten" aria-label="${T`Zurück`}">${icon('li')}</button>`);
+  $('.binnen').scrollTop = rolle;
+}
+// Eine neue Änderung nimmt ein altes „Rückgängig“ weg, sonst holte es den Stand davor über sie zurück
+const setzeDim = dim => { $('#toast').classList.remove('da'); db.ergaenze('meta/seiten', { dim }); if ($('#strahl')) zeitstrahl(); };
+// Die ganze Reihenfolge neu merken, damit sie auf jedem Gerät dieselbe ist
+const ordneDim = ids => setzeDim(Object.fromEntries(ids.map((id, nr) => [id, { nr }])));
+// Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
+const dimZurueck = alt => { setzeDim(D.dimLeer(meta('seiten'))); if (alt.dim) setzeDim(alt.dim); if (blatt.querySelector('.dimliste')) kontoBlatt('seiten'); };
+function dimKlick(d, k) {
+  if ('dimgriff' in d) return true;
+  const alt = meta('seiten'), l = D.dim(alt);
+  if ('dimauf' in d) { const x = l.find(x => x.id === d.dimauf); Q = x ? { id: x.id, l: x.l, r: x.r } : { id: '', l: 'essen', r: 'g' }; dimForm(); }
+  else if (d.diman) { const an = !l.find(x => x.id === d.diman)?.an; setzeDim({ [d.diman]: { an } }); k.setAttribute('aria-checked', an); k.closest('.dimz').classList.toggle('aus', !an); $('[data-dimvor]').hidden = false; }
+  else if (d.dimw) { const [s, b] = d.dimw.split(' '), a = s === 'l' ? 'r' : 'l'; if (Q[a] === b) Q[a] = Q[s]; Q[s] = b; dimForm(); blatt.querySelector(`[data-dimw="${d.dimw}"]`)?.focus({ preventScroll: true }); } // dieselbe Wahl auf beiden Seiten tauscht
+  else if ('dimok' in d) { const neu = !Q.id; setzeDim({ [Q.id || 'd' + neueId()]: { l: Q.l, r: Q.r, ...(neu && { an: true, nr: Math.max(-1, ...l.map(x => x.nr)) + 1 }) } }); kontoBlatt('seiten'); $('#titel').focus(); toast(neu ? T`Hinzugefügt` : T`Gespeichert`, T`Rückgängig`, () => dimZurueck(alt)); }
+  else if ('dimweg' in d) { setzeDim({ [Q.id]: D.vorschlag().some(x => x.id === Q.id) ? { weg: true } : null }); kontoBlatt('seiten'); $('#titel').focus(); toast(T`Gelöscht`, T`Rückgängig`, () => dimZurueck(alt)); }
+  else if ('dimvor' in d) { setzeDim(D.dimLeer(alt)); kontoBlatt('seiten'); $('#titel').focus(); toast(T`Wiederhergestellt`, T`Rückgängig`, () => dimZurueck(alt)); }
+  else return false;
+  return true;
+}
+// Am Griff ziehen: Die anderen Karten rücken beiseite, beim Loslassen gilt die neue Reihenfolge
+blatt.addEventListener('pointerdown', ev => {
+  const g = ev.target.closest('[data-dimgriff]'); if (!g || ev.button) return; ev.preventDefault();
+  const el = g.closest('.dimz'), alle = [...blatt.querySelectorAll('[data-dz]')], von = alle.indexOf(el), oben = alle.map(x => x.offsetTop), y0 = ev.clientY, roll = $('.binnen'), r0 = roll.scrollTop; let ziel = von;
+  g.focus({ preventScroll: true }); g.setPointerCapture(ev.pointerId); el.classList.add('zieht');
+  const zieh = e => {
+    const dy = Math.max(oben[0] - oben[von], Math.min(oben.at(-1) - oben[von], e.clientY - y0 + roll.scrollTop - r0)); el.style.transform = `translateY(${dy}px)`;
+    ziel = oben.reduce((n, y, i) => Math.abs(y - oben[von] - dy) < Math.abs(oben[n] - oben[von] - dy) ? i : n, von);
+    alle.forEach((x, i) => { if (x !== el) x.style.transform = i > von && i <= ziel ? `translateY(${oben[i - 1] - oben[i]}px)` : i < von && i >= ziel ? `translateY(${oben[i + 1] - oben[i]}px)` : ''; });
+  };
+  const ende = e => {
+    g.removeEventListener('pointermove', zieh); g.removeEventListener('pointerup', ende); g.removeEventListener('pointercancel', ende); if (!g.isConnected) return;
+    if (e.type === 'pointerup' && ziel !== von) { const ids = alle.map(x => x.dataset.dz); ids.splice(ziel, 0, ...ids.splice(von, 1)); ordneDim(ids); }
+    kontoBlatt('seiten');
+  };
+  g.addEventListener('pointermove', zieh); g.addEventListener('pointerup', ende); g.addEventListener('pointercancel', ende);
+});
+blatt.addEventListener('keydown', ev => {
+  const r = ev.target.closest('[data-dimgriff]') && { ArrowUp: -1, ArrowDown: 1 }[ev.key]; if (!r) return; ev.preventDefault();
+  const id = ev.target.closest('.dimz').dataset.dz, ids = D.dim(meta('seiten')).map(x => x.id), i = ids.indexOf(id); if (!ids[i + r]) return;
+  ids.splice(i + r, 0, ...ids.splice(i, 1)); ordneDim(ids); kontoBlatt('seiten'); blatt.querySelector(`[data-dz="${CSS.escape(id)}"] [data-dimgriff]`)?.focus();
+});
 // Verbundene Apps: je App eine Zeile im Profil, dahinter eine eigene Seite. Deren Name in kSeite ist die Kennung aus APPS.
 // an: Einträge kommen an. aus: ausgeschaltet. weg: getrennt, aber ältere Einträge sind noch ausgeblendet. null: nichts zu zeigen
 const syncStand = app => app !== 'unslip' || db.lokal() ? null : db.ich().unslip ? mitUnslip() ? 'an' : 'aus' : mitUnslip() ? null : 'weg';
@@ -1986,7 +2060,7 @@ function kontoBlatt(seite = '', direkt = false) {
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { fertig: async () => { S.will = 'neu'; zu(); await drin(); } });
   }
   if (seite === 'privat') return oeffne(T`Privatmodus`, '', `<p class="body">${T`Symptide öffnet sich dann nur noch mit Fingerabdruck, Gesicht oder der Bildschirmsperre dieses Geräts. Gesperrt wird beim Öffnen und nach einer Minute im Hintergrund.`}</p><p class="body">${T`Klappt das einmal nicht, musst du dich neu anmelden. Sieh vorher nach, dass du dafür einen Weg hast.`}</p>${block(ez('data-konto="zugang"', T`Anmeldung und Geräte`, '', 're'))}<p class="cap">${T`Das schützt vor fremden Blicken. Wer die Bildschirmsperre dieses Geräts kennt, kommt trotzdem hinein, und die Kopie der Einträge wird nicht zusätzlich verschlüsselt.`}</p>`, `<button type="button" class="btn" data-privatan>${T`Einschalten`}</button>`, zurueck);
-  if (seite === 'seiten') return oeffne(T`Seiten der Timeline`, '', `<p class="body">${T`Wische in der Timeline seitlich und sie dreht sich. Jede Seite zeigt einen Ausschnitt deiner Einträge. Was du hier abschaltest, steht weiter vorn auf der ersten Seite.`}</p>${block(D.seiten.slice(1).map(([l, r, k]) => schalter(`data-seite="${k}"`, T`${T(l)} und ${T(r)}`, meta('seiten')[k] !== false)).join(''))}`, '', zurueck);
+  if (seite === 'seiten') return dimSeite(zurueck);
   if (seite === 'auswahl') {
     const aus = meta('aus'), pos = $('.binnen .bubbles') ? $('.binnen').scrollTop : 0, teil = (titel, innen) => `<section class="kat"><h3 class="lab">${titel}</h3>${innen}</section>`;
     // In der Schwangerschaft fehlen hier die Beschwerden mit Warnhinweis, denn sie stehen dann immer zur Auswahl
@@ -2016,7 +2090,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -2047,7 +2121,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return heim(); rueckwaerts = true; if ($('[data-stufe]')) return stufe(); kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'vorlage' ? 'vorlagen' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return heim(); rueckwaerts = true; if ($('[data-stufe]')) return stufe(); kontoBlatt($('[data-dimok]') ? 'seiten' : kSeite === 'merk' ? 'erinnern' : kSeite === 'vorlage' ? 'vorlagen' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };
@@ -2067,6 +2141,7 @@ addEventListener('click', async ev => {
   else if ('dreh' in d) drehe(1);
   else if (k.id === 'runter') $('#strahl').scrollTo({ top: 1e9, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   else if (krankKlick(d));
+  else if (dimKlick(d, k));
   else if (d.wissen) wissenBlatt(d.wissen);
   else if ('neu' in d) neuerEintrag();
   else if ('fahrt' in d) drift();
@@ -2170,7 +2245,6 @@ addEventListener('click', async ev => {
   else if ('rueck' in d) { if (!d.rueck) R = null; rueckBlatt(d.rueck || 'woche'); if (d.rueck) $(`.rueck [data-rueck=${d.rueck}]`)?.focus({ preventScroll: true }); }
   else if (d.tipps) { db.ergaenze('meta/ki', { tipps: d.tipps === '1' }); R.stand = ''; R.tipps = null; if (d.tipps === '1' && !basis()) holeTipps(R.z); else { if (d.tipps !== '1') db.merkeTipps(null); zeigeTipps(); } }
   else if ('tippneu' in d) { const r = rueckDaten(); holeTipps([...r.zeilen, ...r.ausblick], true); }
-  else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
   else if (d.aus) { const an = meta('aus')[d.aus] === true; db.ergaenze('meta/aus', { [d.aus]: an ? null : true }); if (k.role === 'switch') k.setAttribute('aria-checked', an); else { k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); } }
   else if (d.eigneu) { kNeu = d.eigneu; kontoBlatt('auswahl'); $('[name=eigenneu]').focus(); }
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); kontoBlatt(syncStand('unslip') ? 'unslip' : ''); ($('[data-unslip]') || $('#titel')).focus(); }
