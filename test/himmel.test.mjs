@@ -1,0 +1,32 @@
+// Was am Himmel mitläuft: Zyklus, Mondphasen, Jahreszeit, Stimmung oder nichts
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+process.env.TZ = 'Europe/Berlin';
+for (const f of ['zyklus', 'daten', 'start', 'mond', 'himmel']) await import(`../public/${f}.js`);
+const H = globalThis.Himmel, D = globalThis.DATEN, lies = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
+const hell = h => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const jahr = Array.from({ length: 366 }, (_, i) => globalThis.Zyklus.plus('2028-01-01', i));
+
+test('Ohne Wahl bleibt alles wie bisher, Unbekanntes und ein ausgeschalteter Zyklus stören nicht', () => {
+  assert.deepEqual([H.art(undefined, true), H.art(undefined, false), H.art('wetter', true), H.art('zyklus', false), H.art('mond', true), H.art('mond', false)], ['zyklus', 'ruhig', 'zyklus', 'ruhig', 'mond', 'mond']);
+  assert.equal(H.tag('zyklus', '2028-01-01'), null); assert.deepEqual(H.tag('ruhig', '2028-01-01').f, D.phasen.l.slice(0, 2));
+});
+test('Die Jahreszeit wechselt mit dem Monat, ihre Farbe fließt ohne Sprung, auch über Silvester', () => {
+  assert.deepEqual(['2028-02-29', '2028-03-01', '2028-06-01', '2028-09-01', '2028-12-01', '2028-01-01'].map(t => H.tag('jahr', t).wort), ['Winter', 'Frühling', 'Sommer', 'Herbst', 'Winter', 'Winter']);
+  const f = ['2027-12-31', ...jahr].map(t => H.tag('jahr', t).f[1]);
+  for (let i = 1; i < f.length; i++) for (const j of [1, 3, 5]) assert.ok(Math.abs(parseInt(f[i].slice(j, j + 2), 16) - parseInt(f[i - 1].slice(j, j + 2), 16)) <= 4, jahr[i - 1]);
+});
+test('Mondphase: bei Vollmond heller als bei Neumond, das Wort passt dazu', () => {
+  const l = jahr.map(t => H.tag('mond', t)), voll = l.find(x => x.wort === 'Vollmond'), neu = l.find(x => x.wort === 'Neumond');
+  assert.ok(hell(voll.f[0]) > hell(neu.f[0]) && hell(voll.f[1]) > hell(neu.f[1]));
+});
+test('Stimmung nimmt die Farben der fünf Stufen, ohne Stimmung bleibt es neutral', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => H.tag('stimmung', '2028-01-01', n).f[1]), D.stimmen.map(x => x[1])); assert.equal(H.tag('stimmung', '2028-01-01', undefined).wort, 'Stimmung offen');
+});
+test('Schrift bleibt überall lesbar: Weiß und Akzent heben sich mindestens 7 zu 1 vom Grund ab', () => {
+  for (const x of [...jahr.flatMap(t => [H.tag('mond', t), H.tag('jahr', t)]), ...[1, 2, 3, 4, 5, 0].map(n => H.tag('stimmung', '2028-01-01', n)), H.tag('ruhig', '2028-01-01')]) for (const v of ['#ffffff', x.f[1]]) assert.ok((hell(v) + .05) / (hell(x.f[0]) + .05) >= 7, x.f.join(' '));
+});
+test('Die Wahl gilt in Timeline, Kalender und Drift und wird nur als Einstellung gespeichert. Kein Dienst wird gefragt', () => {
+  const app = lies('app.js');
+  assert.match(app, /const grund = .*mitlauf\(t, art\)\?\.f \|\| zyklusGrund\(t, p\);/); assert.match(app, /farben: \(t, tl\) => \{ const f = grund\(t\)/); assert.match(app, /db\.ergaenze\('meta\/start', \{ himmel: ev\.target\.value \}\)/);
+  assert.doesNotMatch(lies('himmel.js'), /fetch|https?:|geolocation/); assert.match(lies('sw.js'), /'\/himmel\.js'/); assert.match(lies('index.html'), /src="\/himmel\.js"/);
+});
