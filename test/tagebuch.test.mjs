@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import '../public/tagebuch.js';
+import * as Aktiv from '../src/aktiv.js';
+const { Tagebuch: B } = globalThis, js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const TEXT = 'Ich war im Gym und dann hatte ich Kopfschmerzen. Schöner Tag.', GYM = [11, 14], KOPF = [34, 47];
+const gym = { kind: 'aktiv', name: 'Gym', stelle: GYM }, kopf = { kind: 'symptom', side: 'k', name: 'Kopfschmerzen', level: 2, stelle: KOPF }, an = (t, l) => l.map(x => x.stelle && t.slice(...x.stelle));
+
+test('Zerlegen: Text und Stellen ergeben wieder den ganzen Text, Überlappendes wird eine Stelle, Ungültiges fällt weg', () => {
+  const l = B.stuecke(TEXT, [{ von: 34, bis: 47, id: 'b' }, { von: 11, bis: 14, id: 'a' }, { von: 40, bis: 48, id: 'c' }, { von: 60, bis: 99, id: 'd' }, { von: 5, bis: 5, id: 'e' }]);
+  assert.equal(l.map(x => x.text).join(''), TEXT); assert.deepEqual(l.filter(x => x.ids).map(x => [x.text, x.ids]), [['Gym', ['a']], ['Kopfschmerzen.', ['b', 'c']]]);
+  assert.deepEqual(B.stuecke('', []), []);
+});
+test('Text ändern: Stellen wandern mit, nur berührte verlieren ihre Stelle', () => {
+  const geh = neu => { const { da, weg } = B.mitziehen(TEXT, neu, [gym, kopf]); return [an(neu, da), weg.length]; };
+  assert.deepEqual(geh('Gestern: ' + TEXT), [['Gym', 'Kopfschmerzen'], 0]); assert.deepEqual(geh(TEXT + ' Danach müde.'), [['Gym', 'Kopfschmerzen'], 0]);
+  assert.deepEqual(geh(TEXT.replace('dann', 'danach')), [['Gym', 'Kopfschmerzen'], 0]);
+  assert.deepEqual(geh(TEXT.replace('Kopfschmerzen', 'Ruhe')), [['Gym'], 1]); assert.deepEqual(geh(TEXT.replace('Gym', 'Gymnasium')), [['Kopfschmerzen'], 1], 'aus dem Wort wurde ein anderes');
+  assert.deepEqual(geh(''), [[], 2]);
+});
+test('Neu gelesen: Eingestelltes bleibt, Neues kommt nur aus dem geänderten Teil, Gespeichertes verschwindet nie', () => {
+  const l = [gym, { ...kopf, level: 3 }], neu = TEXT + ' Müde.', muede = { kind: 'symptom', side: 'k', name: 'Müdigkeit', level: 2, stelle: [TEXT.length + 1, TEXT.length + 5] };
+  let r = B.abgleich(TEXT, neu, l, [gym, kopf, muede]); assert.deepEqual(r.map(x => [x.name, x.level]), [['Gym', undefined], ['Kopfschmerzen', 3], ['Müdigkeit', 2]]);
+  r = B.abgleich(TEXT, neu, [kopf], [gym, kopf, muede]); assert.deepEqual(r.map(x => x.name), ['Kopfschmerzen', 'Müdigkeit'], 'Weggenommenes kommt nicht zurück');
+  const ohne = TEXT.replace('Kopfschmerzen', 'Ruhe'); assert.deepEqual(B.abgleich(TEXT, ohne, l, []).map(x => x.name), ['Gym']);
+  r = B.abgleich(TEXT, ohne, [gym, { ...kopf, id: 'x' }], []); assert.deepEqual(r.map(x => [x.name, x.stelle]), [['Kopfschmerzen', undefined], ['Gym', GYM]], 'der Eintrag steht dann ohne Stelle da');
+  assert.equal(B.abgleich(TEXT, TEXT, [gym], [gym, kopf]).length, 2, 'derselbe Text, mit KI nochmal gelesen');
+});
+test('Speichern: Die Stelle steht nur beim Tagebuch, der Eintrag ist ein gewöhnlicher', () => {
+  const { eintraege, marken } = B.teile([gym, { ...kopf, stelle: undefined }, kopf], ['a', 'b', 'c']);
+  assert.ok(eintraege.every(x => !('stelle' in x))); assert.deepEqual(marken, [{ von: 11, bis: 14, id: 'a' }, { von: 34, bis: 47, id: 'c' }]);
+  const n = { id: 'n', kind: 'notiz', note: TEXT, marken }; assert.ok(B.ist(n)); assert.ok(!B.ist({ kind: 'notiz', note: 'x' })); assert.equal(B.woher([n, { id: 'a' }]).get('a'), n); assert.equal(B.woher([n]).get('b'), undefined);
+  assert.deepEqual(B.satz(TEXT, marken[1]), ['Ich war im Gym und dann hatte ich ', 'Kopfschmerzen', '']);
+});
+test('Ein Stichwort ist noch kein Tagebuch, ein erzählter Satz schon', () => {
+  assert.ok(B.erzaehlt(TEXT, [gym, kopf])); assert.ok(!B.erzaehlt('leichte Kopfschmerzen', [{ stelle: [0, 21] }])); assert.ok(!B.erzaehlt('Kopfschmerzen seit 14 Uhr', [{ stelle: [0, 13] }]));
+});
+const W = [['Kopfschmerzen', { kind: 'symptom', side: 'k', name: 'Kopfschmerzen' }], ['Headache', { kind: 'symptom', side: 'k', name: 'Kopfschmerzen' }], ['Wut', { kind: 'symptom', side: 'g', name: 'Wut' }], ['Gym', { kind: 'aktiv', name: 'Gym' }]];
+const f = (t, s) => B.finde(t, W, s).map(x => [t.slice(...x.stelle), ...(x.level ? [x.level] : []), ...(x.wann ? [x.wann] : [])]);
+test('Ohne KI: bekannte Wörter mit Stärke und Zeit, Verneintes und Teile anderer Wörter nicht', () => {
+  assert.deepEqual(f('Ich war gestern abend im Gym und dann hatte ich starke Kopfschmerzen.'), [['Gym', 'gestern abend'], ['starke Kopfschmerzen', 3, 'gestern abend']]);
+  assert.deepEqual(f('Um 14 Uhr leichte Kopfschmerzen'), [['leichte Kopfschmerzen', 1, 'Um 14 Uhr']]); assert.deepEqual(f('Kopfschmerzen'), [['Kopfschmerzen', 2]]);
+  for (const t of ['Keine Kopfschmerzen', 'Kopfschmerzen hatte ich nicht', 'ohne Kopfschmerzen', 'Morgen will ich ins Gym', 'Das Gymnasium', 'wütend und gewutet']) assert.deepEqual(f(t), [], t);
+  assert.deepEqual(f('Keine Lust, aber Kopfschmerzen'), [['Kopfschmerzen', 2]]);
+});
+test('Ohne KI auf Englisch', () => {
+  assert.deepEqual(f('I had a severe headache last night.', 'en'), [['severe headache', 3, 'last night']]); assert.deepEqual(f('No headache today', 'en'), []); assert.deepEqual(f("I didn't have a headache", 'en'), []);
+});
+test('Marken: Text und Namen landen maskiert im HTML, gestrichelt nur, was noch nicht eingetragen ist', () => {
+  const E = s => String(s).replace(/</g, '&lt;'), T = (s, ...w) => s.reduce((a, x, i) => a + w[i - 1] + x), m = new Function('Tagebuch', 'E', 'T', 'wort', 'markBild', 'markFarbe', js.match(/function markiert\([\s\S]*?\n\}/)[0] + 'return markiert;')(B, E, T, e => e.name, () => '', () => 'k');
+  const t = '<b>Gym</b> war gut', h = m(t, [{ von: 3, bis: 6, id: 'a' }, { von: 11, bis: 14, id: 'weg' }], id => id === 'a' ? { name: '<i>' } : null, { worte: true, vor: () => true });
+  assert.doesNotMatch(h, /<b>|<i>/); assert.match(h, /class="mk vor" role="button" tabindex="0" data-mk="a"/); assert.match(h, /data-w="11">war</, 'ein gelöschter Eintrag lässt nur den Text stehen');
+  assert.doesNotMatch(m(t, [{ von: 3, bis: 6, id: 'a' }], () => ({ name: 'Gym' })), /vor"|data-w/);
+});
+test('Aktivität erkennt der Server auch nach „gestern abend“', () => {
+  const g = t => Aktiv.de.finde(` ${t} `).map(x => [x.name, x.wann]); assert.deepEqual(g('ich war gestern abend im gym'), [['Gym', 'gestern abend']]); assert.deepEqual(g('gestern abend war er im gym'), []);
+  assert.deepEqual(Aktiv.en.finde(' i was yesterday evening at the gym ').map(x => x.name), ['Gym']);
+});

@@ -184,6 +184,15 @@ test('Frei getippt: Stichworte und Tippfehler, auch wenn das Modell im Zitat ric
   mistral(env, () => 'Nudeln\nTomatensoße\nReis'); assert.deepEqual((await ruf('POST /mahlzeit', { text: 'Nduelm mit Tomatensosse' }, { s })).o.teile, ['Tomatensoße']);
   mistral(env, () => 'Nudeln\nReis'); assert.deepEqual((await ruf('POST /mahlzeit', { text: 'heute Nudlen' }, { s })).o.teile, ['Nudeln']);
 });
+test('Erzähltes: Auf Wunsch steht dabei, wo im geschickten Text ein Fund steht, sonst bekommt die App nichts Neues', async () => {
+  const s = await rein('zweite'), frei = async (text, antwort, sprache = 'de', mehr = { stellen: true }) => { mistral(env, () => antwort); return (await ruf('POST /frei', { text, sprache, aktiv: true, ...mehr }, { s })).o.eintraege; };
+  const orte = async (text, ...x) => (await frei(text, ...x)).map(e => text.slice(...e.stelle));
+  const text = 'Ich war im Gym,  und dann:\nstarke Kopfschmerzen!', antwort = 'Körper | Kopfschmerzen | stark | - | starke kopfschmerzen';
+  assert.deepEqual(await orte(text, antwort), ['Gym', 'starke Kopfschmerzen']); assert.ok((await frei(text, antwort, 'de', {})).every(x => !('stelle' in x)));
+  // Diese Uhrzeiten schreibt der Server vor dem Lesen um, die Stelle gilt trotzdem im Text der Person
+  assert.deepEqual(await orte('Um 9.30 Uhr Kopfschmerzen', 'Körper | Kopfschmerzen | - | um 9:30 uhr | kopfschmerzen'), ['Kopfschmerzen']);
+  assert.deepEqual(await orte('At 8 p.m. a headache', 'Body | Headache | - | at 8 pm | headache', 'en'), ['headache']);
+});
 test('Frei erzählt: Was in keinen Eintrag passt, kommt wörtlich als Rest zurück', async () => {
   const s = await rein('zweite'), rest = async (text, antwort, sprache = 'de') => { mistral(env, () => antwort); return (await ruf('POST /frei', { text, sprache }, { s })).o.rest; };
   await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, { s });

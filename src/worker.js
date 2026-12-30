@@ -311,8 +311,19 @@ function haengeAn(l, da, { versatz, jetzt }) {
     ende = Math.max(ende, x.ende);
   }
 }
+// Wo eine Zeile im geschickten Text steht, als [von, bis], damit die App sie markieren kann. Füllwörter am Rand fallen weg, Worte zur Stärke bleiben.
+// pos und ende zählen im geglätteten Text, der dieselben Wörter in derselben Reihenfolge hat
+function stelleIm(roh, text, pos, ende, { fuell, stark }) {
+  if (!(pos >= 0)) return null;
+  let p = 1; const w = [...text.matchAll(/[\p{L}\p{N}:]+/gu)].map(m => { const a = p; p += m[0].toLowerCase().length + 1; return { wort: m[0].toLowerCase(), von: m.index, bis: m.index + m[0].length, a, e: p - 1 }; }).filter(x => x.a < ende && x.e > pos);
+  const leer = x => fuell.test(x.wort) && !stark.some(r => r.test(` ${x.wort} `)), voll = w.filter(x => !leer(x)), l = voll.length ? w.slice(w.indexOf(voll[0]), w.indexOf(voll.at(-1)) + 1) : w; if (!l.length) return null;
+  // „9.30 Uhr“ und „8 p.m.“ hat P.vorher umgeschrieben. Danach ist alles verschoben, darum dort nach denselben Worten suchen
+  let von = l[0].von; const wort = text.slice(von, l.at(-1).bis);
+  if (roh !== text) { const orte = [...Array(roh.length).keys()].filter(i => roh.startsWith(wort, i)); if (!orte.length) return null; von = orte.reduce((a, b) => Math.abs(b - von) < Math.abs(a - von) ? b : a); }
+  return [von, von + wort.length];
+}
 // mitAktiv: Kennt die App schon Aktivitäten? Eine ältere Fassung im Speicher des Geräts könnte sie nicht anzeigen, dort bleiben sie im Rest für die Notiz
-function pruefeFrei(antwort, text, P, mitAktiv) {
+function pruefeFrei(antwort, text, P, mitAktiv, roh) {
   const { mitTag } = P, da = glatt(text), l = [], uhren = [], schon = new Set(), sex = sexStellen(da, P.sex), leer = x => !x || x === '-';
   const belegt = belegtIn(da), woerter = da.trim().split(' ');
   // Die Stelle im Text zu einem Zitat, auch wenn das Modell darin Tippfehler verbessert hat. Leer, wenn es sie nicht gibt
@@ -393,12 +404,12 @@ function pruefeFrei(antwort, text, P, mitAktiv) {
   if (!l.length) console.log('Erzählen ohne Ergebnis, Zeilen vom Modell:', String(antwort || '').split('\n').filter(z => z.includes('|')).length);
   l.sort((x, y) => (x.pos ?? 1e4) - (y.pos ?? 1e4)); haengeAn(l.filter(x => x.pos >= 0), da, P);
   const passt = l.slice(0, 20);
-  return { eintraege: passt.map(({ pos, ende, belegt, ...x }) => x), rest: restVon(text, da, passt, uhren, P) };
+  return { eintraege: passt.map(({ pos, ende, belegt, ...x }) => { const stelle = roh !== undefined && stelleIm(roh, text, pos, ende, P); return { ...x, ...(stelle && { stelle }) }; }), rest: restVon(text, da, passt, uhren, P) };
 }
-async function verstehe(key, roh, P, mitAktiv) {
+async function verstehe(key, roh, P, mitAktiv, mitStellen) {
   const text = P.vorher(roh);
   const messages = [{ role: 'system', content: P.regel }, ...P.beispiele.flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]), { role: 'user', content: text.replace(/\s+/g, ' ') }];
-  return pruefeFrei(await frage(key, messages, 0, 700), text, P, mitAktiv);
+  return pruefeFrei(await frage(key, messages, 0, 700), text, P, mitAktiv, mitStellen ? roh : undefined);
 }
 
 // Aufnahme in Text, direkt bei Mistral über den EU-Zugang. Mitgeschickt werden nur typische Wörter und ein fester Beispielsatz, nie eigene Einträge
@@ -558,7 +569,7 @@ async function api(req, env) {
       // Hier können Beschwerden und Medikamente drinstehen, darum nur nach eigenem Einschalten
       if (!await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/ki' AND json_extract(data,'$.frei')=1").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      return frageKi(env, ich, 'ausfuellen', () => verstehe(env.MISTRAL_KEY, text, en ? EN.FREI : FREI, body.aktiv === true), o => !o.eintraege.length);
+      return frageKi(env, ich, 'ausfuellen', () => verstehe(env.MISTRAL_KEY, text, en ? EN.FREI : FREI, body.aktiv === true, body.stellen === true), o => !o.eintraege.length);
     }
     case 'POST /empfehlungen': {
       const z = body.zeilen;

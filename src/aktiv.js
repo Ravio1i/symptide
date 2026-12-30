@@ -7,7 +7,7 @@ const DE = {
     ['Spaziergang', 'spaziergang|spazieren'], ['Radfahren', 'radfahren|fahrradfahren|radtour'], ['Schwimmen', 'schwimmen'], ['Sport', 'sport|training']],
   war: [['Meditation', 'meditiert'], ['Laufen', 'gejoggt'], ['Spaziergang', 'spaziert|spazieren gegangen'], ['Radfahren', 'rad gefahren|fahrrad gefahren|geradelt'], ['Schwimmen', 'geschwommen'], ['Sport', 'trainiert']],
   // Vor dem Wort und danach, was sagt, dass es stattfand
-  vor: /(?:^| )(?:war|waren|bin|ging|hab|habe|haben|hatte|gemacht) (?:(?:ich|wir|heute|gestern|vorhin|morgens|abends|im|beim|zum|ein|eine|einen|kurz|noch|eben|etwas|lange?) )*$/, nach: /^ (?:gemacht|gewesen|gegangen|gehabt)(?= |$)/,
+  vor: /(?:^| )(?:war|waren|bin|ging|hab|habe|haben|hatte|gemacht) (?:(?:ich|wir|heute|gestern|vorhin|morgens|abends|(?<=(?:gestern|heute) )(?:früh|morgen|vormittag|mittag|nachmittag|abend|nacht)|im|beim|zum|ein|eine|einen|kurz|noch|eben|etwas|lange?) )*$/, nach: /^ (?:gemacht|gewesen|gegangen|gehabt)(?= |$)/,
   // nein gilt vor dem Wort, danach zählen nur neinNach: "Gym ohne Kopfschmerzen" war trotzdem Gym. andere: Es geht um jemand anderen, "mit meiner Freundin" aber nicht
   anders: /(?!)/,
   neinNach: / (?:nicht|will|wollte|muss|müsste|möchte|werde|sollte|geplant|ausgefallen|abgesagt|morgen)(?= )/u, andere: / (?:er|sie|hat|(?:mein|meine|unser|unsere|ihr|ihre|sein|seine) (?:freund|freundin|mann|frau|partner|partnerin|schwester|bruder|mutter|mama|vater|papa|sohn|tochter|kind|kinder|kollege|kollegin|chef|chefin|oma|opa|nachbar|nachbarin))(?= )/, liste: / (?:und|oder|noch|auch|zum|zur|ins|im|beim|dann) /g,
@@ -21,7 +21,7 @@ const EN = {
   worte: [['Gym', 'gym|workout|weight training|strength training'], ['Cardio', 'cardio'], ['Yoga', 'yoga'], ['Meditation', 'meditation|meditating'], ['Laufen', 'running|jogging|run|jog'], ['Spaziergang', 'walk|walking'],
     ['Radfahren', 'cycling|bike ride|biking'], ['Schwimmen', 'swimming|swim'], ['Sport', 'exercise|sports?|training']],
   war: [['Meditation', 'meditated'], ['Laufen', 'jogged'], ['Radfahren', 'cycled'], ['Schwimmen', 'swam'], ['Sport', 'exercised|worked out']],
-  vor: /(?:^| )(?:was|went|did|had|have|been|done|finished) (?:(?:i|we|to|at|in|on|for|the|a|an|my|some|today|yesterday|just|long|short|quick) )*$/, nach: /^ (?:done|session)(?= |$)/,
+  vor: /(?:^| )(?:was|went|did|had|have|been|done|finished) (?:(?:i|we|to|at|in|on|for|the|a|an|my|some|today|yesterday|(?<=(?:yesterday|this) )(?:morning|afternoon|evening)|this(?= (?:morning|afternoon|evening) )|just|long|short|quick) )*$/, nach: /^ (?:done|session)(?= |$)/,
   // Was kein Sport ist: eine laufende Nase, Fieber, sich verspäten. | steht für das Wort selbst
   anders: / (?:nose|eyes?) (?:(?:still|just|always|constantly) )?(?:was|were|is|are|been|kept|keeps|started|starts) (?:(?:still|just|always|constantly) )?\||\| (?:nose|late|out|low|errands|an? (?:\S+ )?(?:fever|temperature))(?= |$)/,
   neinNach: / (?:not|will|want|should|must|planned|cancelled|canceled|skipped|tomorrow)(?= )/, andere: / (?:he|she|they|has|(?<! with )(?:my|our|his|her|their) (?:friend|friends|boyfriend|girlfriend|husband|wife|partner|sister|brother|mother|mum|mom|father|dad|son|daughter|kid|kids|child|children|colleague|boss|neighbour|neighbor))(?= )/, liste: / (?:and|or|then|also|to|the|at|in|for) /g,

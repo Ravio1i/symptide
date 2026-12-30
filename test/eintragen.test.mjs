@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import '../public/tagebuch.js';
 for (const f of ['zyklus', 'sprache', 'englisch', 'daten', 'bristol', 'gesagt', 'rueckblick', 'muster']) await import(`../public/${f}.js`);
 const { DATEN: D } = globalThis;
 const da = [...D.koerper.map(n => 'k' + n), ...D.gefuehl.map(n => 'g' + n), 'kNackenweh'];
