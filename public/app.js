@@ -471,10 +471,9 @@ function springe(t) {
 
 /* ---------- Drift: Fahrt durch die Vergangenheit, gezeichnet in fahrt.js ---------- */
 function drift() {
-  merkeDim(); const seiten = D.an(meta('seiten')), p = mitZyklus() ? perioden() : {}, marken = {}; let l = log(); if (!l.some(e => new Date(e.t) <= Date.now())) return;
-  // Periodentage fahren nur mit, wenn eine Seite sie zeigt. Sie haben keine Uhrzeit, nur ihren Tag
+  merkeDim(); const seiten = D.an(meta('seiten')), p = mitZyklus() ? perioden() : {}, marken = {}; let l = log().filter(e => new Date(e.t) <= Date.now()); if (!l.length) return;
+  // Periodentage fahren nur mit, wenn eine Seite sie zeigt. Sie haben keine Uhrzeit, nur ihren Tag, und zählen darum auch morgens um sechs schon für heute
   if (mitZyklus() && seiten.some(x => x.l === 'per' || x.r === 'per')) l = [...l, ...D.perTage(p, '', heute()).map(e => ({ ...e, name: T`Periode`, dose: T`Tag ${e.nr}` }))].sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
-  l = l.filter(e => new Date(e.t) <= Date.now());
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
   if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({

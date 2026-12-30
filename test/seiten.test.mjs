@@ -84,3 +84,7 @@ test('Pfeiltasten drehen in beide Richtungen, Tastenkürzel des Browsers bleiben
   // Alt und Pfeil links ist im Browser „Zurück“, gehaltene Tasten drehen nur einmal
   for (const k of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey', 'repeat']) assert.equal(D.pfeil({ key: 'ArrowLeft', [k]: true }), 0, k);
 });
+test('Drift: Der Periodentag von heute steht auch vor sieben Uhr da, spätere Einträge nicht', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), d = app.slice(app.indexOf('function drift()'), app.indexOf('Fahrt.auf('));
+  assert.match(d, /let l = log\(\)\.filter\(e => new Date\(e\.t\) <= Date\.now\(\)\)/); assert.ok(d.indexOf('Date.now()') < d.indexOf('D.perTage') && d.lastIndexOf('Date.now()') < d.indexOf('D.perTage'), 'nach dem Mischen wird nicht mehr nach der Uhrzeit gefiltert');
+});
