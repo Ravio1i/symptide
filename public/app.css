@@ -216,6 +216,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .plus.ruft{animation:pulse 2.4s ease-out infinite}
 .plus:active{transform:scale(.92)}
 .tasten{position:relative}
+.spruch{order:-1;max-width:min(330px,calc(100vw - 48px));margin:0;text-align:center;font-size:var(--t3)}
 .mahn{width:min(330px,calc(100vw - 48px));padding:11px 10px 12px;display:flex;flex-direction:column;gap:10px;background:color-mix(in srgb,var(--bg) 88%,var(--hell))}
 .mkopf{display:flex;align-items:center;gap:4px;margin:-5px -2px -4px 0}.mauf{flex:1;border:0;background:none;color:inherit;padding:0;cursor:pointer;min-width:0;min-height:44px;display:flex;align-items:center;gap:4px;text-align:left}.mauf .i{flex:none;width:16px;height:16px;color:var(--mute)}
 .mahn b{padding:0 3px;font-size:var(--t3);line-height:1.35;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}

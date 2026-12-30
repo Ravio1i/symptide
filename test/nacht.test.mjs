@@ -47,6 +47,16 @@ test('Nachtmodus: Umschalten tauscht nur Farben und lässt nach dem Ausschalten 
   }
   N.setze(''); assert.deepEqual(heute(), tag); assert.equal(nf('#ffffff'), '#ffffff');
 });
+test('Nachtmodus: Nach dem Ausschalten sind Variablen und Merkmal weg, und die Mitteilung kommt erst, wenn alles getauscht ist', t => {
+  const vars = new Map(), wurzel = { dataset: {}, style: { setProperty: (k, v) => vars.set(k, v), removeProperty: k => vars.delete(k) } }, gesehen = [];
+  const alt = { document: globalThis.document, dispatchEvent: globalThis.dispatchEvent };
+  t.after(() => { N.setze(''); for (const k in alt) if (alt[k] === undefined) delete globalThis[k]; else globalThis[k] = alt[k]; });
+  globalThis.document = { documentElement: wurzel };
+  globalThis.dispatchEvent = e => gesehen.push([e.type, N.stufe(), wurzel.dataset.nacht, vars.size, nf('#ffffff')]);
+  N.setze('kerze'); assert.equal(vars.get('--hell'), N.FARBEN.kerze.hell); N.setze('');
+  assert.equal(vars.size, 0); assert.ok(!('nacht' in wurzel.dataset));
+  assert.deepEqual(gesehen, [['nachtwechsel', 'kerze', 'kerze', 16, N.FARBEN.kerze.hell], ['nachtwechsel', '', undefined, 0, '#ffffff']]);
+});
 test('Nachtmodus: Weiß und die Farben der Phasen und Stimmungen stehen in app.css nur als Variable, sonst leuchten sie nachts', () => {
   const druck = css.slice(css.indexOf('@media print{'), css.indexOf('#druck .termin .tfuss')), rest = css.replace(druck, '').replace(/:root\{--hell:[^}]*\}/, '');
   assert.ok(druck.length > 100); assert.deepEqual(rest.match(/#fff\b|#ffffff\b|rgba\(255,255,255[^)]*\)|:white\b/gi) || [], []);

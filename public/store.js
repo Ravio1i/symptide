@@ -6,7 +6,7 @@ window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
   const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', TIPPS = 'tide-tipps', KAUFMAIL = 'tide-kaufmail', RAEUMEN = 2, hoerer = new Set();
   // Reine Einstellungen. Alles andere hat jemand eingetragen, auch was hier noch niemand kennt: So geht beim Vergessen einer neuen Art nichts verloren
-  const EINSTELLUNG = new Set(['sprache', 'ki', 'start', 'nacht', 'seiten', 'aus', 'unslip', 'zyklus'].map(k => 'meta/' + k));
+  const EINSTELLUNG = new Set(['sprache', 'ki', 'start', 'nacht', 'seiten', 'aus', 'unslip', 'zyklus', 'tipps'].map(k => 'meta/' + k));
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };

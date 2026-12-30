@@ -9,7 +9,7 @@ globalThis.ENGLISCH = {
     'Übelkeit': 'Nausea', 'Kopfschmerzen': 'Headache', 'Krämpfe': 'Cramps', 'Müdigkeit': 'Tiredness', 'Schwindel': 'Dizziness', 'Blähbauch': 'Bloating', 'Rückenschmerzen': 'Back pain', 'Heißhunger': 'Cravings',
     'Wut': 'Anger', 'Gereizt': 'Irritable', 'Traurig': 'Sad', 'Ängstlich': 'Anxious', 'Unruhig': 'Restless', 'Überfordert': 'Overwhelmed', 'Antriebslos': 'Unmotivated', 'Gut gelaunt': 'Cheerful',
     'Blutung': 'Bleeding', 'Weniger Kindsbewegungen': 'Baby moving less', 'Wassereinlagerungen': 'Swelling', 'Juckreiz': 'Itching', 'Fieber': 'Fever', 'Sodbrennen': 'Heartburn', 'Brustspannen': 'Breast tenderness', 'Wadenkrämpfe': 'Calf cramps',
-    'Zyklusphasen': 'Cycle phases', 'Verdauung': 'Digestion', 'Schwangerschaft': 'Pregnancy', 'Warnzeichen in der Schwangerschaft': 'Warning signs in pregnancy', 'Wann zum Arzt': 'When to see a doctor',
+    'Zyklusphasen': 'Cycle phases', 'Verdauung': 'Digestion', 'Genug trinken': 'Drinking enough', 'Tageslicht': 'Daylight', 'Schwangerschaft': 'Pregnancy', 'Warnzeichen in der Schwangerschaft': 'Warning signs in pregnancy', 'Wann zum Arzt': 'When to see a doctor',
   },
   texte: {
     // Supplements
@@ -253,6 +253,14 @@ globalThis.ENGLISCH = {
     'Dieses Gerät hat keine Bildschirmsperre, die der Browser nutzen kann.': 'This device has no screen lock the browser can use.', 'Dieses Gerät hat schon einen Passkey': 'This device already has a passkey',
     'Passkey eingerichtet': 'Passkey set up', 'Nicht eingerichtet. Deine anderen Wege gehen weiterhin.': 'Not set up. Your other ways still work.', 'Diesen Passkey kenne ich nicht. Nimm einen anderen Weg.': 'I do not know this passkey. Use another way.', 'Das hat nicht geklappt.': 'That did not work.',
     'Andere Geräte abmelden?': 'Sign out other devices?', 'Du musst dich dort neu anmelden. Auch alle Passkeys werden entfernt.': 'You will have to sign in again there. All passkeys are removed too.', 'Andere Geräte sind abgemeldet': 'Other devices are signed out', 'Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen.': 'All entries go, here and on the server. This cannot be undone.', 'Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen.': 'All entries on this device go. This cannot be undone.', 'Der Speicher dieses Browsers ist voll. Was du jetzt einträgst, geht verloren, sobald du Symptide schließt.': 'The storage of this browser is full. What you enter now will be lost when you close Symptide.', 'Lade deine Daten herunter, oder speichere sie in den Einstellungen über Geräte hinweg.': 'Download your data, or save it across devices in the settings.', 'Alles gelöscht': 'Everything deleted', 'Es gibt Einträge, die noch auf Netz warten.': 'There are entries still waiting for a connection.',
+    // Tipps, Vorschläge für Erinnerungen und Sprüche (tipps.js)
+    'Tipp': 'Tip', 'Vorschläge': 'Suggestions', 'Spruch des Tages': 'Thought of the day', 'Täglich erinnern': 'Remind me daily', 'Alle 2 Stunden erinnern': 'Every 2 hours', 'Erinnerung übernommen': 'Reminder added', '{0} übernehmen': 'Add {0}',
+    'Bei Herz- oder Nierenschwäche gilt die Trinkmenge aus deiner Praxis.': 'With heart failure or kidney disease, follow the amount your doctor gave you.', 'Ans Tageslicht': 'Get some daylight',
+    'Tageslicht am Morgen hilft beim Wachwerden.': 'Morning daylight helps you wake up.', 'Geh kurz raus, auch bei Wolken.': "Step outside for a bit, even when it's cloudy.",
+    'Trink über den Tag verteilt, rund 1,5 Liter.': 'Drink throughout the day, about 1.5 litres.', 'Bei Herz- oder Nierenschwäche gilt, was deine Praxis sagt.': 'With heart failure or kidney disease, follow what your doctor says.',
+    'Tageslicht stützt deinen Schlafrhythmus.': 'Daylight supports your sleep rhythm.', 'Geh heute kurz raus.': 'Step outside for a bit today.',
+    'Heute reicht ein kleiner Schritt.': 'One small step is enough today.', 'Du musst heute nicht alles schaffen.': "You don't have to do it all today.", 'Auch Pausen zählen.': 'Rest counts too.', 'Nach Ebbe kommt wieder Flut.': 'After low tide, the water comes back.', 'Sei heute freundlich zu dir.': 'Be kind to yourself today.',
+    'Langsam ist auch ein Tempo.': 'Slow is a pace too.', 'Ein Tag nach dem anderen.': 'One day at a time.', 'Du darfst auch mal Nein sagen.': "You're allowed to say no.", 'Schön, dass du da bist.': 'Good to have you here.', 'Morgen ist ein neuer Tag.': 'Tomorrow is a new day.',
   },
   // Texte im Wissen, Felder wie in wissen.js und schwanger.js. such wird zusätzlich zur deutschen Suche durchsucht
   wissen: (() => {
@@ -378,6 +386,16 @@ globalThis.ENGLISCH = {
         punkte: ['Type 1 and 2: points to constipation', 'Type 3 and 4: nothing unusual', 'Type 5: soft, sometimes too little fibre', 'Type 6 and 7: points to diarrhoea'],
         sofort: 'With blood in the stool, bright red or black like tar, or with very pale, colourless stool.',
         praxis: 'If severe diarrhoea lasts longer than three days, constipation stays despite a change in diet, or fever, abdominal pain or vomiting come on top.',
+      },
+      'Genug trinken': {
+        such: 'water thirst fluids litres hydration drinks',
+        kurz: 'Drink throughout the day, about 1.5 litres.',
+        hinweis: 'With heart failure or kidney disease, follow what your doctor says.',
+      },
+      'Tageslicht': {
+        such: 'sun light sleep waking up morning outside uv',
+        kurz: 'Morning daylight helps you wake up. Daylight supports your sleep rhythm.',
+        punkte: ["Step outside for a bit, even when it's cloudy", 'From UV index 3, seek shade around midday', "Some medicines don't mix with sun, ask your doctor"],
       },
       'Schwangerschaft': {
         such: 'pregnant baby due date ultrasound check-up maternity leave midwife',
