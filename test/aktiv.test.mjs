@@ -59,6 +59,12 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     }
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const drei = (await ruf('POST /frei', { text: 'um 9 Uhr Kopfschmerzen und 30 min Yoga um 10 Uhr', aktiv: true }, s)).eintraege;
     assert.equal(drei.find(x => x.kind === 'aktiv').wann, 'um 10 uhr'); antwort = '-';
+    // Eine Mahlzeit, die das Modell übersieht, geht neben einer Aktivität nicht verloren
+    for (const [t, arten] of Object.entries({ 'Frühstück und 30 min Yoga': ['aktiv', 'essen'], 'um 9 Uhr gegessen und 30 min Yoga': ['essen:um 9 uhr', 'aktiv'], '30 min Yoga um 9 Uhr und dann gegessen': ['aktiv:um 9 uhr', 'essen'], '30 min Yoga, kein Frühstück': ['aktiv'], 'heute Mittag 30 min Yoga': ['aktiv:heute mittag'] })) {
+      const r = (await ruf('POST /frei', { text: t, aktiv: true }, s)).eintraege; assert.deepEqual(r.map(x => x.kind + (/\d|heute/.test(x.wann) ? ':' + x.wann : '')), arten, t);
+    }
+    const spaeter = (await ruf('POST /frei', { text: '30 min Yoga um 9 Uhr, 30 Minuten später 10 min Gym', aktiv: true }, s)).eintraege;
+    assert.deepEqual(spaeter.map(x => [x.wann, x.nach, x.min]), [['um 9 uhr', undefined, 30], ['um 9 uhr', 30, 10]]); assert.equal((await ruf('POST /frei', { text: 'Yoga um 9 Uhr 30', aktiv: true }, s)).eintraege[0].wann, 'um 9 uhr 30');
     assert.equal((await ruf('POST /frei', { text: 'Gym 1h, Yoga 30 min', aktiv: true }, s)).rest, '');
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
     assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
