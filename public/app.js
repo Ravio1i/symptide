@@ -100,7 +100,15 @@ addEventListener('resize', () => { clearTimeout(breiter); breiter = setTimeout((
 
 // Himmel: Grundfarbe aus der Phase des Tages, Schein aus dem letzten Gefühl der sechs Stunden davor
 let himmelJetzt = '';
-const grund = (t, p = phase(t)) => p?.art === 's' ? D.schwanger[p.drittel - 1] : D.phasen[p?.art] || (imLauf(t) ? D.schwanger[2] : D.phasen.l);
+// Oder aus dem, was die Person mitlaufen lässt (himmel.js)
+const himmelArt = () => Himmel.art(meta('start').himmel, mitZyklus() || !!lauf());
+let laStand = null, laJe = {};
+const stimmungJe = l => Object.fromEntries(l.filter(e => e.kind === 'stimmung').map(e => [Z.tag(e.t), e.level]));
+// In der Fahrt gilt auch hier der Stand vom Start, sonst passten Himmel und Einträge nicht zusammen, wenn ein anderes Gerät etwas ändert
+const letzteStimmung = t => { if (metaFest?.laune) return metaFest.laune[t]; if (laStand !== db.stand()) { laStand = db.stand(); laJe = stimmungJe(log()); } return laJe[t]; };
+const mitlauf = (t, art = himmelArt()) => Himmel.tag(art, t, art === 'stimmung' ? letzteStimmung(t) : 0);
+const grund = (t, p = phase(t), art) => mitlauf(t, art)?.f || zyklusGrund(t, p);
+const zyklusGrund = (t, p) => p?.art === 's' ? D.schwanger[p.drittel - 1] : D.phasen[p?.art] || (imLauf(t) ? D.schwanger[2] : D.phasen.l);
 function faerbe(neu) {
   if (neu.join() === himmelJetzt) return;
   himmelJetzt = neu.join(); const s = document.documentElement.style;
@@ -503,7 +511,9 @@ addEventListener('keydown', ev => {
 
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
 let rahmen = 0, sicht = null;
-const phasenText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
+// Ohne Zyklus und ohne eigene Wahl steht oben nichts, auch wenn die Wahl aus einer neueren Fassung stammt
+const phasenText = (t, p, kopf) => { const m = mitlauf(t); return !m ? zyklusText(t, p, kopf) : meta('start').himmel === himmelArt() ? T(m.wort) : ''; };
+const zyklusText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
 // beimBlaettern: Steht derselbe vergangene Tag schon da, ist nichts neu zu rechnen, das hält das Blättern flüssig
 function schau(beimBlaettern) {
   const s = $('#strahl'); if (!s) return;
@@ -521,7 +531,7 @@ const chipTeile = art => { const i = art.lastIndexOf(' · '); return i < 0 ? [ar
 function kopfzeile(t) {
   const p = himmel(t), kopf = titelTag(t), ph = $('#phase'), art = phasenText(t, p, kopf);
   if ($('#tag').textContent !== kopf) $('#tag').textContent = kopf;
-  if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-zyklus>${chipTeile(art).map(x => `<span>${x}</span>`).join('')}</button>` : '';
+  if (ph.textContent !== art) ph.innerHTML = art ? `<button type="button" class="tag ac" data-himmel aria-label="${E(art)}. ${T`Was läuft mit?`}">${chipTeile(art).map(x => `<span>${x}</span>`).join('')}</button>` : '';
 }
 // Oben angekommen kommen ältere Tage dazu
 function nachladen(s) {
@@ -541,7 +551,7 @@ function drift() {
   // Periodentage fahren nur mit, wenn eine Seite sie zeigt. Sie haben keine Uhrzeit, nur ihren Tag, und zählen darum auch morgens um sechs schon für heute
   if (mitZyklus() && seiten.some(x => x.l === 'per' || x.r === 'per')) l = [...l, ...D.perTage(p, '', heute()).map(e => ({ ...e, name: T`Periode`, dose: T`Tag ${e.nr}` }))].sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
-  if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
+  if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = { laune: stimmungJe(l) };
   Fahrt.auf({
     log: l, marken, start: sicht || heute(), seiten, bereich: e => D.bereich(e, istSupp), bild: b => b === 'notiz' ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c.8 5.500 3 7.700 8.500 8.500-5.500.8-7.700 3-8.500 8.500-.8-5.500-3-7.700-8.500-8.500 5.500-.8 7.700-3 8.500-8.500z"/></svg>` : dimBild(b), name: b => T(D.bereiche[b][1]), mond: meta('start').driftmond !== false,
     krank: t => { const x = Krank.staerkste(meta('krank'), t, heute()), v = x && Krank.stufen(meta('krank')[x.id], x.von, t); return x && { v: x.v, name: nenne(x.name), text: krankWort(x) + (v.length ? ', ' + T(D.stark[Math.max(...v) - 1]) : '') }; },
@@ -1841,7 +1851,7 @@ const endeWahl = () => `<div class="liste">${sReihe('data-sende="da"', T`Das Bab
 const endeFrage = () => rueckfrage(T`Modus beenden`, T`Deine Einträge bleiben in jedem Fall erhalten.`, `${endeWahl()}<button type="button" class="btn2" data-behalten>${T`Abbrechen`}</button>`);
 function schwangerBlatt() {
   B = null; const l = lauf(); if (!l) return schwangerAn();
-  stufe = kontoBlatt;
+  stufe = vomHimmel();
   oeffne(T`Schwangerschaft`, '', `<div class="card infos"><span class="lab">${T`Errechneter Termin`}</span><b>${lang(Z.datum(l))}</b><span class="cap">${wocheText(l) || T`Der Termin ist vorbei. Wenn du magst, beende den Modus hier.`}</span></div><button type="button" class="btn2 ac" data-saendern>${T`Termin ändern`}</button>
   <div class="liste">${wReihe(G.ZEICHEN)}${wReihe(G.THEMA)}</div>
   <div class="gr"><div class="lab">${T`Modus beenden`}</div>${endeWahl()}</div>
@@ -1883,16 +1893,28 @@ function warnBlatt(l) {
   $('.binnen').scrollTop = 0; $('#titel').focus({ preventScroll: true });
 }
 
+// Was läuft mit? Je Art ein Streifen mit den Farben der letzten vier Wochen
+function himmelBlatt(vorn = '') {
+  B = null; const jetzt = himmelArt(), z = mitZyklus() || lauf(), tage = Array.from({ length: 28 }, (_, i) => Z.plus(heute(), i - 27));
+  const streif = k => `<span class="streif" aria-hidden="true" data-stil="background:linear-gradient(90deg,${tage.map(t => { const f = grund(t, phase(t), k); return Himmel.mische(f[0], f[1], .42); }).join()})"></span>`;
+  oeffne(T`Was läuft mit?`, '', `${z ? sReihe('data-zyklus', lauf() ? T`Deine Schwangerschaft` : T`Perioden und Vorhersage`, '') : ''}<fieldset class="hliste"><legend class="cap">${T`Danach färbt sich der Himmel, auch in der Drift.`}</legend>${Himmel.ARTEN.filter(([k]) => k !== 'zyklus' || z).map(([k, n]) => `<label class="card hz"><input type="radio" name="himmel" value="${k}"${k === jetzt ? ' checked' : ''}><span class="name">${k === 'zyklus' && lauf() ? T`Schwangerschaft` : T(n)}</span>${streif(k)}</label>`).join('')}</fieldset>`, '', vorn);
+}
+blatt.addEventListener('change', ev => {
+  if (ev.target.name !== 'himmel') return; db.ergaenze('meta/start', { himmel: ev.target.value }); himmelJetzt = '';
+  if (S.tab === 'zeit' && $('#strahl')) kopfzeile(sicht || heute()); else himmel();
+});
+// Aus „Was läuft mit?“ in den Einstellungen führt der Pfeil dorthin zurück
+const vomHimmel = () => kSeite === 'himmel' && profil ? () => kontoBlatt('himmel') : kontoBlatt;
 function zyklusBlatt() {
   if (lauf()) return schwangerBlatt();
   B = null; neuerPicker();
   const p = perioden(), an = mitZyklus();
-  stufe = kontoBlatt;
+  stufe = vomHimmel();
   oeffne(T`Dein Zyklus`, '', an ? `${naechste()}<section class="card picker"><div class="lab">${T`Periode eintragen oder berichtigen`}</div><div id="picker" class="gr">${picker()}</div><button type="button" class="btn" data-psave data-pok disabled>${T`Speichern`}</button></section>
   ${Z.starts(p).length ? `<div class="gr"><div class="lab">${T`Eingetragen`}</div><div class="liste">${Z.starts(p).reverse().slice(0, 12).map(s => `<div class="card rc"><b>${p[s].ende && p[s].ende !== s ? vonBis(s, p[s].ende) : lang(Z.datum(s))}</b><button type="button" class="link" data-pweg="${s}" aria-label="${T`Periode vom ${lang(Z.datum(s))} löschen`}">${T`Löschen`}</button></div>`).join('')}</div></div>` : ''}
   ${fruehere()}<p class="cap">${T`Gerechnet mit ${Z.laenge(p, zeiten())} Tagen Zyklus und ${Z.blutung(p)} Tagen Periode, aus deinen Einträgen oder üblichen Werten.`} ${T`Die Phasen sind geschätzt und taugen nicht zur Verhütung.`}</p>
   ${profil ? '' : sReihe('data-schwanger', T`Ich bin schwanger`, T`Wochen zählen, Vorhersage pausieren`)}
-  <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus wieder herausnehmen`}</button>` : `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus dazunehmen`}</button>`);
+  <button type="button" class="btn2" data-zyklus-an="0">${T`Zyklus wieder herausnehmen`}</button>` : `${['zyklus', undefined, null].includes(meta('start').himmel) ? `<p class="body">${T`Der Himmel färbt sich dann nach deiner Phase.`}</p>` : ''}${farben()}`, an ? '' : `<button type="button" class="btn" data-zyklus-an="1">${T`Zyklus dazunehmen`}</button>`);
 }
 /* ---------- Rückblick ---------- */
 // Ausgezählt wird auf dem Gerät. Zur KI gehen nur die Zeilen in r.zeilen und r.ausblick, und nur, wenn die Person es eingeschaltet hat
@@ -2310,6 +2332,7 @@ function kontoBlatt(seite = '', direkt = false) {
     oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, block([...ANDERE, 'krank'].map(k => schalter(`data-aus="${k}"`, k === 'krank' ? T`Krankheit` : T(TITEL[k]), aus[k] !== true)).join('')))}${teil(T`Körper`, bubbles('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, bubbles('g'))}<p class="cap">${T`Hell heißt: steht zur Auswahl. Tippe zum Umschalten.`}${eigene('k').length + eigene('g').length ? ' ' + T`Eigene lange drücken, um sie zu löschen.` : ''}</p>`, '', zurueck);
     $('.binnen').scrollTop = pos; return;
   }
+  if (seite === 'himmel') return himmelBlatt(zurueck);
   if (seite === 'nacht') return nachtSeite(zurueck);
   if (seite === 'mond') return mondSeite(direkt ? schliessen : zurueck);
   if (seite === 'erinnern') {
@@ -2333,7 +2356,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="nacht"', T`Nachtmodus`, nachtStand(), 're') + ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-spruch', T`Spruch des Tages`, meta('start').spruch === true) + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="nacht"', T`Nachtmodus`, nachtStand(), 're') + ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + ez('data-konto="himmel"', T`Was läuft mit?`, T(Himmel.ARTEN.find(([k]) => k === himmelArt())[1]), 're') + schalter('data-spruch', T`Spruch des Tages`, meta('start').spruch === true) + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -2519,6 +2542,7 @@ addEventListener('click', async ev => {
   else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); kontoBlatt(syncStand('unslip') ? 'unslip' : ''); ($('[data-unslip]') || $('#titel')).focus(); }
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
+  else if ('himmel' in d) himmelBlatt();
   else if ('zyklus' in d) zyklusBlatt();
   else if ('stufe' in d) stufe();
   // An ist der Schalter erst nach dem Einschalten auf der Seite, aus erst nach der Auswahl in der Rückfrage

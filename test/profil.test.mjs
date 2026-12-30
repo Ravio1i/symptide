@@ -24,7 +24,9 @@ test('Das Profil füllt den Bildschirm, Rückfragen und Einträge bleiben ein Bl
 test('Zurück geht im Profil eine Stufe zurück, auch von Zyklus und Schwangerschaft', () => {
   assert.match(js, /if \(\$\('\[data-stufe\]'\)\) return stufe\(\);/);
   assert.match(js, /else if \('stufe' in d\) stufe\(\);/);
-  for (const t of ['Dein Zyklus', 'Schwangerschaft', 'Der Modus ist aus']) assert.match(js, new RegExp('stufe = kontoBlatt;\\n  oeffne\\(T`' + t + '`'));
+  // Der Weg über „Was läuft mit?“ führt dorthin zurück (himmel.test.mjs), sonst geht es immer in die Einstellungen
+  assert.match(js, /const vomHimmel = \(\) => kSeite === 'himmel' && profil \? \(\) => kontoBlatt\('himmel'\) : kontoBlatt;/);
+  for (const [t, wohin] of [['Dein Zyklus', 'vomHimmel\\(\\)'], ['Schwangerschaft', 'vomHimmel\\(\\)'], ['Der Modus ist aus', 'kontoBlatt']]) assert.match(js, new RegExp('stufe = ' + wohin + ';\\n  oeffne\\(T`' + t + '`'));
 });
 test('Schwangerschaft ist ein Schalter: an erst nach der Seite, aus erst nach der neutralen Rückfrage', () => {
   assert.match(kat('Zyklus und Schwangerschaft'), /schalter\('data-schwanger-um', T`Schwangerschaft`, !!lauf\(\)\) \+ \(lauf\(\) \? ez\('data-schwanger'/); // Woche und Angaben bleiben erreichbar
