@@ -475,8 +475,8 @@ addEventListener('keydown', ev => {
 
 // Welcher Tag ist gerade zu sehen? Danach richten sich Titel, Phase und Himmel
 let rahmen = 0, sicht = null;
-// Ohne Zyklus und ohne eigene Wahl steht oben nichts
-const phasenText = (t, p, kopf) => { const m = mitlauf(t); return !m ? zyklusText(t, p, kopf) : meta('start').himmel && meta('start').himmel !== 'zyklus' ? T(m.wort) : ''; };
+// Ohne Zyklus und ohne eigene Wahl steht oben nichts, auch wenn die Wahl aus einer neueren Fassung stammt
+const phasenText = (t, p, kopf) => { const m = mitlauf(t); return !m ? zyklusText(t, p, kopf) : meta('start').himmel === himmelArt() ? T(m.wort) : ''; };
 const zyklusText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
 // beimBlaettern: Steht derselbe vergangene Tag schon da, ist nichts neu zu rechnen, das hält das Blättern flüssig
 function schau(beimBlaettern) {

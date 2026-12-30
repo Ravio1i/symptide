@@ -54,3 +54,9 @@ test('Im Nachtmodus wird jede Art dunkel und warm, bleibt lesbar, und am Tag ist
   }
   N.setze(''); assert.deepEqual(alle(), vorher);
 });
+test('Oben steht nur das Wort einer Wahl, die es gibt', () => {
+  const zeile = n => lies('app.js').match(new RegExp(`^const ${n} = .*$`, 'm'))[0];
+  const wort = (himmel, zyklus) => new Function('Himmel', 'meta', 'mitZyklus', 'lauf', 'letzteStimmung', 'zyklusText', 'T', `${['himmelArt', 'mitlauf', 'phasenText'].map(zeile).join('\n')} return phasenText('2028-07-14', null, '');`)(H, () => ({ himmel }), () => zyklus, () => null, () => 0, () => 'Zyklustext', x => x);
+  assert.deepEqual([undefined, 'zyklus', 'wetter', 'ruhig', 'jahr'].map(x => wort(x, false)), ['', '', '', 'Himmel', 'Sommer']);
+  assert.deepEqual([undefined, 'zyklus', 'wetter', 'jahr'].map(x => wort(x, true)), ['Zyklustext', 'Zyklustext', 'Zyklustext', 'Sommer']);
+});
