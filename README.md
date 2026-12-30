@@ -37,7 +37,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS plus the app's start picture, no cookies. Its own Worker (`src/webseite.js`, `wrangler.website.jsonc`) counts views anonymously, see "Website"
 - Health data and codes do not belong in this repository
 
-Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`.
+Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`. Link preview of the website (`website/assets/vorschau.png`): drawn by `werkzeug/vorschau.html`, the command is at the top of that file.
 
 ## Versions and deployments
 
