@@ -58,7 +58,7 @@ test('In der Seite, die man gerade ändert, führt Zurück zu den Dimensionen', 
 });
 test('Eine spätere Änderung nimmt das alte Rückgängig weg, und der Weg zum Vorschlag erscheint schon beim ersten Umschalten', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  assert.match(app, /const setzeDim = dim => \{ \$\('#toast'\)\.classList\.remove\('da'\); db\.ergaenze/);
+  assert.match(app, /const setzeDim = dim => \{ const t = \$\('#toast'\); t\.classList\.remove\('da'\); t\.querySelector\('button'\)\?\.remove\(\); db\.ergaenze/);
   assert.match(app, /data-dimvor\$\{D\.dimGeaendert\(meta\('seiten'\)\) \? '' : ' hidden'\}/); assert.match(app, /\$\('\[data-dimvor\]'\)\.hidden = false/);
 });
 test('Langes Halten öffnet Einträge, nur nicht die Stimmung', () => {

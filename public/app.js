@@ -1984,7 +1984,7 @@ function dimForm() {
   $('.binnen').scrollTop = rolle;
 }
 // Eine neue Änderung nimmt ein altes „Rückgängig“ weg, sonst holte es den Stand davor über sie zurück
-const setzeDim = dim => { $('#toast').classList.remove('da'); db.ergaenze('meta/seiten', { dim }); if ($('#strahl')) zeitstrahl(); };
+const setzeDim = dim => { const t = $('#toast'); t.classList.remove('da'); t.querySelector('button')?.remove(); db.ergaenze('meta/seiten', { dim }); if ($('#strahl')) zeitstrahl(); };
 // Die ganze Reihenfolge neu merken, damit sie auf jedem Gerät dieselbe ist
 const ordneDim = ids => setzeDim(Object.fromEntries(ids.map((id, nr) => [id, { nr }])));
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
