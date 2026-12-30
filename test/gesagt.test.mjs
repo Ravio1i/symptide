@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../public/gesagt.js';
-const { zeit, danach, typ, mahl, trinkt, teileAuf } = globalThis.Gesagt, jetzt = new Date(2026, 11, 25, 19, 40); // ein Freitag
+const { zeit, danach, typ, mahl, trinkt } = globalThis.Gesagt, jetzt = new Date(2026, 11, 25, 19, 40); // ein Freitag
 const z = (w, j = jetzt) => { const d = zeit(w, j); return d && `${d.getDate()}. ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 test('Gesprochene Zeiten', () => {
@@ -49,13 +49,7 @@ test('Genannte Mahlzeit nur, wenn es genau eine ist', () => {
   const soll = { 'zum Frühstück': 'Frühstück', 'Kuchen zum Fürhstück': 'Frühstück', 'gestern zum Mittagessen': 'Mittagessen', 'zu Abend': 'Abendessen', 'for lunch': 'Mittagessen', 'nach dem Frühstück': null, 'before dinner': null, 'Frühstück und Abendessen': null, mittags: null, '': null };
   for (const [w, s] of Object.entries(soll)) assert.equal(mahl(w), s, w);
 });
-test('Getränke werden vom Essen getrennt', () => {
-  const soll = [
-    ['zum Frühstück Brot und Kaffee', ['Brot', 'Kaffee'], [['Brot'], ['Kaffee']]], ['Brot mit einem Kaffee und Käse', ['Brot', 'Kaffee', 'Käse'], [['Brot', 'Käse'], ['Kaffee']]],
-    ['Müsli mit Milch und Orangensaft', ['Müsli', 'Milch', 'Orangensaft'], [['Müsli', 'Milch'], ['Orangensaft']]], ['Kaffee mit Milch und Zucker', ['Kaffee', 'Milch', 'Zucker'], [[], ['Kaffee', 'Milch', 'Zucker']]],
-    ['toast and tea', ['Toast', 'Tea'], [['Toast'], ['Tea']]], ['Pizza', ['Pizza'], [['Pizza'], []]],
-  ];
-  for (const [text, teile, s] of soll) assert.deepEqual(teileAuf(teile, text), s, text);
+test('Nur Getrunkenes wird erkannt', () => {
   assert.deepEqual(['Tomate', 'Schwein', 'Müsli mit Milch', 'Kuchen', 'Wassermelone'].filter(trinkt), []);
   assert.deepEqual(['2 Tassen Kaffee', 'Kaffee mit Zucker', 'Pfefferminztee', 'Cola', 'Hot chocolate', 'Kakao', 'Weißwein'].filter(x => !trinkt(x)), []);
 });

@@ -852,12 +852,14 @@ const eigene = s => Object.entries(meta('eigene')).filter(([, x]) => x === s).ma
 const zuletzt = (kind, n) => { const da = new Set(), l = []; for (const e of log().reverse()) { const k = e.kind === kind && (e.name + '|' + (e.dose || '')).toLowerCase(); if (k && !da.has(k)) { da.add(k); l.push(e); if (l.length === n) break; } } return l; };
 const gegessen = n => einzeln(log().reverse().filter(e => e.kind === 'essen').flatMap(essen).reverse()).reverse().slice(0, n);
 const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', supp: 'Supplements', stuhl: 'Verdauung', sex: 'Sex', notiz: 'Notiz' };
-// Art der Mahlzeit: vorgeschlagen nach Uhrzeit, nur Getränke als Getränk. Selbst gewählt (B.artFest) gilt. Alte Einträge haben keine
-const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen', 'Getränk'];
+// Art der Mahlzeit: vorgeschlagen nach Uhrzeit. Selbst gewählt (B.artFest) gilt. Essen und Trinken sind ein Bereich, nur Getrunkenes ist ohne
+// genannte Mahlzeit ein Snack, sonst wäre ein Glas Wasser um 14 Uhr ein Mittagessen. Alte Einträge haben keine Art oder noch 'Getränk'
+const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen'];
+const artWahl = () => ARTEN.includes(B.art) || !B.art ? ARTEN : [...ARTEN, B.art];
 const art = () => B.artFest || B.id ? B.art : artVon(alleTeile(), B.t);
 const artVon = (l, t, genannt) => {
   const d = new Date(t), h = d.getHours() + d.getMinutes() / 60;
-  return l.length && l.every(Gesagt.trinkt) ? 'Getränk' : genannt || (h >= 5 && h < 10.5 ? 'Frühstück' : h >= 11 && h < 15 ? 'Mittagessen' : h >= 17 && h < 22 ? 'Abendessen' : 'Snack');
+  return genannt || (l.length && l.every(Gesagt.trinkt) ? 'Snack' : h >= 5 && h < 10.5 ? 'Frühstück' : h >= 11 && h < 15 ? 'Mittagessen' : h >= 17 && h < 22 ? 'Abendessen' : 'Snack');
 };
 const zeigeArt = () => { const a = $('#artname'); if (a) a.textContent = T(art()); blatt.querySelectorAll('[name=art]').forEach(r => { r.checked = r.value === art(); }); };
 const wann = () => { const d = new Date(B.t), t = Z.tag(d); return (t === heute() ? '' : kurz(d).replace(/^\S+ /, '') + ', ') + uhr(d); };
@@ -1153,7 +1155,7 @@ function innenteil() {
   if (B.kind === 'stuhl') return bristolFeld('typ', B.typ, T`Von hart bis flüssig, auch dazwischen`);
   if (B.kind === 'essen') {
     const l = B.id ? [] : gegessen(10);
-    const arten = gruppe(T`Was war es?`, ARTEN.map(x => radio('art', x, art() === x, T(x))).join('')), hinten = B.id ? '' : B.artAuf ? arten : `<button type="button" class="link artzeile" data-artauf><span class="cap">${T`Zählt als`}</span> <span id="artname">${T(art())}</span></button>`;
+    const arten = gruppe(T`Was war es?`, artWahl().map(x => radio('art', x, art() === x, T(x))).join('')), hinten = B.id ? '' : B.artAuf ? arten : `<button type="button" class="link artzeile" data-artauf><span class="cap">${T`Zählt als`}</span> <span id="artname">${T(art())}</span></button>`;
     return `${B.id ? arten : ''}<div class="gr">${kopfOhr('name', `<label class="lab" for="text">${T`Einfach drauflos schreiben`}</label>`)}<textarea id="text" class="card feld" name="name" maxlength="500" placeholder="${T`Zum Beispiel morgens Käsebrot und Kaffee, dann eine Banane`}">${E(B.name)}</textarea><div class="gr" id="teile">${teileInnen()}</div></div>${l.length ? `<div class="gr"><div class="lab">${T`Zuletzt`}</div><div class="reihe">${l.map(x => `<button type="button" class="c${B.extra?.includes(x) ? ' on' : ''}" data-iss="${E(x)}" aria-pressed="${!!B.extra?.includes(x)}">${E(x)}</button>`).join('')}</div></div>` : ''}${hinten}`;
   }
   // Ein zweites Tippen nimmt die Angabe wieder weg
@@ -1456,12 +1458,12 @@ async function deute(text, t) {
   const { eintraege, rest = '' } = await db.verstehe(text, Sprachen.ist()), da = new Date(t);
   // Eigene Symptome so schreiben wie in der Auswahl
   const l = eintraege.map(({ wann, nach, worte, ...x }) => ({ ...x, t: Gesagt.danach(Gesagt.zeit(wann, da, Sprachen.ist()), nach, da)?.toISOString(), ...(x.kind === 'stuhl' && { typ: Gesagt.typ(worte, Sprachen.ist()) }), ...(x.kind === 'sex' && Gesagt.sex(worte, Sprachen.ist())), ...(x.kind === 'offen' && { worte }), ...(x.kind === 'symptom' && { name: eigene(x.side).find(n => n.toLowerCase() === x.name.toLowerCase()) || x.name }) }));
-  // Eine genannte Mahlzeit legt die Art fest. Getränke dazu werden ein eigener Eintrag zur selben Zeit
+  // Eine genannte Mahlzeit legt die Art fest. Getränke dazu bleiben im selben Eintrag, Milch gehört zum Müsli
   const mahle = eintraege.filter(x => x.kind === 'essen').length;
-  for (let i = l.length - 1; i >= 0; i--) if (l[i].kind === 'essen') {
-    const art = Gesagt.mahl(eintraege[i].wann) || (mahle === 1 ? Gesagt.mahl(text) : null), x = { ...l[i], ...(art && { art }) }, auf = Gesagt.teileAuf(x.teile, text).filter(k => k.length);
-    l.splice(i, 1, ...(auf.length ? auf.map(teile => ({ ...x, teile })) : [x]));
-  }
+  l.forEach((x, i) => {
+    const art = x.kind === 'essen' && (Gesagt.mahl(eintraege[i].wann) || (mahle === 1 ? Gesagt.mahl(text) : null));
+    if (art) x.art = art;
+  });
   l.sort((x, y) => new Date(x.t || t) - new Date(y.t || t)); // in der Reihenfolge des Tages
   const s = l.find(x => x.kind === 'stimmung');
   return { stand: '', liste: l.filter(x => x !== s), stim: s?.level || null, stimT: s?.t, hatte: !!s, rest };
@@ -1515,12 +1517,11 @@ async function werteAus() {
   if (B === b) zeigeFrei();
 }
 // Aus den Zeilen werden Einträge, jeder mit seiner Zeit
-const ausListe = (liste, jetzt) => liste.filter(freiDa).flatMap(({ was, ...x }) => {
+const ausListe = (liste, jetzt) => liste.filter(freiDa).map(({ was, ...x }) => {
   const t = x.t || jetzt;
   if (x.kind !== 'essen') return { ...x, ...(x.kind === 'stuhl' && { side: 'k' }), t };
   const teile = x.teile.length ? x.teile : trenne(was, 3) || [was.trim()];
-  // Selbst Geschriebenes ist noch nicht in Essen und Getränke getrennt
-  return (x.teile.length ? [teile] : Gesagt.teileAuf(teile, was).filter(k => k.length)).map(l => ({ kind: 'essen', art: artVon(l, t, x.art), name: l.join(', '), teile: l, t }));
+  return { kind: 'essen', art: artVon(teile, t, x.art), name: teile.join(', '), teile, t };
 });
 function freiSpeichern() {
   if (!freiZahl()) return;
