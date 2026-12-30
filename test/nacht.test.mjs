@@ -69,6 +69,7 @@ test('Nachtmodus: Weiß und die Farben der Phasen und Stimmungen stehen in app.c
 test('Nachtmodus: In der Drift bleibt deren Farbe, das Schloss zieht nach, und die offene Seite sagt immer die richtige Uhrzeit', () => {
   assert.match(js, /Nacht\.gilt\(liesMeta\('nacht'\)/); // nicht der Stand vom Beginn der Fahrt
   assert.match(js, /if \(!Fahrt\.offen\(\)\) faerbe\(\[f\[0\]/); assert.match(js, /if \(\$\('#nstatus'\)\) \$\('#nstatus'\)\.textContent = nachtSatz\(\)/);
+  assert.match(js, /function tuer\([^\n]*\n[^\n]*if \(!nacht\(\)\) himmel\(\)/); // nach dem Abmelden bleiben die Farben der letzten Person nicht stehen
   assert.match(lies('schloss.js'), /addEventListener\('nachtwechsel', \(\) => \{ if \(zu\) farbe\.content = nf/);
   assert.match(css, /\[data-nacht\] \.btn\.weg:not\(\.email\)\{color:var\(--bg\)\}/);
 });
