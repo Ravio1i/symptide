@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker from '../src/worker.js';
+import { de, en } from '../src/aktiv.js';
+import { FASSUNG } from '../src/fassung.js';
+import { d1 } from './hilfe/d1.mjs';
+import { anmelden } from './hilfe/sitzung.mjs';
+for (const f of ['sprache', 'englisch', 'zyklus', 'daten', 'gesagt', 'rueckblick', 'termin', 'muster']) await import(`../public/${f}.js`);
+const { DATEN: D, ENGLISCH: EN, Gesagt, Rueckblick, Termin, Muster } = globalThis;
+const glatt = s => ' ' + s.toLowerCase().replace(/[^\p{L}\p{N}:]+/gu, ' ').trim() + ' ', kurz = (x, t) => x.finde(glatt(t)).map(e => [e.name, e.min ?? null, e.wann ?? null]);
+
+test('Aktivität im Text: Name, Dauer und Zeit', () => {
+  for (const [t, soll] of Object.entries({ '30 Minuten Cardio': ['Cardio', 30, null], '1h Gym': ['Gym', 60, null], '1,5 Stunden Gym': ['Gym', 90, null], Yoga: ['Yoga', null, null], 'Yoga 45 min': ['Yoga', 45, null], 'eine halbe Stunde Yoga': ['Yoga', 30, null],
+    'ich war im Gym und dann hatte ich Kopfschmerzen': ['Gym', null, null], 'gestern Abend 20 min meditiert': ['Meditation', 20, 'gestern abend'], 'vor 2 Stunden Yoga gemacht': ['Yoga', null, 'vor 2 stunden'], 'um 9 Uhr 30 Minuten Cardio': ['Cardio', 30, null] })) assert.deepEqual(kurz(de, t), [soll], t);
+  for (const [t, soll] of Object.entries({ '30 minutes of cardio': ['Cardio', 30, null], '1h gym': ['Gym', 60, null], 'went to the gym and then had a headache': ['Gym', null, null], 'half an hour yoga yesterday': ['Yoga', 30, 'yesterday'] })) assert.deepEqual(kurz(en, t), [soll], t);
+  assert.deepEqual(kurz(de, '1 Std Gym und 10 min Meditation'), [['Gym', 60, null], ['Meditation', 10, null]]);
+});
+test('Verneintes, Geplantes und nur Erwähntes wird keine Aktivität', () => {
+  for (const t of ['kein Sport heute', 'morgen gehe ich zum Sport', 'will 1h ins Gym', 'Kopfschmerzen beim Sport', 'abends schön spazieren', 'eine Stunde nach dem Yoga Kopfweh']) assert.deepEqual(kurz(de, t), [], t);
+  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run']) assert.deepEqual(kurz(en, t), [], t);
+});
+test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere App bekommt keine Art, die sie nicht kennt', async () => {
+  const env = { DB: d1(), MISTRAL_KEY: 'geheim' }, O = 'https://test.example', gesendet = []; let antwort = 'Körper | Kopfschmerzen | - | dann | Kopfschmerzen\nKörper | Gym | - | - | im Gym';
+  const ruf = async (weg, body, s) => { const [method, p] = weg.split(' '), r = await worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, ...(s && { cookie: '__Host-s=' + s }) }, body: method === 'GET' ? undefined : JSON.stringify(body) }), env); return r.json(); };
+  await ruf('GET /all'); env.DB.roh.prepare("INSERT INTO personen(id, name, start) VALUES('a','Test','-')").run(); env.DB.roh.prepare('INSERT INTO einwilligungen VALUES(?,?,0)').run('a', FASSUNG);
+  const s = await anmelden(env, 'a'), echt = globalThis.fetch; await ruf('PUT /doc', { path: 'meta/ki', teil: { frei: true } }, s);
+  globalThis.fetch = async (_, o) => { gesendet.push(o.body); return Response.json({ choices: [{ message: { content: antwort } }] }); };
+  try {
+    const text = 'Ich war 1h im Gym und dann hatte ich Kopfschmerzen', neu = await ruf('POST /frei', { text, aktiv: true }, s), alt = await ruf('POST /frei', { text }, s);
+    assert.deepEqual(neu.eintraege.map(x => [x.kind, x.name, x.min]), [['aktiv', 'Gym', 60], ['symptom', 'Kopfschmerzen', undefined]]); assert.equal(neu.rest, '');
+    assert.ok(!alt.eintraege.some(x => x.kind === 'aktiv')); assert.equal(gesendet[0], gesendet[1]);
+    antwort = '-'; const nur = await ruf('POST /frei', { text: 'um 9 Uhr 30 Minuten Cardio', aktiv: true }, s);
+    assert.deepEqual(nur.eintraege, [{ kind: 'aktiv', name: 'Cardio', min: 30, wann: 'um 9 uhr' }]); assert.equal(nur.rest, '');
+  } finally { globalThis.fetch = echt; }
+});
+test('Auswahl: Häufiges zuerst mit der Dauer vom letzten Mal, dann das Übliche ohne Doppelte', () => {
+  const e = (t, name, min) => ({ kind: 'aktiv', t, name, min }), l = D.aktivWahl([e('1', 'Tanzen', 20), e('2', 'gym', 45), e('3', 'Gym', 60), { kind: 'med', t: '4', name: 'Test' }]);
+  assert.deepEqual(l.slice(0, 2), [{ name: 'gym', min: 60 }, { name: 'Tanzen', min: 20 }]); assert.equal(l.filter(x => x.name.toLowerCase() === 'gym').length, 1);
+  assert.deepEqual(D.aktivWahl([]).map(x => x.name), D.aktiv); for (const n of [...D.aktiv, 'Sport']) assert.ok(EN.namen[n], n);
+});
+test('Der Text füllt die Aktivität im Entwurf aus, eine zweite bleibt als eigene Zeile', () => {
+  const a = { kind: 'aktiv', name: 'Gym', min: 60 }, b = { kind: 'aktiv', name: 'Yoga' }, r = Gesagt.verteile([a, b], { t: '2026-12-29T18:00:00.000Z' }, () => 'med', false);
+  assert.deepEqual([r.dazu, r.rest], [{ aktiv: a }, [b]]);
+});
+test('Aktivitäten stehen weder in den Zeilen für die KI noch auf der Seite für den Termin', () => {
+  const tage = ['2026-12-18', '2026-12-19', '2026-12-20'], l = tage.map(t => ({ t: t + 'T10:00:00', kind: 'symptom', name: 'Müdigkeit', side: 'k', level: 2 })), mit = [...l, ...tage.map(t => ({ t: t + 'T12:00:00', kind: 'aktiv', name: 'Gym', min: 60 }))];
+  const st = D.stimmen.map(x => x[0]); for (const art of ['woche', 'zyklus']) for (const k of ['zeilen', 'ausblick', 'hier']) assert.deepEqual(Rueckblick(mit, { '2026-12-16': {} }, '2026-12-20', art, st)[k], Rueckblick(l, { '2026-12-16': {} }, '2026-12-20', art, st)[k]);
+  assert.deepEqual(Termin.zaehle(mit, {}, '2026-12-20', 'w4'), Termin.zaehle(l, {}, '2026-12-20', 'w4'));
+});
+test('Zusammenhänge kennen Aktivitäten, gerechnet auf dem Gerät', () => {
+  const l = Array.from({ length: 80 }, (_, i) => { const t = globalThis.Zyklus.plus('2026-12-20', -i), um = h => new Date(`${t}T${h}:00:00`).toISOString(), da = i % 3 === 0; return [{ t: um('08'), kind: 'stuhl', typ: 4 }, ...(da ? [{ t: um('12'), kind: 'aktiv', name: 'Gym', min: 60 }, { t: um('15'), kind: 'symptom', name: 'Müdigkeit', side: 'k', level: 2 }] : [])]; }).flat();
+  assert.match(Muster(l, '2026-12-20').map(x => x.was + ' ' + x.wann).join(), /Müdigkeit bis 12 Stunden nach Gym/);
+});
+test('Beim Bearbeiten bleibt die Quelle stehen, und die Einwilligung nennt Aktivitäten', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /aktiv: \(\) => \(\{ kind: 'aktiv'[^\n]*quelle: B\.quelle/); assert.match(js, /speichert Symptide sie:[^`]*Aktivitäten/); assert.match(js, /Dafür gehen nur die ausgezählten Zeilen[^`]*Aktivitäten und Sex nicht/);
+});

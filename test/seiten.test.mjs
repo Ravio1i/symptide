@@ -22,18 +22,18 @@ test('Dimensionen: jede Art steht auf genau einer Seite, links oder rechts', () 
   assert.deepEqual([{ kind: 'stimmung', level: 4 }, { kind: 'symptom', side: 'k', name: 'Schwindel' }, { kind: 'unslip', name: 'Einheit' }].map(e => D.ort(e, eigen)), ['k', 'g', 'g']);
 });
 test('Der Vorschlag gilt, bis man etwas ändert. Früher Abgeschaltetes bleibt aus', () => {
-  assert.deepEqual(ids(undefined), ['bauch', 'mittel', 'intim']);
-  assert.deepEqual(D.an({}).map(x => x.id), [0, 'bauch', 'mittel']); // Intimes erst nach dem Einschalten
+  assert.deepEqual(ids(undefined), ['bauch', 'mittel', 'intim', 'aktiv']);
+  assert.deepEqual(D.an({}).map(x => x.id), [0, 'bauch', 'mittel']); // Intimes und Aktivität erst nach dem Einschalten
   assert.deepEqual(D.an({ essen: false }).map(x => x.id), [0, 'mittel']);
   assert.deepEqual(D.an({ medizin: false, stimmung: false }).map(x => x.id), [0, 'bauch']);
   assert.deepEqual(D.an({ essen: false, dim: { bauch: { an: true } } }).map(x => x.id), [0, 'bauch', 'mittel']);
 });
 test('Seiten lassen sich ordnen, ändern, löschen und selbst anlegen', () => {
-  assert.deepEqual(ids({ dim: { mittel: { nr: 0 }, bauch: { nr: 1 } } }), ['mittel', 'bauch', 'intim']);
+  assert.deepEqual(ids({ dim: { mittel: { nr: 0 }, bauch: { nr: 1 } } }), ['mittel', 'bauch', 'intim', 'aktiv']);
   const m = { dim: { bauch: { r: 'g' }, mittel: { weg: true }, neu: { l: 'essen', r: 'stimmung', an: true, nr: 3 } } };
-  assert.deepEqual(D.dim(m).map(x => [x.id, x.l, x.r, x.an]), [['bauch', 'essen', 'g', true], ['intim', 'sex', 'per', false], ['neu', 'essen', 'stimmung', true]]);
+  assert.deepEqual(D.dim(m).map(x => [x.id, x.l, x.r, x.an]), [['bauch', 'essen', 'g', true], ['intim', 'sex', 'per', false], ['aktiv', 'aktiv', 'stimmung', false], ['neu', 'essen', 'stimmung', true]]);
   // Unbekanntes, etwa aus einer neueren Fassung, und zweimal dasselbe fallen heraus, statt die Timeline zu stören
-  assert.deepEqual(ids({ dim: { a: { l: 'schlaf', r: 'g' }, b: { l: 'k', r: 'k' }, c: { nr: 2 }, d: null, e: { l: 'constructor', r: 'g' } } }), ['bauch', 'mittel', 'intim']);
+  assert.deepEqual(ids({ dim: { a: { l: 'schlaf', r: 'g' }, b: { l: 'k', r: 'k' }, c: { nr: 2 }, d: null, e: { l: 'constructor', r: 'g' } } }), ['bauch', 'mittel', 'intim', 'aktiv']);
 });
 test('Periodentage stehen auf ihrer Seite, je Tag einer, nie in der Zukunft', () => {
   const p = { '2026-03-02': { ende: '2026-03-05' }, '2026-03-30': {} };

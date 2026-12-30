@@ -1,5 +1,6 @@
 import * as EN from './englisch.js';
 import { FASSUNG } from './fassung.js';
+import * as Aktiv from './aktiv.js';
 import * as Mitteilung from './mitteilung.js';
 import * as Oidc from './oidc.js';
 import * as Premium from './premium.js';
@@ -281,6 +282,7 @@ function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
 }
 // Alles, was an der deutschen Sprache hängt. EN.FREI in englisch.js hat dieselben Felder
 const FREI = {
+  aktiv: Aktiv.de,
   teiler: FREI_TEILER, fuell: FREI_FUELL, nein: / (?:kein\p{L}*|nicht|nichts|nie|ohne) /u, regel: FREI_REGEL, beispiele: FREI_BEISPIELE, vorher: text => text.replace(/\b(\d{1,2})\.(\d\d)(?= ?uhr)/gi, '$1:$2'), // 9.30 Uhr
   arten: { Körper: 'k', Gefühl: 'g', Stimmung: 'stimmung', Essen: 'essen', Medikament: 'med', Verdauung: 'stuhl', Sex: 'sex' },
   // [Name in der Antwort, gespeicherter Name]
@@ -309,7 +311,8 @@ function haengeAn(l, da, { versatz, jetzt }) {
     ende = Math.max(ende, x.ende);
   }
 }
-function pruefeFrei(antwort, text, P) {
+// mitAktiv: Kennt die App schon Aktivitäten? Eine ältere Fassung im Speicher des Geräts könnte sie nicht anzeigen, dort bleiben sie im Rest für die Notiz
+function pruefeFrei(antwort, text, P, mitAktiv) {
   const { mitTag } = P, da = glatt(text), l = [], uhren = [], schon = new Set(), sex = sexStellen(da, P.sex), leer = x => !x || x === '-';
   const belegt = belegtIn(da), woerter = da.trim().split(' ');
   // Die Stelle im Text zu einem Zitat, auch wenn das Modell darin Tippfehler verbessert hat. Leer, wenn es sie nicht gibt
@@ -327,6 +330,7 @@ function pruefeFrei(antwort, text, P) {
     if (art !== 'sex' && P.verneint(da.slice(0, da.indexOf(z) + 1), z)) continue;
     const zeit = !leer(wann) && glatt(wann).trim().split(' ').every(w => woerter.some(v => aehnlich(w, v))) ? { wann: mitTag(wann, da) } : {}; let x = null;
     if (art === 'k' || art === 'g') {
+      if (mitAktiv && P.aktiv.ist(glatt(was))) continue; // "Yoga" ist keine Beschwerde
       const side = art, fest = P.namen[side].find(([n]) => n.toLowerCase() === was.toLowerCase())?.[1];
       if (!fest && !belegt(was) || was.length > 60) continue;
       const n = P.stufen.indexOf(zusatz.toLowerCase()) + 1 || (P.stufe?.(zusatz) ?? 0);
@@ -353,10 +357,14 @@ function pruefeFrei(antwort, text, P) {
   for (const { pos, ende, worte } of P.klo(da)) if (!l.some(x => x.kind === 'stuhl' && x.pos < ende + 25 && x.ende > pos - 25)) l.push({ kind: 'stuhl', worte, pos, ende });
   // Was zum Schutz gesagt wurde, kommt aus dem Text, auch wenn die KI es weglässt
   for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann, belegt = da.slice(von, bis).match(P.schutz) || [] } of sex) l.push({ kind: 'sex', belegt, worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
+  if (mitAktiv) for (const x of P.aktiv.finde(da)) l.push({ ...x, ...(x.wann && { wann: mitTag(x.wann, da) }) });
   // Uhrzeiten, zu denen keine Zeile kam: Essen ohne Namen wird nachgefragt, der Rest geht als offen zurück, damit nichts still verschwindet
   for (const u of uhrTeile(da, P.uhr)) {
+    // "um 9 Uhr 30 Minuten Cardio": Die 30 gehört zur Dauer, nicht zur Uhrzeit
+    const dauer = l.find(x => x.kind === 'aktiv' && x.pos > u.pos && x.pos < u.ende);
+    if (dauer) { dauer.wann ||= mitTag(da.slice(u.pos, dauer.pos).trim(), da); continue; }
     if (!u.worte || uhren.some(x => x.includes(` ${P.uhrKern(u.wann)} `)) || P.nichtUhr.test(` ${u.worte} `)) continue;
-    const nah = l.find(x => ['stuhl', 'sex'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
+    const nah = l.find(x => ['stuhl', 'sex', 'aktiv'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
     if (nah) { nah.wann = mitTag(u.wann, da); continue; }
     l.push(P.gegessen.test(` ${u.worte} `) ? { kind: 'essen', teile: [], wann: mitTag(u.wann, da), pos: u.pos, ende: u.ende } : { kind: 'offen', worte: u.worte, wann: mitTag(u.wann, da), pos: u.pos, ende: u.ende });
   }
@@ -371,10 +379,10 @@ function pruefeFrei(antwort, text, P) {
   const passt = l.slice(0, 20);
   return { eintraege: passt.map(({ pos, ende, belegt, ...x }) => x), rest: restVon(text, da, passt, uhren, P) };
 }
-async function verstehe(key, roh, P) {
+async function verstehe(key, roh, P, mitAktiv) {
   const text = P.vorher(roh);
   const messages = [{ role: 'system', content: P.regel }, ...P.beispiele.flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]), { role: 'user', content: text.replace(/\s+/g, ' ') }];
-  return pruefeFrei(await frage(key, messages, 0, 700), text, P);
+  return pruefeFrei(await frage(key, messages, 0, 700), text, P, mitAktiv);
 }
 
 // Aufnahme in Text, direkt bei Mistral über den EU-Zugang. Mitgeschickt werden nur typische Wörter und ein fester Beispielsatz, nie eigene Einträge
@@ -534,7 +542,7 @@ async function api(req, env) {
       // Hier können Beschwerden und Medikamente drinstehen, darum nur nach eigenem Einschalten
       if (!await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/ki' AND json_extract(data,'$.frei')=1").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      return frageKi(env, ich, 'ausfuellen', () => verstehe(env.MISTRAL_KEY, text, en ? EN.FREI : FREI), o => !o.eintraege.length);
+      return frageKi(env, ich, 'ausfuellen', () => verstehe(env.MISTRAL_KEY, text, en ? EN.FREI : FREI, body.aktiv === true), o => !o.eintraege.length);
     }
     case 'POST /empfehlungen': {
       const z = body.zeilen;
