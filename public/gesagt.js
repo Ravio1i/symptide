@@ -156,5 +156,7 @@ globalThis.Gesagt = (() => {
     }
     return r;
   }
-  return { verteile, zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
+  // Der Service Worker kann zu dieser Datei noch ein altes app.js liefern, das teileAuf ruft. Es trennt damit nicht mehr, bricht aber nicht ab
+  const teileAuf = teile => [teile, []];
+  return { verteile, teileAuf, zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
 })();

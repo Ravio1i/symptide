@@ -49,6 +49,7 @@ test('Genannte Mahlzeit nur, wenn es genau eine ist', () => {
   const soll = { 'zum Frühstück': 'Frühstück', 'Kuchen zum Fürhstück': 'Frühstück', 'gestern zum Mittagessen': 'Mittagessen', 'zu Abend': 'Abendessen', 'for lunch': 'Mittagessen', 'nach dem Frühstück': null, 'before dinner': null, 'Frühstück und Abendessen': null, mittags: null, '': null };
   for (const [w, s] of Object.entries(soll)) assert.equal(mahl(w), s, w);
 });
+test('Ein altes app.js aus dem Zwischenspeicher findet teileAuf noch und trennt nicht mehr', () => assert.deepEqual(globalThis.Gesagt.teileAuf(['Müsli', 'Milch'], 'Müsli und Milch'), [['Müsli', 'Milch'], []]));
 test('Nur Getrunkenes wird erkannt', () => {
   assert.deepEqual(['Tomate', 'Schwein', 'Müsli mit Milch', 'Kuchen', 'Wassermelone'].filter(trinkt), []);
   assert.deepEqual(['2 Tassen Kaffee', 'Kaffee mit Zucker', 'Pfefferminztee', 'Cola', 'Hot chocolate', 'Kakao', 'Weißwein'].filter(x => !trinkt(x)), []);
