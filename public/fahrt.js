@@ -5,6 +5,7 @@
 // zuerst der Tag, links der Morgen und rechts der Abend, dann jede Seite der Timeline als Vergleich mit einer Rinne in der Mitte, zuletzt Mind mit den Notizen.
 // Der Kamm trägt die Farbe der Stimmung über den Tag, sie selbst liegt als Lichtschein darauf, ihr Gesicht zeigt sich erst beim Antippen.
 // Was jemand dazugeschrieben hat, steht als Stern am Himmel über seinem Tag, ein feiner Faden führt zur nächsten Notiz
+// War jemand krank, steigt das Wasser am linken Rand, so hoch, wie es stark war.
 // Wörter gibt es wenige, und nur am vordersten Tag. Alles Weitere zeigt das Antippen, und die Liste des Tages steht als Text bereit
 // baue() und ordne() legen fest, was wo steht, und laufen auch ohne Browser. auf() zeichnet auf eine Leinwand, ohne fremde Bibliothek
 globalThis.Fahrt = (() => {
@@ -142,7 +143,7 @@ globalThis.Fahrt = (() => {
     const namen = f => !f ? [T`Morgen`, T`Abend`, T`Je höher die Welle, desto stärker`] : f.id === 'mind' ? [T`Gedanken`, '', T`Jeder Stern ist eine Notiz`]
       : [o.name(f.l), o.name(f.r), stark(f.l) && stark(f.r) ? T`Je höher, desto stärker` : stark(f.l) || stark(f.r) ? T`Je höher, desto mehr oder stärker` : T`Je höher, desto mehr`];
     for (const t of tage) {
-      Object.assign(t, { teilt: 0, mx: t.stimmung ? zeitX(t.stimmung.t) : 0, br: t.r, ma: 1, hell: 1, sh: 1, p: 1 }); t.bmx = t.mx;
+      Object.assign(t, { teilt: 0, mx: t.stimmung ? zeitX(t.stimmung.t) : 0, br: t.r, ma: 1, hell: 1, sh: 1, p: 1, krank: o.krank(t.t), ka: 1 }); t.bmx = t.mx;
       for (const l of t.lichter) { l.bx = l.x; l.bh = l.hoch; l.a = l.art === 'per' ? 0 : 1; l.s = 0; l.nb = 0; }
       t.plan = f => { const jetzt = t.lichter.map(l => [l.x, l.hoch]); for (const l of t.lichter) { l.x = l.bx; l.hoch = l.bh; } const aus = ordne(t, f); t.lichter.forEach((l, i) => { [l.x, l.hoch] = jetzt[i]; }); return aus; };
     }
@@ -150,10 +151,10 @@ globalThis.Fahrt = (() => {
     function ziele(f = fokus) {
       zeigt = f; const mind = f?.id === 'mind', stimmt = f && !mind && (f.l === 'stimmung' ? -.52 : f.r === 'stimmung' ? .52 : 0);
       for (const t of tage) {
-        const plan = t.plan(f); t.von = [t.r, t.gipfel, t.ma, t.sh, t.teilt, t.mx]; t.text = undefined;
+        const plan = t.plan(f); t.von = [t.r, t.gipfel, t.ma, t.sh, t.teilt, t.mx, t.ka]; t.text = undefined;
         for (const l of t.lichter) { const z = plan.get(l); l.von = [l.x, l.hoch, l.a, l.s]; l.ziel = [z.x, z.hoch, z.a, z.s]; l.wort = z.wort; l.bund = z.bund; }
         const da = t.lichter.filter(l => l.ziel[3]).length, r = !f || !f.id ? t.br : mind ? t.br * .35 : Math.min(.34, .08 + .04 * da);
-        t.ziel = [r, .1 * r + .05 * r * r + Math.max(0, ...t.lichter.map(l => l.ziel[1])), !f || !f.id || mind || stimmt ? 1 : .22, !f || mind ? 1 : .3, f && !mind ? 1 : 0, f ? stimmt || 0 : t.bmx];
+        t.ziel = [r, .1 * r + .05 * r * r + Math.max(0, ...t.lichter.map(l => l.ziel[1])), !f || !f.id || mind || stimmt ? 1 : .22, !f || mind ? 1 : .3, f && !mind ? 1 : 0, f ? stimmt || 0 : t.bmx, !f || !f.id ? 1 : 0];
         // Viele Lichter an einem Tag scheinen einzeln schwächer, sonst wird der Kamm weiß
         t.hell = Math.min(1, 5 / Math.max(1, f ? da : t.lichter.filter(l => l.e.level === 3 && l.ort !== 'u').length)) ** .85;
       }
@@ -162,7 +163,7 @@ globalThis.Fahrt = (() => {
     function mische() {
       for (const t of tage) {
         const w = grenze(q * 1.45 - Math.min(.45, Math.max(0, t.s - cam - VORN) * .12)), p = w * w * (3 - 2 * w), m = (x, i) => x.von[i] + (x.ziel[i] - x.von[i]) * p; t.p = p;
-        t.r = m(t, 0); t.gipfel = m(t, 1); t.ma = m(t, 2); t.sh = m(t, 3); t.teilt = m(t, 4); t.mx = m(t, 5);
+        t.r = m(t, 0); t.gipfel = m(t, 1); t.ma = m(t, 2); t.sh = m(t, 3); t.teilt = m(t, 4); t.mx = m(t, 5); t.ka = m(t, 6);
         for (const l of t.lichter) { l.x = m(l, 0); l.hoch = m(l, 1); l.a = m(l, 2); l.s = m(l, 3); }
         t.berge = t.lichter.filter(l => l.hoch > .001);
       }
@@ -250,7 +251,9 @@ globalThis.Fahrt = (() => {
     const fern = d => Math.max(.2, Math.min(1, 1 - (d - .85) * 1.15));
     // Im Vergleich trennt eine Rinne im Wasser die beiden Hälften. Beim Wechsel läuft zusätzlich eine Woge durch die Welle
     const rinne = (t, x) => { const p = (x - .015 * Math.sin(t.nr * 1.9)) / .155; return p > -2 && p < 2 ? -.085 * t.teilt * Math.exp(-(Math.abs(p) ** 2.8)) : 0; };
-    const see = (t, x) => hoehe(t, x, woge) + (t.teilt ? rinne(t, x) : 0) + (t.p > 0 && t.p < 1 ? .085 * Math.sin(t.p * Math.PI) * Math.exp(-(((x - richtung * (1.3 - 2.6 * t.p)) / .42) ** 2)) : 0);
+    // Krankheit: links außen steigt das Wasser, 1 bis 3 hoch. Sie gehört zum ganzen Tag, darum steht sie neben dem Morgen und nicht bei einer Uhrzeit
+    const flut = (t, x) => { const p = (x + 1.02) / .24; return p < 3 ? .13 * t.krank.v * t.ka * (p < 0 ? 1 : Math.exp(-p * p)) : 0; };
+    const see = (t, x) => hoehe(t, x, woge) + (t.krank && t.ka > .01 ? flut(t, x) : 0) + (t.teilt ? rinne(t, x) : 0) + (t.p > 0 && t.p < 1 ? .085 * Math.sin(t.p * Math.PI) * Math.exp(-(((x - richtung * (1.3 - 2.6 * t.p)) / .42) ** 2)) : 0);
     // Zwei Wassertöne: links kühl und hell, rechts in der Farbe der Phase
     function wasser(t, d, a, mx, Wd) {
       const st = t.teilt * grenze((6 - d) / 3) * .42; if (st < .02) return;
@@ -286,6 +289,10 @@ globalThis.Fahrt = (() => {
         }
       }
       zug(); c.globalAlpha = a * fern(d); c.strokeStyle = d < 3 ? verlauf(t, mx, Wd, 1) : s.laune; c.lineWidth = Math.max(.8, Math.min(2.6, 2.2 / d)); c.lineJoin = 'round'; c.stroke();
+      if (t.krank && t.ka > .02 && d < 5) {
+        const g = c.createLinearGradient(mx - 1.15 * Wd, 0, mx - .62 * Wd, 0); g.addColorStop(0, css([255, 255, 255], .95)); g.addColorStop(1, css([255, 255, 255], 0));
+        c.globalAlpha = a * t.ka * .9 * fern(d); c.strokeStyle = g; c.lineWidth = Math.max(1, Math.min(3, 2.4 / d)); c.beginPath(); for (let i = 0; i < kamm.length && kamm[i] < mx - .6 * Wd; i += 2) c.lineTo(kamm[i], kamm[i + 1]); c.stroke();
+      }
       if (d < 2) fertig(t);
       c.textBaseline = 'middle';
       // Lichter auf den Bergen, die Namen stehen darüber
@@ -302,6 +309,7 @@ globalThis.Fahrt = (() => {
         l.tag = t; if (l.a > .1) treffer.push({ d: l, x: x - 22, y: y - 36, b: 44, h: 58 });
       }
       if (t.stimmung && d < 6) laune(t, d, a, { s, mx, Wd, m, Y, gr, vorn });
+      if (t.krank && t.ka > .3 && vorn > .02) schilder.push({ text: t.krank.name, mehr: '', x: 0, y: Y(-.86) - 18, halb: t.krank.halb ||= breite(t.krank.name), farbe: nf('#ffffff'), a: vorn * a * t.ka, bg: s.bg, zu: [20, -1e4] });
       if (vorn) zeitweg(t, vorn * a, mx, Wd, y0, Y, gr);
       if (!nah) return;
       // Im Körper der Welle: links der Tag
@@ -426,7 +434,7 @@ globalThis.Fahrt = (() => {
       zeigeTitel(); zeigeZeit();
       // Die Farben der Seite ziehen erst nach, wenn die Fahrt steht. Dann sagt das Vorleseprogramm auch erst den Tag
       if (steht && tag !== gefaerbt) { gefaerbt = tag; o.faerbe(stil(tag).hex); }
-      if (steht && lesbar === 1 && gesagt !== tag.t) { gesagt = tag.t; hol('#fsagt').textContent = [o.tagText(tag.t), tag.marke, tag.l.length === 1 ? T`1 Eintrag` : T`${tag.l.length} Einträge`].filter(Boolean).join(', '); }
+      if (steht && lesbar === 1 && gesagt !== tag.t) { gesagt = tag.t; hol('#fsagt').textContent = [o.tagText(tag.t), tag.marke, tag.krank?.text, tag.l.length === 1 ? T`1 Eintrag` : T`${tag.l.length} Einträge`].filter(Boolean).join(', '); }
       if (wahl && Math.abs(wahl.tag.s - cam - VORN) > (wahl.stern ? STERNNAH - .4 : .55)) waehle(null);
     }
     function takt(jetzt) {
@@ -455,7 +463,7 @@ globalThis.Fahrt = (() => {
     // Mehrere Einträge als Text: mit Uhrzeit, Name und Stärke. So zeigt es ein Bündel, und so liest sich der ganze Tag
     const reihen = es => `<ul class="fsam" tabindex="0" aria-label="${T`Einträge`}">${es.map(e => `<li><span class="num">${e.kind === 'periode' ? '' : esc(o.uhr(e))}</span><b>${esc(o.wort(e))}${e.dose ? ' ' + esc(e.dose) : ''}</b><i>${esc(o.staerke(e))}</i>${e.note ? `<span class="cap">${esc(e.note)}</span>` : ''}</li>`).join('')}</ul>`;
     const sammel = es => { const a = o.uhr(es[0]), z = o.uhr(es.at(-1)); return `<b>${T`${es.length} Einträge`}</b><span class="cap">${esc(o.tagText(Z.tag(es[0].t)))} · ${a === z ? a : T`${a} bis ${z}`}</span>${reihen(es)}`; };
-    const ganz = t => `<b>${esc(o.tagText(t.t))}</b>${t.marke ? `<span class="cap">${esc(t.marke)}</span>` : ''}${t.l.length ? reihen(t.l) : `<span class="cap">${T`Nichts eingetragen`}</span>`}`;
+    const ganz = t => `<b>${esc(o.tagText(t.t))}</b>${[t.marke, t.krank?.text].filter(Boolean).map(x => `<span class="cap">${esc(x)}</span>`).join('')}${t.l.length ? reihen(t.l) : `<span class="cap">${T`Nichts eingetragen`}</span>`}`;
     function waehle(d) {
       const k = hol('#fkarte'), drin = k.contains(document.activeElement); wahl = d; k.hidden = !d; k.innerHTML = !d ? '' : d.ganz ? ganz(d.tag) : d.bund ? sammel(d.bund) : o.karte(d.es);
       hol('#fliste').setAttribute('aria-expanded', !!d?.ganz); if (drin && !d) hol('#fliste').focus({ preventScroll: true });
