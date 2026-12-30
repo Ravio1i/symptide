@@ -819,3 +819,4 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .nst svg{flex:none;width:64px;height:36px;border-radius:10px}
 .nzeit{display:flex;flex-wrap:wrap;gap:10px}.nzeit label{flex:1 1 130px;min-width:0;display:flex;flex-direction:column;gap:6px}
 .nzeit label:has(input:focus-visible){outline:none}[data-nacht] .nzeit input::-webkit-calendar-picker-indicator{opacity:.55}
+[data-nacht] .btn.weg:not(.email){color:var(--bg)}

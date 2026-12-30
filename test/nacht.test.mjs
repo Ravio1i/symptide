@@ -56,6 +56,12 @@ test('Nachtmodus: Weiß und die Farben der Phasen und Stimmungen stehen in app.c
   assert.deepEqual(['m', 'f', 'o', 'l'].map(k => v('f' + k)), ['m', 'f', 'o', 'l'].map(k => tag.phasen[k][1])); assert.deepEqual([1, 2, 3, 4, 5].map(i => v('g' + i)), tag.stimmen.map(x => x[1]));
   for (const f of ['fahrt.js', 'start.js', 'app.js']) assert.deepEqual(lies(f).match(/(?<!nf\()'#fff(fff)?'|rgba\(255, ?255, ?255/gi) || [], [], f);
 });
+test('Nachtmodus: In der Drift bleibt deren Farbe, das Schloss zieht nach, und die offene Seite sagt immer die richtige Uhrzeit', () => {
+  assert.match(js, /Nacht\.gilt\(liesMeta\('nacht'\)/); // nicht der Stand vom Beginn der Fahrt
+  assert.match(js, /if \(!Fahrt\.offen\(\)\) faerbe\(\[f\[0\]/); assert.match(js, /if \(\$\('#nstatus'\)\) \$\('#nstatus'\)\.textContent = nachtSatz\(\)/);
+  assert.match(lies('schloss.js'), /addEventListener\('nachtwechsel', \(\) => \{ if \(zu\) farbe\.content = nf/);
+  assert.match(css, /\[data-nacht\] \.btn\.weg:not\(\.email\)\{color:var\(--bg\)\}/);
+});
 test('Nachtmodus: gilt vor dem ersten Bild, wechselt von selbst mit der Uhr und verspricht nichts zur Gesundheit', () => {
   assert.match(js, /if \(!S\.da\) return;\n  nacht\(\);\n  mondfall\(\);/); assert.match(js, /minute = jetzt;\n  if \(S\.da && nacht\(\)\) male\(\);/);
   assert.match(js, /ez\('data-konto="nacht"', T`Nachtmodus`/); assert.ok(lies('sw.js').includes("'/nacht.js'"));

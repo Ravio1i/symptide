@@ -104,17 +104,17 @@ function faerbe(neu) {
   s.setProperty('--bg', neu[0]); s.setProperty('--ac', neu[1]); s.setProperty('--glow', neu[2]);
   if (!Schloss.zu()) $('meta[name=theme-color]').content = neu[0]; // die Farbe verrät die Phase
 }
-// Nachtmodus (nacht.js): gilt je Person, bei „Abends“ entscheidet die Uhr dieses Geräts. Sagt, ob sich gerade etwas geändert hat
+// Nachtmodus (nacht.js): gilt je Person, auch in der Fahrt mit dem neuesten Stand (liesMeta), bei „Abends“ entscheidet die Uhr dieses Geräts. Sagt, ob sich gerade etwas geändert hat
 const nachtUhr = (d = new Date()) => [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
 function nacht() {
-  if (!Nacht.setze(Nacht.gilt(meta('nacht'), nachtUhr()))) return false;
-  if (!Fahrt.offen()) { himmelJetzt = ''; himmel(); } // die Drift färbt sich selbst um
+  if (!Nacht.setze(Nacht.gilt(liesMeta('nacht'), nachtUhr()))) return false;
+  himmelJetzt = ''; himmel();
   return true;
 }
 function himmel(t = heute(), l = null) {
   const p = phase(t), f = grund(t, p), ist = t === heute(), bis = Date.now();
   const g = (l || log()).findLast(e => schein(e) && (ist ? bis - new Date(e.t) < 216e5 && new Date(e.t) <= bis : Z.tag(e.t) === t));
-  faerbe([f[0], f[1], g ? schein(g) : f[1]]);
+  if (!Fahrt.offen()) faerbe([f[0], f[1], g ? schein(g) : f[1]]); // in der Drift gilt deren Tag, auch wenn dahinter neu gezeichnet wird
   return p;
 }
 
@@ -2470,7 +2470,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 let minute = '', tagJetzt = heute();
 setInterval(() => {
   const jetzt = uhr(new Date()); if (jetzt === minute || document.hidden) return; minute = jetzt;
-  if (S.da && nacht()) male();
+  if (S.da && nacht()) male(); if ($('#nstatus')) $('#nstatus').textContent = nachtSatz();
   if (S.da) { meer(); document.querySelectorAll('.ich').forEach(x => { x.innerHTML = ichInnen(); }); }
   if (tagJetzt !== heute()) { tagJetzt = heute(); mondNeu(); return male(); }
   if (!S.da || S.tab !== 'zeit' || !$('#jetzt')) return;

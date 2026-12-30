@@ -20,6 +20,7 @@ window.Schloss = (() => {
     d.querySelector('h1').focus();
   }
   const fehler = text => { const f = d.querySelector('.err'); if (f) f.textContent = text; };
+  addEventListener('nachtwechsel', () => { if (zu) farbe.content = nf('#14113A'); }); // beim Start sperrt das Schloss, bevor der Nachtmodus gilt
   function sperre() {
     if (zu || !passkey()) return;
     zu = true; gefragt = false; verdecke(true); farbe.content = nf('#14113A');
