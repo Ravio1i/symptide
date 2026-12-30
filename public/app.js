@@ -306,6 +306,7 @@ const tagesTipp = () => { const x = tippJetzt(), v = x && tippVor(x); tippStand 
 function merkeTipp() {
   const k = $('[data-tipp]'), id = k?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || blatt.open || app.inert || meta('tipps')[id]) return;
   const a = k.getBoundingClientRect(), s = $('#strahl').getBoundingClientRect(); if (a.top >= s.bottom || a.bottom <= s.top) return;
+  if (tippJetzt()?.id !== id) return zeitstrahl(); // seine Tageszeit ging hinter dem Blatt vorbei: neu zeichnen, das ruft wieder hierher
   db.ergaenze('meta/tipps', { [id]: heute() });
 }
 // Legt einen Vorschlag als Erinnerung an und gibt zurück, wie man das zurücknimmt

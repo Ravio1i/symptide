@@ -49,6 +49,7 @@ test('Die Karte kommt allein, nicht in der Schwangerschaft und nicht vor dem ers
 });
 test('Gezählt wird nur eine sichtbare Karte, und nach ihrer Tageszeit verschwindet sie auch bei offener App', () => {
   assert.match(js, /if \(a\.top >= s\.bottom \|\| a\.bottom <= s\.top\) return;/);
+  assert.match(js, /if \(tippJetzt\(\)\?\.id !== id\) return zeitstrahl\(\);[^\n]*\n  db\.ergaenze\('meta\/tipps'/); // ein abgelaufener Tipp zählt nicht
   assert.match(js, /nachladen\(s\); setTimeout\(merkeTipp\);/); // ein Sprung zu einem Tag blättert erst nach dem Zeichnen
   assert.match(js, /mahnInnen\(\) !== mahnStand \|\| tippJetzt\(\)\?\.id !== tippStand\) zeitstrahl\(\);/);
 });
