@@ -30,9 +30,33 @@ test('Zurück auf vorübergehend: Ein Ende vor dem neuen Beginn fällt weg', () 
 });
 test('Formular: chronisch, späterer Beginn, wieder vorübergehend, speichern. Das alte Ende steht nicht mehr im Eintrag', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), saetze = [], leer = () => {};
-  const teile = [/const krankOk = .*/, /function krankSpeichern\(\) \{[\s\S]*?\n\}/, /function krankKlick\(d\) \{[\s\S]*?\n\}/].map(r => app.match(r)[0]).join('\n');
+  const teile = [/const krankOk = .*/, /const krVerlauf = .*/, /function krankSpeichern\(\) \{[\s\S]*?\n\}/, /function krankKlick\(d\) \{[\s\S]*?\n\}/].map(r => app.match(r)[0]).join('\n');
   const { klick, K } = new Function('K', 'db', 'meta', 'heute', 'krankForm', 'zu', 'toast', 'T', 'neueId', 'krankZurueck', teile + '\nreturn { klick: krankKlick, K };')(
     { id: 'b', ...m.b }, { ergaenze: (p, x) => saetze.push([p, x]) }, () => m, () => H, leer, leer, leer, String, () => 'neu', leer);
   klick({ krdauer: '1' }); K.von = '2026-12-20'; klick({ krdauer: '' }); klick({ krok: '' });
   assert.deepEqual(saetze, [['meta/krank', { b: { name: 'Magen-Darm', dauer: null, von: '2026-12-20', bis: null } }]]);
+});
+
+const V = { v: { name: 'Erkältung', von: '2026-12-25', verlauf: { '2026-12-25': 1, '2026-12-26': 3, '2026-12-28T08:00:00.000Z': 2, '2026-12-28T17:00:00.000Z': 1, '2026-12-20': 3, kaputt: 2, '2026-12-27': 9 } } };
+test('Verlauf: Eine Angabe gilt, bis die nächste kommt. Ohne Angabe rät die App nicht', () => {
+  const s = t => Krank.stufen(V.v, '2026-12-25', t);
+  assert.deepEqual(['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].map(s), [[1], [3], [3], [2, 1], [1]]);
+  assert.deepEqual(Krank.stufen(m.a, '2026-12-27', H), []); assert.deepEqual(Krank.hoch(m.a, '2026-12-27', H), [2], 'gezeichnet wird dann die Mitte');
+  // Ein neuer Schub erbt nichts vom vorigen
+  assert.deepEqual(Krank.stufen({ dauer: true, verlauf: { '2026-12-10': 3 } }, '2026-12-28', H), []);
+});
+test('Für die Drift zählt das Stärkste, was an dem Tag lief', () => {
+  const x = Krank.staerkste({ ...V, a: { name: 'Migräne', dauer: true, schub: { '2026-12-26': { bis: '2026-12-27' } }, verlauf: { '2026-12-26': 1 } } }, '2026-12-26', H);
+  assert.deepEqual([x.name, x.v], ['Erkältung', 3]); assert.equal(Krank.staerkste(V, '2026-12-20', H), null); assert.equal(Krank.staerkste(V, '2027-01-02', H), null);
+});
+test('Die Stücke der Flut treffen sich an den Tagesgrenzen, vorn und hinten läuft sie auf null', () => {
+  const z = { id: 'v', von: '2026-12-25', bis: '2026-12-29' }, kante = t => { const d = Krank.flut(V, z, t, H).match(/class="fk" d="([^"]+)"/)[1].split(/[ML]/).filter(Boolean).map(p => +p.split(' ')[0]); return [d[0], d.at(-1)]; };
+  const l = ['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'].map(kante);
+  assert.equal(l[0][0], 0); assert.equal(l[4][1], 0); for (let i = 1; i < l.length; i++) assert.ok(Math.abs(l[i][0] - l[i - 1][1]) < .2, 'Grenze ' + i);
+});
+test('Gemaltes ersetzt nur die Angaben dieser Tage und nie Tage außerhalb des Zeitraums', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), Z = globalThis.Zyklus;
+  const verlauf = K => new Function('K', 'Z', 'heute', [/const krankTage = .*/, /const krMalTage = .*/, /const krVerlauf = .*/].map(r => app.match(r)[0]).join('\n') + '\nreturn krVerlauf();')(K, Z, () => H);
+  assert.deepEqual(verlauf({ ...V.v, mal: { '2026-12-28': 3, '2026-12-24': 1 } }), { verlauf: { '2026-12-28T08:00:00.000Z': null, '2026-12-28T17:00:00.000Z': null, '2026-12-28': 3 } });
+  assert.deepEqual(verlauf(V.v), {}); assert.deepEqual(verlauf({ ...V.v, dauer: true, mal: { '2026-12-28': 3 } }), {});
 });
