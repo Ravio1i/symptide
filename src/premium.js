@@ -176,7 +176,8 @@ export async function verbuche(env, id, origin, jetzt = Date.now()) {
     return;
   }
   if (k.stand === 'offen') {
-    const l = await gueltige(db, k.nutzer, jetzt), fb = await freiBis(db, k.nutzer);
+    // Ohne diesen Kauf selbst: Kommt die Meldung doppelt, kann er inzwischen aktiv sein
+    const l = (await gueltige(db, k.nutzer, jetzt)).filter(x => x.id !== k.id), fb = await freiBis(db, k.nutzer);
     if (genug(l, fb, jetzt)) { await zu(); return erstatte(env, p); } // zwei Bestellungen zugleich bezahlt, oder inzwischen geschenkt bekommen
     const bis = plus(Math.max(jetzt, fb, ...l.map(x => x.bis)), MONATE[k.plan]);
     // Nur einer gewinnt, wenn die Meldung doppelt kommt
@@ -256,7 +257,7 @@ export async function kuendige(env, body, ip, jetzt = Date.now()) {
   else if (k.stand === 'offen') {
     await db.prepare("UPDATE kaeufe SET stand='widerrufen', mail=NULL WHERE id=? AND stand='offen'").bind(k.id).run();
     // Kam die Zahlung genau jetzt an, ist der Vertrag schon aktiv: dann wie jeder andere Widerruf
-    await db.prepare("UPDATE kaeufe SET stand='widerrufen', erstatten=zahlung WHERE id=? AND stand='aktiv'").bind(k.id).run();
+    await db.prepare("UPDATE kaeufe SET stand='widerrufen', erstatten=zahlung WHERE id=? AND stand IN ('aktiv','gekuendigt')").bind(k.id).run();
     info = ['Widerruf', `Bestellung ${k.id} ist widerrufen, bevor die Zahlung da war. Kommt sie noch, geht sie von selbst zurück.`];
     was = en ? `Order ${k.id} is withdrawn. If your payment still arrives, we pay it back in full.` : `Die Bestellung ${k.id} ist widerrufen. Kommt deine Zahlung noch an, geht sie vollständig zurück.`;
   } else if (art === 'widerruf' && jetzt < k.t + WIDERRUF) {
@@ -267,8 +268,8 @@ export async function kuendige(env, body, ip, jetzt = Date.now()) {
     const spaeter = k.plan === 'monat' && k.stand === 'aktiv' && zum > k.bis;
     // Ist der bezahlte Monat schon um und die nächste Zahlung noch nicht da, endet der Vertrag jetzt, nie rückwirkend
     const um = k.stand === 'aktiv' && k.plan === 'monat' && !spaeter && k.bis < jetzt;
-    const neu = await db.prepare(`UPDATE kaeufe SET zum=?2, stand=?3, bis=?4 WHERE id=?1 AND bis=?5 AND ${LAEUFT}`).bind(k.id, spaeter ? zum : null, spaeter ? k.stand : 'gekuendigt', um ? jetzt : k.bis, k.bis).run();
-    if (!neu.meta.changes) return kuendige(env, body, ip, jetzt); // genau jetzt kam eine Zahlung dazu, also nochmal mit dem neuen Ende
+    const neu = await db.prepare(`UPDATE kaeufe SET zum=?2, stand=?3, bis=?4 WHERE id=?1 AND bis=?5 AND stand=?6`).bind(k.id, spaeter ? zum : null, spaeter ? k.stand : 'gekuendigt', um ? jetzt : k.bis, k.bis, k.stand).run();
+    if (!neu.meta.changes) return kuendige(env, body, ip, jetzt); // genau jetzt kam eine Zahlung oder eine andere Kündigung dazu, also nochmal mit dem neuen Stand
     const bis = um ? jetzt : ende({ ...k, zum: spaeter ? zum : 0 }), tag = datum(bis, en), unterwegs = k.plan === 'monat' && !spaeter && bis < jetzt + UNTERWEGS;
     if (spaeter ? zum !== k.zum : k.stand === 'aktiv') info = ['Kündigung', `Vertrag ${k.id} ist gekündigt und endet am ${datum(bis)}.`];
     was = (art === 'widerruf' ? en ? 'The withdrawal period of 14 days is over, so we treat this as a cancellation. ' : 'Die Widerrufsfrist von 14 Tagen ist vorbei, darum behandeln wir das als Kündigung. ' : '')

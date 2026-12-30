@@ -332,3 +332,19 @@ test('Der Tageszähler des Formulars verrät nicht, zu wem es einen Vertrag gibt
     assert.deepEqual([(await an(ziel, 100)).mail, (await an('noch@example.com', 101)).mail], [true, false], ziel);
   }
 });
+
+test('Dieselbe erste Zahlung kommt doppelt und gleichzeitig: Der Vertrag bleibt, nichts geht zurück', async () => {
+  const a = await aufbau(); await a.kaufe('jahr'); const k = a.sql('SELECT * FROM kaeufe')[0]; a.m.zahle(k.zahlung);
+  dazwischen(a.env, /FROM kaeufe WHERE nutzer=/, () => a.sql("UPDATE kaeufe SET stand='aktiv', bis=?", plus(Date.now(), 12)));
+  assert.equal(await a.meldung(k.zahlung), 200); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'aktiv'); assert.equal(zurueck(a, k.zahlung), undefined);
+});
+test('Widerruf, während die Zahlung ankommt und schon gekündigt wird: Das Geld geht zurück', async () => {
+  const a = await aufbau(); await a.kaufe('monat'); const k = a.sql('SELECT * FROM kaeufe')[0]; a.m.zahle(k.zahlung);
+  dazwischen(a.env, /stand='widerrufen', mail=NULL/, () => a.sql("UPDATE kaeufe SET stand='gekuendigt', bis=?", plus(Date.now(), 1)));
+  await a.ruf('POST /kuendigen', { art: 'widerruf', email: MAIL }); await raeume(a.env); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'widerrufen'); assert.equal(zurueck(a, k.zahlung), '2.99');
+});
+test('Zwei Kündigungen gleichzeitig: Die spätere hebt die sofortige nicht auf', async () => {
+  const a = await aufbau(), k = await a.fertig('monat'), zum = new Date(k.bis + 20 * TAG).toISOString().slice(0, 10);
+  dazwischen(a.env, /SET zum=\?2, stand=\?3/, () => a.sql("UPDATE kaeufe SET stand='gekuendigt'"));
+  await kuendige(a.env, { art: 'ordentlich', email: MAIL, zum }, '1'); assert.deepEqual({ ...a.sql('SELECT stand, zum, bis FROM kaeufe')[0] }, { stand: 'gekuendigt', zum: null, bis: k.bis });
+});
