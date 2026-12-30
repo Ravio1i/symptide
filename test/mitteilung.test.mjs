@@ -66,6 +66,19 @@ test('Schon genommen, Heute nicht und Später gelten auch für Mitteilungen', as
   await heute({ aus: null, bis: new Date(um(9, 2) + 7000).toISOString() });
   assert.deepEqual([(await lauf(um(8))).length, (await lauf(um(9, 2))).length, (await lauf(um(9, 3))).length, (await lauf(um(9, 4))).length], [0, 0, 1, 0]);
 });
+test('Erinnerungen laufen bei veralteter Einwilligung weiter und enden mit dem Widerruf', async () => {
+  const { env, ruf, rein, um, lauf, frueher } = await neu(), s = await rein();
+  await ruf('PUT /doc', meta(), s); await ruf('POST /push', geraet('a').abo, s); frueher();
+  env.DB.roh.exec('UPDATE einwilligungen SET fassung=' + (FASSUNG - 1)); assert.equal((await ruf('PUT /doc', meta(), s)).st, 403); assert.equal((await lauf(um(8))).length, 1);
+  assert.equal((await ruf('DELETE /einwilligung', { sicher: 'ja' }, s)).st, 200); frueher(); assert.equal((await lauf(um(8))).length, 0);
+  assert.equal(env.DB.roh.prepare('SELECT count(*) n FROM push').get().n, 0);
+});
+test('Kommt der Widerruf während der Anmeldung eines Geräts, bleibt keines stehen', async () => {
+  const { env, ruf, rein } = await neu(), s = await rein(), echt = env.DB.prepare;
+  env.DB.prepare = sql => { if (/^INSERT INTO push/.test(sql)) env.DB.roh.exec('DELETE FROM einwilligungen'); return echt(sql); };
+  try { assert.equal((await ruf('POST /push', geraet('a').abo, s)).st, 403); } finally { env.DB.prepare = echt; }
+  assert.equal(env.DB.roh.prepare('SELECT count(*) n FROM push').get().n, 0);
+});
 test('Nach langem Ausfall kommt nichts Altes, nach einem Fehler ein neuer Versuch, ein weggefallenes Gerät verschwindet', async () => {
   const { env, ruf, rein, um, lauf, frueher } = await neu(), s = await rein(), da = () => env.DB.roh.prepare('SELECT count(*) n FROM push').get().n;
   await ruf('PUT /doc', meta(), s); await ruf('POST /push', geraet('a').abo, s); frueher();
