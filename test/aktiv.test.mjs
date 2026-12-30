@@ -11,7 +11,7 @@ const { DATEN: D, ENGLISCH: EN, Gesagt, Rueckblick, Termin, Muster } = globalThi
 const glatt = s => ' ' + s.toLowerCase().replace(/[^\p{L}\p{N}:]+/gu, ' ').trim() + ' ', kurz = (x, t) => x.finde(glatt(t)).map(e => [e.name, e.min ?? null, e.wann ?? null]);
 
 test('Aktivität im Text: Name, Dauer und Zeit', () => {
-  for (const [t, soll] of Object.entries({ '30 Minuten Cardio': ['Cardio', 30, null], '1h Gym': ['Gym', 60, null], '1,5 Stunden Gym': ['Gym', 90, null], Yoga: ['Yoga', null, null], 'Yoga 45 min': ['Yoga', 45, null], 'eine halbe Stunde Yoga': ['Yoga', 30, null],
+  for (const [t, soll] of Object.entries({ '30 Minuten Cardio': ['Cardio', 30, null], '1h Gym': ['Gym', 60, null], '1,5 Stunden Gym': ['Gym', 90, null], '0,5 Stunden Yoga': ['Yoga', 30, null], 'gestern Morgen 30 Minuten Yoga': ['Yoga', 30, 'gestern morgen'], '30 Minuten Yoga vorgestern Morgen': ['Yoga', 30, 'vorgestern morgen'], Yoga: ['Yoga', null, null], 'Yoga 45 min': ['Yoga', 45, null], 'eine halbe Stunde Yoga': ['Yoga', 30, null],
     'ich war im Gym und dann hatte ich Kopfschmerzen': ['Gym', null, null], 'gestern Abend 20 min meditiert': ['Meditation', 20, 'gestern abend'], 'vor 2 Stunden Yoga gemacht': ['Yoga', null, 'vor 2 stunden'], 'um 9 Uhr 30 Minuten Cardio': ['Cardio', 30, null] })) assert.deepEqual(kurz(de, t), [soll], t);
   for (const [t, soll] of Object.entries({ '30 minutes of cardio': ['Cardio', 30, null], '1h gym': ['Gym', 60, null], 'went to the gym and then had a headache': ['Gym', null, null], 'half an hour yoga yesterday': ['Yoga', 30, 'yesterday'] })) assert.deepEqual(kurz(en, t), [soll], t);
   assert.deepEqual(kurz(de, '1 Std Gym und 10 min Meditation'), [['Gym', 60, null], ['Meditation', 10, null]]);
@@ -71,7 +71,14 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     assert.equal((await ruf('POST /frei', { text: 'Gym 1h, Yoga 30 min', aktiv: true }, s)).rest, '');
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
     assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
+    antwort = '-'; const satzweise = await ruf('POST /frei', { text: 'Ich war beim Yoga. 1h Kopfschmerzen', aktiv: true }, s); assert.equal(satzweise.eintraege.find(x => x.kind === 'aktiv').min, undefined);
   } finally { globalThis.fetch = echt; }
+});
+test('Dauer bleibt im eigenen Satz, eine gemeinsame Zeit gilt für beide, Ausrüstung zählt nicht', () => {
+  const satz = (x, t) => { const da = glatt(t), o = [...t.matchAll(/[\p{L}\p{N}:]+/gu)]; return x.finde(da, pos => { const n = da.slice(0, pos).split(' ').filter(Boolean).length; return !!(o[n - 1] && o[n]) && /[.!?;\n]/.test(t.slice(o[n - 1].index + o[n - 1][0].length, o[n].index)); }).map(e => [e.name, e.min ?? null, e.wann ?? null]); };
+  for (const [t, soll] of Object.entries({ 'Ich war beim Yoga. 1h Kopfschmerzen': [['Yoga', null, null]], 'Kopfschmerzen eine Stunde. Yoga gemacht': [['Yoga', null, null]], 'Yoga, 1h': [['Yoga', 60, null]], '30 Min. Yoga': [['Yoga', 30, null]],
+    'gestern Morgen 30 Minuten Yoga und 20 Minuten Gym': [['Yoga', 30, 'gestern morgen'], ['Gym', 20, 'gestern morgen']], 'gestern 30 Minuten Yoga. 20 Minuten Gym': [['Yoga', 30, 'gestern'], ['Gym', 20, null]], 'gestern 1h Yoga und heute 1h Gym': [['Yoga', 60, 'gestern'], ['Gym', 60, 'heute']] })) assert.deepEqual(satz(de, t), soll, t);
+  for (const [t, soll] of Object.entries({ 'I did yoga half an hour ago': [['Yoga', null, 'half an hour ago']], 'I did yoga an hour ago': [['Yoga', null, 'an hour ago']], 'I had running shoes': [], 'I had a run': [['Laufen', null, null]], 'I was running': [['Laufen', null, null]] })) assert.deepEqual(satz(en, t), soll, t);
 });
 test('Auswahl: Häufiges zuerst mit der Dauer vom letzten Mal, dann das Übliche ohne Doppelte', () => {
   const e = (t, name, min) => ({ kind: 'aktiv', t, name, min }), l = D.aktivWahl([e('1', 'Tanzen', 20), e('2', 'gym', 45), e('3', 'Gym', 60), { kind: 'med', t: '4', name: 'Test' }]);

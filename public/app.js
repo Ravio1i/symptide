@@ -80,7 +80,7 @@ const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side =
   document.documentElement.style.setProperty('--hoch', h);
   for (const [k, n, a, z] of [['.s1', 70, .36, .54], ['.s2', 26, .54, .45]]) {
     const l = [];
-    for (let i = 0; i < n * dichte; i++) { const x = Math.random() * b | 0, y = Math.random() * h | 0, w = (a + Math.random() * z).toFixed(2); for (const d of [0, h]) l.push(`${x}px ${y + d}px 0 0 rgba(255,255,255,${w})`); }
+    for (let i = 0; i < n * dichte; i++) { const x = Math.random() * b | 0, y = Math.random() * h | 0, w = (a + Math.random() * z).toFixed(2); for (const d of [0, h]) l.push(`${x}px ${y + d}px 0 0 color-mix(in srgb,var(--hell) ${Math.round(w * 100)}%,transparent)`); }
     $(k).style.boxShadow = l.join();
   }
 })();
@@ -107,10 +107,17 @@ function faerbe(neu) {
   s.setProperty('--bg', neu[0]); s.setProperty('--ac', neu[1]); s.setProperty('--glow', neu[2]);
   if (!Schloss.zu()) $('meta[name=theme-color]').content = neu[0]; // die Farbe verrät die Phase
 }
+// Nachtmodus (nacht.js): gilt je Person, auch in der Fahrt mit dem neuesten Stand (liesMeta), bei „Abends“ entscheidet die Uhr dieses Geräts. Sagt, ob sich gerade etwas geändert hat
+const nachtUhr = (d = new Date()) => [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
+function nacht() {
+  if (!Nacht.setze(Nacht.gilt(liesMeta('nacht'), nachtUhr()))) return false;
+  himmelJetzt = ''; himmel();
+  return true;
+}
 function himmel(t = heute(), l = null) {
   const p = phase(t), f = grund(t, p), ist = t === heute(), bis = Date.now();
   const g = (l || log()).findLast(e => schein(e) && (ist ? bis - new Date(e.t) < 216e5 && new Date(e.t) <= bis : Z.tag(e.t) === t));
-  faerbe([f[0], f[1], g ? schein(g) : f[1]]);
+  if (!Fahrt.offen()) faerbe([f[0], f[1], g ? schein(g) : f[1]]); // in der Drift gilt deren Tag, auch wenn dahinter neu gezeichnet wird
   return p;
 }
 
@@ -237,7 +244,7 @@ function fluss(l) {
   const mitte = (t, k, inhalt) => { h += `<div class="z ab3${erst ? ' erst' : ''}">${inhalt}</div>`; erst = false; hoch += 64; };
   for (const t of tage) {
     const ruhig = t === S.leer && !je[t].length;
-    h += `<div class="tagb" data-tag="${t}">`; hoch = 0;
+    h += `<div class="tagb" data-tag="${t}">${kr.filter(x => x.von <= t && t <= (x.bis || heute())).map(x => Krank.flut(meta('krank'), x, t, heute())).join('')}`; hoch = 0;
     if (t !== heute() || tage.length > 1) mitte(t, '', `${welle(t, je[t])}<div class="tag mitte tagw" id="t-${t}">${t === heute() ? T`Heute` : (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t))}</div>`);
     if (woche(t)) mitte(t, '', `<button type="button" class="tag mitte wo" data-schwanger>${T`${woche(t)}. Woche beginnt`}</button>`);
     if (ruhig) mitte(t, '', `<button type="button" class="tag mitte" data-am="${t}">${icon('plus')}${T`Nichts eingetragen. Nachtragen?`}</button>`);
@@ -334,6 +341,27 @@ const einbauZu = () => { try { return !!localStorage.getItem(EINBAU_ZU); } catch
 const installiert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const einbauKarte = andere => { const weg = einbauWeg(!!einbau, navigator.userAgent, navigator.maxTouchPoints); return einbauZeigen(weg, installiert(), einbauZu(), log().length, andere) ? `<div class="card mahn" role="group" aria-label="${T`Als App installieren`}"><p class="body"><b>${T`Leg Symptide auf den Startbildschirm.`}</b> ${weg === 'iphone' ? T`Tippe im Browser auf Teilen, dann auf "Zum Home-Bildschirm". Melde dich danach dort an.` : T`Dann ist es einen Tipp entfernt.`}</p><div class="reihe">${weg === 'frage' ? `<button type="button" class="c on" data-einbauan>${T`Installieren`}</button>` : ''}<button type="button" class="c" data-einbauweg>${weg === 'frage' ? T`Jetzt nicht` : T`Verstanden`}</button></div></div>` : ''; };
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" ${Erinnern.istEintrag(x) ? 'data-mahn' : 'data-genommen'}="${E(x.id)}">${Erinnern.istEintrag(x) ? T`Eintragen` : x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
+// Ein Tipp kommt allein, nie neben einer anderen Karte, erst nach dem ersten Eintrag und nicht in der Schwangerschaft. Nie als Mitteilung.
+// Gezählt wird er, sobald er wirklich zu sehen ist: Hinter der Sperre, einem Blatt, der Drift oder dem fallenden Mond, in einem Tab im Hintergrund oder weiter unten in der Timeline wäre er sonst verbraucht
+const vorschlaege = () => Tipps.vorschlaege(Erinnern.liste(meta('erinnern')));
+let tippStand = null; // Kennung des gezeichneten Tipps, die Minutenuhr vergleicht damit: Seine Tageszeit kann vorbei sein
+const tippJetzt = () => !(rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false) || Krank.laeuft(meta('krank'), heute()).some(s => !krIstZu(s))) && !lauf() && log().length ? Tipps.jetzt(meta('tipps')) : null;
+const tippVor = x => x.merk && vorschlaege().find(v => v.id === 'vor-' + x.merk);
+const tagesTipp = () => { const x = tippJetzt(), v = x && tippVor(x); tippStand = x?.id; return x ? `<div class="card mahn" role="group" aria-label="${T`Tipp`}" data-tipp="${x.id}"><div class="mkopf"><button type="button" class="mauf" data-wissen="${E(x.zu)}"><b><span class="lab">${T`Tipp`}</span> ${T(x.text)}</b>${icon('re')}</button></div><p class="cap">${T(x.dazu)}</p><div class="reihe">${v ? `<button type="button" class="c on" data-tippan="${v.id}">${v.stunden ? T`Alle 2 Stunden erinnern` : T`Täglich erinnern`}</button>` : ''}<button type="button" class="c" data-tippweg>${T`Verstanden`}</button></div></div>` : ''; };
+function merkeTipp() {
+  const k = $('[data-tipp]'), id = k?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || blatt.open || app.inert || getComputedStyle(app).opacity < 1 || meta('tipps')[id]) return;
+  const a = k.getBoundingClientRect(), s = $('#strahl').getBoundingClientRect(); if (a.top >= s.bottom || a.bottom <= s.top) return;
+  if (tippJetzt()?.id !== id) return zeitstrahl(); // seine Tageszeit ging hinter dem Blatt vorbei: neu zeichnen, das ruft wieder hierher
+  db.ergaenze('meta/tipps', { [id]: heute() });
+}
+// Legt einen Vorschlag als Erinnerung an und gibt zurück, wie man das zurücknimmt
+function uebernimm(id) {
+  const v = vorschlaege().find(x => x.id === id); if (!v) return null;
+  const { name, um, zeiten, stunden } = v;
+  db.ergaenze('meta/erinnern', { [id]: { name: T(name), dose: null, art: 'frei', eintrag: false, um, zeiten, stunden, tage: null, am: null, ab: new Date().toISOString(), heute: null } });
+  return () => db.ergaenze('meta/erinnern', { [id]: null });
+}
+const spruchZeile = () => meta('start').spruch === true ? `<p class="cap spruch">${T(Tipps.spruch(heute()))}</p>` : '';
 const frische = () => Melden.frische(Erinnern.faellig(meta('erinnern'), log()).length > 0);
 const dran = id => Erinnern.faellig(meta('erinnern'), log()).find(x => x.id === id);
 // Hakt eine fällige Erinnerung ab und gibt zurück, wie man es zurücknimmt. Eine einmalige ist damit fertig und verschwindet aus der Liste
@@ -392,7 +420,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   const frisch = !alt || gezeichnet !== S.seite; gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${tagesTipp()}${spruchZeile()}${(l => l.length ? Krank.flutJetzt(Math.max(...l)) : '')(Krank.laeuft(meta('krank'), heute()).map(s => Krank.hoch(meta('krank')[s.id], s.von, heute()).at(-1)))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -486,7 +514,7 @@ function schau(beimBlaettern) {
   $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
   const bleibt = beimBlaettern && t === sicht && t !== heute(); sicht = t;
   if (!bleibt) kopfzeile(t);
-  nachladen(s);
+  nachladen(s); setTimeout(merkeTipp); // erst danach: Ein Sprung zu einem Tag zeichnet zuerst ganz unten und blättert dann
 }
 // Der Tag steht in einem eigenen Stück: Wird es eng, kürzt sich der Name der Phase, die Zahl bleibt ganz
 const chipTeile = art => { const i = art.lastIndexOf(' · '); return i < 0 ? [art] : [art.slice(0, i), art.slice(i)]; };
@@ -516,6 +544,7 @@ function drift() {
   if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = {};
   Fahrt.auf({
     log: l, marken, start: sicht || heute(), seiten, bereich: e => D.bereich(e, istSupp), bild: b => b === 'notiz' ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c.8 5.500 3 7.700 8.500 8.500-5.500.8-7.700 3-8.500 8.500-.8-5.500-3-7.700-8.500-8.500 5.500-.8 7.700-3 8.500-8.500z"/></svg>` : dimBild(b), name: b => T(D.bereiche[b][1]), mond: meta('start').driftmond !== false,
+    krank: t => { const x = Krank.staerkste(meta('krank'), t, heute()), v = x && Krank.stufen(meta('krank')[x.id], x.von, t); return x && { v: x.v, name: nenne(x.name), text: krankWort(x) + (v.length ? ', ' + T(D.stark[Math.max(...v) - 1]) : '') }; },
     staerke: e => e.kind === 'symptom' && e.level ? T(D.stark[e.level - 1]) : e.kind === 'stuhl' ? typName(e.typ) : '', monat: t => monatJahr(Z.datum(t)), monatKurz: t => monatK(Z.datum(t)).replace('.', ''), datum: t => kurz(Z.datum(t)), wort, uhr: e => uhr(new Date(e.t)), stimmen: D.stimmen, gesicht: n => [AUGEN, MUND[n - 1]], faerbe,
     tagText: t => (nah(t) ? titelTag(t) + ', ' : '') + kurz(Z.datum(t)), pause: n => dauer(n * 1440),
     // Grundfarbe aus der Phase des Tages, Schein aus seinem letzten Gefühl
@@ -556,7 +585,7 @@ const krankImMonat = (j, m) => Array.from({ length: raster(j, m).n }, (_, i) => 
 const legende = (arten, krank) => `<div class="lgs">${arten && [...arten].some(k => D.phasen[k]) ? farben(arten, 1) : ''}${launen()}${krank ? `<div class="cap lg"><span><i class="kr"></i>${T`krank`}</span></div>` : ''}</div>`;
 const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
-const launeFarbe = n => n ? D.stimmen[n - 1][1] : '#D9D4F5'; // ohne Stimmung bleibt die Welle hell
+const launeFarbe = n => n ? D.stimmen[n - 1][1] : nf('#D9D4F5'); // ohne Stimmung bleibt die Welle hell
 const laune = l => l.findLast(e => e.kind === 'stimmung')?.level || null;
 // Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig, in der Farbe der Stimmung. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
 function wochen(j, m, je, v, lf) {
@@ -718,7 +747,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
-  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; vertragWeg(); blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; vertragWeg(); blatt.close(); if (netz) Schloss.oeffne(); if (!nacht()) himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
@@ -822,6 +851,7 @@ function mondfall() {
 }
 function male() {
   if (!S.da) return;
+  nacht();
   mondfall();
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; pruefeMuster(); }
@@ -1332,8 +1362,59 @@ function speichereNeu() {
 // K ist die Krankheit im Formular, K.offen das Feld mit dem Kalender ('von' oder 'bis'). Ein Schub beginnt und endet mit einem Tipp
 let K = null, krankVon = null;
 const krankWort = x => x.schub ? T`${nenne(x.name)}, Schub Tag ${x.tag}` : T`${nenne(x.name)}, Tag ${x.tag}`;
-// Was gerade läuft, steht als ruhige Zeile über dem Plus
-const krankJetzt = () => Krank.laeuft(meta('krank'), heute()).map(x => `<button type="button" class="tag kra" data-krauf="${E(x.id)}">${icon('krank')}${E(krankWort(x))}</button>`).join('');
+// Was gerade läuft, steht über dem Plus: als Karte, solange heute noch nicht gesagt ist, wie es ist, danach als schmale Pille. Tippen oder Wischen klappt um
+const krZu = {}, pfeilBild = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const krankTage = (von, bis, n = 30) => { const l = []; for (let t = bis; t >= von && l.length < n; t = Z.plus(t, -1)) l.unshift(t); return l; };
+const krIstZu = s => krZu[s.id]?.tag === heute() ? krZu[s.id].zu : Object.entries(meta('krank')[s.id].verlauf || {}).some(([k, v]) => v && Z.tag(k.length === 10 ? Z.datum(k) : k) === heute());
+const krankJetzt = () => Krank.laeuft(meta('krank'), heute()).map(s => {
+  const x = meta('krank')[s.id], id = E(s.id), name = E(nenne(x.name)), jetzt = Krank.stufen(x, s.von, heute()).at(-1), wort_ = jetzt ? T(D.stark[jetzt - 1]) : '', tag = s.schub ? T`Schub, Tag ${s.tag}` : T`Tag ${s.tag}`;
+  if (krIstZu(s)) return `<button type="button" class="tag krpille" data-krid="${id}" data-krzu="${id}" aria-expanded="false">${icon('krank')}<b>${name}</b><span class="cap">${tag}${wort_ ? ' · ' + wort_ : ''}</span>${pfeilBild('M6 15l6-6 6 6')}</button>`;
+  return `<div class="card mahn krk" data-krid="${id}" role="group" aria-label="${name}"><div class="mkopf"><button type="button" class="mauf" data-krauf="${id}"><b>${name} <span class="cap">${tag}</span></b>${icon('re')}</button><button type="button" class="rund krrunter" data-krzu="${id}" aria-expanded="true" aria-label="${T`Karte einklappen`}">${pfeilBild('M6 9l6 6 6-6')}</button></div>
+  <div class="krw">${Krank.welle(krankTage(s.von, heute()).flatMap(t => Krank.hoch(x, s.von, t)), 300, 46)}</div><div class="seg" role="group" aria-label="${T`Wie ist es jetzt?`}">${[1, 2, 3, 0].map(v => `<button type="button" data-krs="${id} ${v}" aria-pressed="${!!v && v === jetzt}"${v && v === jetzt ? ' class="on"' : ''}><span>${v ? T(D.stark[v - 1]) : T`vorbei`}</span></button>`).join('')}</div></div>`;
+}).join('');
+const krankNeu = (id, fokus) => { const s = $('#strahl'); if (!s) return; zeitstrahl(); s.scrollTop = s.scrollHeight; const k = app.querySelector(`[data-krid="${CSS.escape(id)}"]`); k?.classList.add('frisch'); if (fokus) (k?.matches('button') ? k : k?.querySelector('[data-krzu]'))?.focus({ preventScroll: true }); };
+const krankKlapp = (id, zu_, fokus) => { krZu[id] = { tag: heute(), zu: zu_ }; krankNeu(id, fokus); };
+// Stärke ab jetzt, 0 heißt vorbei. Ein Schub endet für sich, die Krankheit bleibt
+function krankStufe(id, v) {
+  const alt = meta('krank')[id], s = Krank.laeuft(meta('krank'), heute()).find(x => x.id === id); if (!s) return;
+  db.ergaenze('meta/krank', { [id]: v ? { verlauf: { [new Date().toISOString()]: v } } : s.schub ? { schub: { [s.von]: { bis: heute() } } } : { bis: heute() } });
+  if (v) krZu[id] = { tag: heute(), zu: true }; krankNeu(id, true); if (!v) $('[data-neu]')?.focus({ preventScroll: true });
+  toast(v ? T`Ab jetzt ${T(D.stark[v - 1])}` : T`${nenne(alt.name)} vorbei`, T`Rückgängig`, () => { delete krZu[id]; krankZurueck(id, alt); krankNeu(id); });
+}
+// Nach unten wischen klappt die Karte zu. Die Knöpfe für die Stärke bleiben davon frei
+let krGezogen = false;
+app.addEventListener('pointerdown', ev => {
+  krGezogen = false; const g = ev.target.closest('.krk .mkopf,.krk .krw'); if (!g || ev.button) return;
+  const el = g.closest('.krk'), y0 = ev.clientY, aus = new AbortController(); let dy = 0;
+  addEventListener('pointermove', e => { dy = Math.max(0, e.clientY - y0); if (dy > 6 && !krGezogen) { krGezogen = true; el.classList.add('zieht'); } if (krGezogen) { el.style.transform = `translateY(${dy * .6}px)`; el.style.opacity = 1 - Math.min(.6, dy / 220); } }, aus);
+  const ab = e => { aus.abort(); el.classList.remove('zieht'); el.style.transform = el.style.opacity = ''; if (e.type === 'pointerup' && dy > 40) krankKlapp(el.dataset.krid, true); };
+  addEventListener('pointerup', ab, aus); addEventListener('pointercancel', ab, aus);
+});
+app.addEventListener('click', ev => {
+  if (krGezogen) { krGezogen = false; if (ev.target.closest('.krk')) return ev.stopPropagation(); }
+  const z = ev.target.closest('[data-krzu]')?.dataset.krzu, s = ev.target.closest('[data-krs]')?.dataset.krs.split(' ');
+  if (z || s) { ev.stopPropagation(); if (z) krankKlapp(z, !!ev.target.closest('.krk'), true); else krankStufe(s[0], +s[1]); }
+}, true);
+// Im Blatt zieht man die Welle mit dem Finger: jede Spalte ein Tag, je höher, desto stärker. Mit der Tastatur ist jeder Punkt ein Regler
+const krMalTage = () => krankTage(K.von, K.bis || heute()).slice(-28); // mehr Punkte trifft kein Finger
+function krMaler() {
+  if (K.dauer || !K.von) return ''; const tage = krMalTage(), x = { verlauf: { ...K.verlauf, ...krVerlauf().verlauf } }, w = tage.map(t => Math.max(...Krank.hoch(x, K.von, t))), sagt = tage.map(t => Krank.stufen(x, K.von, t).length); // zu sehen ist, was gespeichert wird
+  return `<section class="kat"><h3 class="lab">${T`Wie war es? Zieh die Welle`}</h3><div class="card krmal" data-krmal>${[3, 2, 1].map(v => `<span class="cap" aria-hidden="true">${T(D.stark[v - 1])}</span>`).join('')}${Krank.welle(w, 300, 120)}${w.map((v, i) => `<i role="slider" tabindex="0" data-krt="${tage[i]}" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${v}" aria-valuetext="${sagt[i] ? T(D.stark[v - 1]) : T`noch nichts gesagt`}" aria-label="${lang(Z.datum(tage[i]))}"${sagt[i] ? '' : ' class="offen"'} data-stil="left:${(i + .5) / w.length * 100}%;top:${(116 - 108 * v / 3) / 1.2}%"></i>`).join('')}</div><div class="krtage cap"><span>${tage.length > 1 ? knapp(Z.datum(tage[0])) : ''}</span><span>${tage.at(-1) === heute() ? T`Heute` : knapp(Z.datum(tage.at(-1)))}</span></div></section>`;
+}
+function krMalNeu(m, t) { const n = document.createElement('div'); n.innerHTML = krMaler(); stile(n); m.replaceChildren(...n.querySelector('.krmal').childNodes); if (t) m.querySelector(`[data-krt="${t}"]`)?.focus({ preventScroll: true }); }
+blatt.addEventListener('pointerdown', ev => {
+  const m = ev.target.closest('[data-krmal]'); if (!m || ev.button) return; ev.preventDefault(); const tage = krMalTage(), r = m.getBoundingClientRect(), aus = new AbortController(); let letzt = null;
+  const setz = e => { const i = Math.max(0, Math.min(tage.length - 1, Math.floor((e.clientX - r.left) / r.width * tage.length))), y = (e.clientY - r.top) / r.height, a = letzt ?? i; K.mal ||= {}; for (let j = Math.min(a, i); j <= Math.max(a, i); j++) K.mal[tage[j]] = y < .22 ? 3 : y < .52 ? 2 : 1; letzt = i; krMalNeu(m); };
+  setz(ev); try { m.setPointerCapture(ev.pointerId); } catch (_) {}
+  m.addEventListener('pointermove', setz, aus); for (const n of ['pointerup', 'pointercancel']) m.addEventListener(n, () => aus.abort(), aus);
+});
+blatt.addEventListener('keydown', ev => {
+  const p = ev.target.closest?.('[data-krt]'), r = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!p || !r) return; ev.preventDefault();
+  (K.mal ||= {})[p.dataset.krt] = Math.max(1, Math.min(3, +p.getAttribute('aria-valuenow') + r)); krMalNeu(p.closest('.krmal'), p.dataset.krt);
+});
+// Was gemalt wurde, ersetzt die Angaben dieser Tage. Tage außerhalb des Zeitraums bleiben ungespeichert.
+// Der Tag danach behält, was bisher für ihn galt. Sonst zöge ein gemalter Tag alle späteren mit
+const krVerlauf = () => { if (K.dauer || !K.mal) return {}; const da = new Set(krMalTage()), l = Object.entries(K.mal).filter(([t]) => da.has(t)); const v = {}; for (const k of Object.keys(K.verlauf || {})) if (l.some(([t]) => t === (k.length === 10 ? k : Z.tag(k)))) v[k] = null; for (const [t, n] of l) v[t] = n; for (const [t] of l) { const n = Z.plus(t, 1), galt = Krank.stufen(K, K.von, t).at(-1); if (galt && da.has(n) && !(n in v) && !Object.entries(K.verlauf).some(([k, x]) => x && (k.length === 10 ? k : Z.tag(k)) === n)) v[n] = galt; } return { verlauf: v }; };
 const krankStand = x => { const s = Krank.schuebe(x).at(-1), l = Krank.laeuft({ [x.id]: x }, heute())[0]; return x.dauer ? l ? T`Schub, Tag ${l.tag}` : s ? T`letzter Schub ${vonBis(s.von, s.bis)}` : T`chronisch` : l ? T`seit ${lang(Z.datum(x.von))}, Tag ${l.tag}` : x.von === x.bis ? lang(Z.datum(x.von)) : vonBis(x.von, x.bis); };
 function krankBlatt() {
   B = null; K = null; stufe = krankVon;
@@ -1349,7 +1430,7 @@ function krankForm(fokus) {
   oeffne(x.id || x.fest ? E(nenne(x.name)) : T`Eigene Krankheit`, x.id ? `<button type="button" class="link" data-krweg>${T`Löschen`}</button>` : '', `${x.fest ? '' : `<input class="card feld" name="krname" maxlength="60" autocomplete="off" value="${E(x.name)}" placeholder="${T`Name der Krankheit`}" aria-label="${T`Name der Krankheit`}">`}
   <div class="seg" role="group" aria-label="${T`Wie lange?`}">${[['', T`Vorübergehend`], ['1', T`Chronisch`]].map(([k, n]) => `<button type="button" data-krdauer="${k}" aria-pressed="${!!x.dauer === !!k}"${!!x.dauer === !!k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
   <div class="card block">${feld('von', x.dauer ? T`Seit wann?` : T`Beginn`, x.von ? tag(x.von) : T`ohne Datum`)}${x.dauer ? '' : feld('bis', T`Ende`, x.bis ? tag(x.bis) : T`noch krank`)}</div>${!x.dauer && x.offen === 'bis' && x.bis ? `<button type="button" class="link" data-krnoch>${T`Doch noch krank`}</button>` : ''}
-  ${x.dauer && x.id ? wAbschnitt(T`Schübe`, `<button type="button" class="card rc" data-krschub="${laeuft?.von || ''}"><b>${laeuft ? T`Schub ist vorbei` : T`Heute beginnt ein Schub`}</b>${icon(laeuft ? 'erledigt' : 'plus')}</button>${s.length ? `<ul class="hilft">${s.slice(-5).reverse().map(y => `<li>${y.bis ? y.von === y.bis ? lang(Z.datum(y.von)) : vonBis(y.von, y.bis) : T`seit ${lang(Z.datum(y.von))}`}</li>`).join('')}</ul>` : ''}`) : x.dauer ? `<p class="cap">${T`Schübe trägst du danach mit einem Tipp ein.`}</p>` : ''}${hinweis()}`,
+  ${x.dauer && x.id ? wAbschnitt(T`Schübe`, `<button type="button" class="card rc" data-krschub="${laeuft?.von || ''}"><b>${laeuft ? T`Schub ist vorbei` : T`Heute beginnt ein Schub`}</b>${icon(laeuft ? 'erledigt' : 'plus')}</button>${s.length ? `<ul class="hilft">${s.slice(-5).reverse().map(y => `<li>${y.bis ? y.von === y.bis ? lang(Z.datum(y.von)) : vonBis(y.von, y.bis) : T`seit ${lang(Z.datum(y.von))}`}</li>`).join('')}</ul>` : ''}`) : x.dauer ? `<p class="cap">${T`Schübe trägst du danach mit einem Tipp ein.`}</p>` : krMaler()}${hinweis()}`,
   `<button type="button" class="btn" data-krok${krankOk() ? '' : ' disabled'}>${x.id ? T`Speichern` : T`Eintragen`}</button>`, `<button type="button" class="rund zurueck" data-stufe aria-label="${T`Zurück`}">${icon('li')}</button>`);
   if (fokus) blatt.querySelector(fokus)?.focus();
 }
@@ -1363,7 +1444,7 @@ function krankFeld(k) {
 }
 function krankSpeichern() {
   if (!krankOk()) return; const id = K.id || neueId(), alt = meta('krank')[id] || null, dauer = !!K.dauer;
-  db.ergaenze('meta/krank', { [id]: { name: K.name.trim(), dauer: dauer || null, von: K.von || (dauer ? null : heute()), bis: Krank.ende(K) } });
+  db.ergaenze('meta/krank', { [id]: { name: K.name.trim(), dauer: dauer || null, von: K.von || (dauer ? null : heute()), bis: Krank.ende(K), ...krVerlauf() } });
   zu(); toast(alt ? T`Gespeichert` : T`Eingetragen`, T`Rückgängig`, () => krankZurueck(id, alt));
 }
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
@@ -1515,7 +1596,7 @@ async function redeLies(r, blob) {
   r.phase = 'fuellt'; zeigeRede();
   try { mehr = await deute(text, r.t); } catch (e) { mehr = { stand: standNach(e, 'fehler') }; }
   if (rede !== r) return; redeWeg();
-  const zeig = () => { if (S.da) { B = { ...freiLeer(), text, t: r.t }; if (mehr.stand) B.stand = mehr.stand; else uebernimm(B, text, mehr); freiBlatt(); } };
+  const zeig = () => { if (S.da) { B = { ...freiLeer(), text, t: r.t }; if (mehr.stand) B.stand = mehr.stand; else uebernimmText(B, text, mehr); freiBlatt(); } };
   if (blatt.open) nachBlatt = zeig; else zeig(); // ein offenes Blatt nicht überschreiben
 }
 const standNach = (e, sonst) => ['grenze', 'genug'].includes(e.message) ? e.message : sonst;
@@ -1555,7 +1636,7 @@ function deuteHier(text, t) {
 }
 const deuten = async (text, t) => freiAn() ? deute(text, t) : deuteHier(text, t);
 // Was im Text steht, kommt in den Entwurf b. Wurde der Text nur geändert, bleibt alles, was an den anderen Stellen schon eingestellt ist
-function uebernimm(b, text, mehr) {
+function uebernimmText(b, text, mehr) {
   const alt = b.buch, extra = mehr.stim && (mehr.stimT || b.id), alle = [...mehr.liste, ...(extra ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT, stelle: mehr.stimStelle }] : [])];
   // Gilt für alles dieselbe andere Zeit, übernimmt sie ein leerer Entwurf
   if (!alt && !b.zeitFest && !(b.mehr && anzahl())) { const { t } = Gesagt.verteile(alle.length && !(mehr.stim && !extra) ? alle : [], b, mittelArt, true); if (t !== b.t) Object.assign(b, { t, zeitFest: true }); }
@@ -1596,7 +1677,7 @@ async function fuelle() {
     if (b.wlauf !== lauf) return; b.wlauf = null; b.wstand = mehr.stand || '';
     if (B !== b) return; // inzwischen geschlossen, der Text bleibt im Entwurf
     if (b.wstand) return zeigeWort();
-    liesRaeder(); uebernimm(b, text, mehr);
+    liesRaeder(); uebernimmText(b, text, mehr);
   }
   Object.assign(b, { wort: '', wstand: '' }); gezeigt = null; zeigeBlatt(true); $('#buchlab')?.focus({ preventScroll: true });
 }
@@ -1604,7 +1685,7 @@ async function werteAus() {
   const b = B, text = b.text.trim(); if (!text || b.stand === 'laeuft') return;
   if (schonGelesen(b, text)) return freiBlatt('#buchlab');
   b.stand = 'laeuft'; zeigeFrei(); const gilt = () => B === b && b.stand === 'laeuft' && b.text.trim() === text;
-  try { const mehr = await deuten(text, b.t); if (!gilt()) return; liesRaeder(); uebernimm(b, text, mehr); b.hatte = !!b.stim; b.text = text; return freiBlatt('#buchlab'); } catch (e) { if (gilt()) b.stand = standNach(e, 'fehler'); }
+  try { const mehr = await deuten(text, b.t); if (!gilt()) return; liesRaeder(); uebernimmText(b, text, mehr); b.hatte = !!b.stim; b.text = text; return freiBlatt('#buchlab'); } catch (e) { if (gilt()) b.stand = standNach(e, 'fehler'); }
   if (B === b) zeigeFrei();
 }
 // Zurück ins Feld. Die Funde bleiben gemerkt, bis der Text neu gelesen ist
@@ -2095,6 +2176,27 @@ function mondSeite(vorn) {
 }
 // Um Mitternacht rückt die offene Seite einen Tag weiter
 function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
+/* ---------- Nachtmodus ---------- */
+const NACHTART = [['aus', 'Aus'], ['abends', 'Abends'], ['an', 'An']], NACHTTEXT = { sanft: 'Wärmer und etwas dunkler', kerze: 'Fast schwarz, warmes Licht', glut: 'Nur noch Rot und Orange' };
+const nachtStand = () => { const { art, stufe, von } = Nacht.plan(meta('nacht')), name = T(Nacht.FARBEN[stufe].name); return art === 'aus' ? T`Aus` : art === 'an' ? T`An, ${name}` : T`Abends ab ${von}, ${name}`; };
+const nachtBild = f => `<svg viewBox="0 0 64 36" aria-hidden="true"><rect width="64" height="36" fill="${f.phasen.l[0]}"/>${['m', 'f', 'o', 'l'].map((k, i) => `<circle cx="${11 + i * 14}" cy="13" r="4.500" fill="${f.phasen[k][1]}"/>`).join('')}<path d="M0 28q8-7 16 0t16 0 16 0 16 0" fill="none" stroke="${f.hell}" stroke-width="1.500"/></svg>`;
+function nachtSeite(zurueck) {
+  const p = Nacht.plan(meta('nacht'));
+  oeffne(T`Nachtmodus`, '', `<p class="body">${T`Dunkler, wärmer und mit weniger Blau. Sterne und Wellen werden ruhiger.`}</p>
+  <div class="seg" role="group" aria-label="${T`Nachtmodus`}">${NACHTART.map(([k, n]) => `<button type="button" data-nart="${k}" aria-pressed="${p.art === k}"${p.art === k ? ' class="on"' : ''}>${T(n)}</button>`).join('')}</div>
+  ${p.art === 'abends' ? `<div class="nzeit"><label class="lab">${T`Von`}<input class="card feld" name="nachtvon" type="time" required value="${p.von}"></label><label class="lab">${T`Bis`}<input class="card feld" name="nachtbis" type="time" required value="${p.bis}"></label></div><p class="cap" role="status" id="nstatus">${nachtSatz()}</p>` : ''}
+  <div class="nstufen" role="group" aria-label="${T`Stufe`}">${Object.entries(Nacht.FARBEN).map(([k, f]) => `<button type="button" class="card nst" data-nstufe="${k}" aria-pressed="${p.stufe === k}">${nachtBild(f)}<span class="name">${T(f.name)}<span class="cap">${T(NACHTTEXT[k])}</span></span></button>`).join('')}</div>`, '', zurueck);
+}
+const nachtSatz = () => { const j = uhr(new Date()); return Nacht.stufe() ? T`Jetzt ist es ${j}, der Nachtmodus ist also an.` : T`Jetzt ist es ${j}, der Nachtmodus ist also aus.`; };
+// Wer bei „Aus“ eine Stufe antippt, will sie sehen: Das schaltet ihn an
+function setzeNacht(neu, fokus) { db.ergaenze('meta/nacht', neu); nacht(); kontoBlatt('nacht'); $(fokus)?.focus({ preventScroll: true }); }
+blatt.addEventListener('click', ev => {
+  const { nart, nstufe } = ev.target.closest('[data-nart],[data-nstufe]')?.dataset || {};
+  if (nart) setzeNacht({ art: nart }, `[data-nart=${nart}]`);
+  else if (nstufe) setzeNacht({ stufe: nstufe, ...(Nacht.plan(meta('nacht')).art === 'aus' && { art: 'an' }) }, `[data-nstufe=${nstufe}]`);
+});
+// Beim Tippen der Uhrzeit bleibt das Feld stehen, sonst verlöre es nach jeder Ziffer den Fokus
+blatt.addEventListener('change', ev => { const k = { nachtvon: 'von', nachtbis: 'bis' }[ev.target.name]; if (!k || !ev.target.value) return; db.ergaenze('meta/nacht', { [k]: ev.target.value }); nacht(); $('#nstatus').textContent = nachtSatz(); });
 /* ---------- Dimensionen: welche Seiten die Timeline hat ---------- */
 // Q: die Seite, die gerade bearbeitet wird, als { id, l, r }. Ohne id ist sie neu
 let Q = null;
@@ -2208,10 +2310,11 @@ function kontoBlatt(seite = '', direkt = false) {
     oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, block([...ANDERE, 'krank'].map(k => schalter(`data-aus="${k}"`, k === 'krank' ? T`Krankheit` : T(TITEL[k]), aus[k] !== true)).join('')))}${teil(T`Körper`, bubbles('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, bubbles('g'))}<p class="cap">${T`Hell heißt: steht zur Auswahl. Tippe zum Umschalten.`}${eigene('k').length + eigene('g').length ? ' ' + T`Eigene lange drücken, um sie zu löschen.` : ''}</p>`, '', zurueck);
     $('.binnen').scrollTop = pos; return;
   }
+  if (seite === 'nacht') return nachtSeite(zurueck);
   if (seite === 'mond') return mondSeite(direkt ? schliessen : zurueck);
   if (seite === 'erinnern') {
-    const l = Erinnern.liste(meta('erinnern'));
-    return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, E(mittel(x)), `<span class="num">${E(Wann.text(x))}</span>`, 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${meldeTeil(l)}`, '', zurueck);
+    const l = Erinnern.liste(meta('erinnern')), vor = vorschlaege();
+    return oeffne(T`Erinnerungen`, '', `${block(l.map(x => ez(`data-merk="${E(x.id)}"`, E(mittel(x)), `<span class="num">${E(Wann.text(x))}</span>`, 'stift')).join('') + ez('data-merk=""', T`Neue Erinnerung`, '', 'plus'))}${vor.length ? `<section class="kat"><h3 class="lab">${T`Vorschläge`}</h3>${block(vor.map(x => ez(`data-vorschlag="${x.id}" aria-label="${T`${T(x.name)} übernehmen`}, ${Wann.text(x)}"`, T(x.name), `<span class="num">${Wann.text(x)}</span>`, 'plus')).join(''))}${vor.some(x => x.id === 'vor-wasser') ? `<p class="cap">${T`Bei Herz- oder Nierenschwäche gilt die Trinkmenge aus deiner Praxis.`}</p>` : ''}</section>` : ''}${meldeTeil(l)}`, '', zurueck);
   }
   if (seite === 'merk') {
     return oeffne(M.id ? T`Erinnerung ändern` : T`Neue Erinnerung`, M.id ? `<button type="button" class="link" data-merkweg>${T`Löschen`}</button>` : '', merkFelder(),
@@ -2230,7 +2333,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="nacht"', T`Nachtmodus`, nachtStand(), 're') + ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-spruch', T`Spruch des Tages`, meta('start').spruch === true) + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -2315,6 +2418,7 @@ addEventListener('click', async ev => {
   else if ('freium' in d) { if (freiAn()) { db.ergaenze('meta/ki', { frei: false, ton: false }); k.setAttribute('aria-checked', false); } else freiStart(true); }
   else if ('driftmond' in d) { const an = meta('start').driftmond === false; db.ergaenze('meta/start', { driftmond: an }); k.setAttribute('aria-checked', an); }
   else if ('gezeiten' in d) { const an = meta('start').gezeiten === false; db.ergaenze('meta/start', { gezeiten: an }); k.setAttribute('aria-checked', an); }
+  else if ('spruch' in d) { const an = meta('start').spruch !== true; db.ergaenze('meta/start', { spruch: an }); k.setAttribute('aria-checked', an); }
   else if ('mond' in d) { const an = meta('start').mond === false; db.ergaenze('meta/start', { mond: an }); k.setAttribute('aria-checked', an); }
   // Einschalten führt über die Erklärung, was es schützt und was nicht
   else if ('privat' in d) { if (Schloss.an()) { Schloss.aus(); k.setAttribute('aria-checked', false); } else { kontoBlatt('privat'); $('#titel').focus(); } }
@@ -2394,6 +2498,10 @@ addEventListener('click', async ev => {
     if (auf) { R = null; rueckBlatt('woche'); } else $('[data-neu]')?.focus({ preventScroll: true });
   }
   else if ('einbauan' in d || 'einbauweg' in d) { merkeEinbau(); if ('einbauan' in d && einbau) { einbau.prompt(); einbau = null; } zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
+  else if ('tippweg' in d || d.tippan) {
+    const weg = d.tippan && uebernimm(d.tippan); db.ergaenze('meta/tipps', { zu: heute() }); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true });
+    if (weg) toast(T`Erinnerung übernommen`, T`Rückgängig`, () => { weg(); if (S.tab === 'zeit') zeitstrahl(); });
+  }
   else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if (d.mittel) {
     const m = chipMittel()[+d.mittel], an = m && !mittelAn(m), art = m && mittelArt(m.name), { [art]: _, ...rest } = B.dazu || {};
@@ -2445,6 +2553,10 @@ addEventListener('click', async ev => {
   else if (d.nachtragen) trageNach(d.nachtragen);
   else if (d.spaeter) beantworte(d.spaeter, 'spaeter');
   else if (d.heutenicht) beantworte(d.heutenicht, 'nicht');
+  else if (d.vorschlag) {
+    const weg = uebernimm(d.vorschlag); kontoBlatt('erinnern'); $('#titel').focus();
+    if (weg) toast(T`Erinnerung übernommen`, T`Rückgängig`, () => { weg(); if (blatt.open && kSeite === 'erinnern' && !B) kontoBlatt('erinnern'); });
+  }
   else if ('merk' in d) { const x = Erinnern.liste(meta('erinnern')).find(x => x.id === d.merk); M = neueErinnerung(x); zeigeMerk(x ? '#titel' : '#merkname'); }
   else if (d.merkvor) { if (M.art !== 'med') M.name = k.textContent; else { const e = zuletzt('med', 5)[d.merkvor]; M.name = e.name; M.dose = e.dose || ''; } zeigeMerk(`[data-merkvor="${d.merkvor}"]`); }
   else if (d.merkart) { M.art = d.merkart; zeigeMerk(`[data-merkart=${d.merkart}]`); }
@@ -2596,12 +2708,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 let minute = '', tagJetzt = heute();
 setInterval(() => {
   const jetzt = uhr(new Date()); if (jetzt === minute || document.hidden) return; minute = jetzt;
+  if (S.da && nacht()) male(); if ($('#nstatus')) $('#nstatus').textContent = nachtSatz();
   if (S.da) { meer(); document.querySelectorAll('.ich').forEach(x => { x.innerHTML = ichInnen(); }); }
   if (tagJetzt !== heute()) { tagJetzt = heute(); mondNeu(); return male(); }
   if (!S.da || S.tab !== 'zeit' || !$('#jetzt')) return;
   $('#jetzt').textContent = T`Jetzt` + ' · ' + jetzt;
   const l = log().findLast(e => new Date(e.t) <= Date.now()), p = l ? (Date.now() - new Date(l.t)) / 6e4 : 0;
-  if (p >= 60 !== zacke || mahnInnen() !== mahnStand) zeitstrahl(); else if ($('#pause')) $('#pause').textContent = dauer(p);
+  if (p >= 60 !== zacke || mahnInnen() !== mahnStand || tippJetzt()?.id !== tippStand) zeitstrahl(); else { merkeTipp(); if ($('#pause')) $('#pause').textContent = dauer(p); }
 }, 1000);
 
 // Bei jedem Zurückkommen fragt der Abgleich den Server, auch vor der Anmeldung. Steht die Tür schon da, bleibt sie, wie sie ist:
@@ -2668,6 +2781,7 @@ async function siehNach() {
   } catch (_) {}
   ladeNeu();
 }
-document.addEventListener('visibilitychange', siehNach); addEventListener('pageshow', siehNach); blatt.addEventListener('close', () => setTimeout(ladeNeu, 7000));
+document.addEventListener('visibilitychange', siehNach); addEventListener('pageshow', siehNach); blatt.addEventListener('close', () => setTimeout(ladeNeu, 7000)); blatt.addEventListener('close', () => setTimeout(merkeTipp));
+for (const w of ['animationend', 'transitionend']) app.addEventListener(w, ev => { if (ev.target === app) merkeTipp(); }); // erst jetzt ist die Timeline ganz da
 setTimeout(siehNach, 1e4); setInterval(siehNach, 6e5);
 })();

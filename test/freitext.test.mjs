@@ -27,7 +27,7 @@ test('Ohne KI bleibt das Feld: nur auf dem Gerät oder nach einem Nein, das Mikr
   assert.match(feld({}, { an: false, nein: true }), /<textarea[^]*data-wort="ton"/); assert.doesNotMatch(feld({}, { an: false, nein: true }), /data-wortton/);
 });
 const lies = (B, { an = true, nein = false, mehr } = {}) => { const rufe = [], b = { t: 'x', ...B };
-  return new Function('B', 'freiLeer', 'freiBlatt', 'freiAn', 'hier', 'deute', 'deuteHier', 'zeigeWort', 'standNach', 'liesRaeder', 'uebernimm', 'gezeigt', 'zeigeBlatt', '$', zeile(/const schonGelesen = .*/) + zeile(/const deuten = .*/) + js.match(/async function fuelle\(\) \{[\s\S]*?\n\}/)[0] + 'return fuelle();')(b, () => ({ kind: 'frei' }), () => rufe.push('frage'), () => an, () => nein, async t => { rufe.push('ki ' + t); if (!mehr) throw new Error('aus'); return mehr; }, t => { rufe.push('gerät ' + t); return {}; }, () => {}, () => 'fehler', () => {}, () => rufe.push('da'), null, () => {}, () => null).then(() => ({ rufe, b })); };
+  return new Function('B', 'freiLeer', 'freiBlatt', 'freiAn', 'hier', 'deute', 'deuteHier', 'zeigeWort', 'standNach', 'liesRaeder', 'uebernimmText', 'gezeigt', 'zeigeBlatt', '$', zeile(/const schonGelesen = .*/) + zeile(/const deuten = .*/) + js.match(/async function fuelle\(\) \{[\s\S]*?\n\}/)[0] + 'return fuelle();')(b, () => ({ kind: 'frei' }), () => rufe.push('frage'), () => an, () => nein, async t => { rufe.push('ki ' + t); if (!mehr) throw new Error('aus'); return mehr; }, t => { rufe.push('gerät ' + t); return {}; }, () => {}, () => 'fehler', () => {}, () => rufe.push('da'), null, () => {}, () => null).then(() => ({ rufe, b })); };
 test('Ohne Zustimmung geht kein Text an die KI: Erst kommt die Frage, nach einem Nein liest nur das Gerät', async () => {
   const r = await lies({ wort: ' Kopfweh ' }); assert.deepEqual(r.rufe, ['ki Kopfweh']); assert.equal(r.b.wstand, 'fehler'); assert.equal(r.b.wort, ' Kopfweh ', 'nach einem Fehler steht der Text noch da');
   assert.deepEqual((await lies({ wort: 'Kopfweh' }, { an: false })).rufe, ['frage']);
@@ -72,8 +72,8 @@ test('Die Gesichter stehen über dem Feld, „Wie gestern“ darunter, und ein s
   assert.match(js, /return stimmReihe\(true\) \+ wortFeld\(\) \+ [^\n]*kurz_\(\)\)/); assert.match(js, /const kurz_ = [^\n]*wieGestern\(\)/);
   assert.match(js, /if \(!b\.stimFest\) Object\.assign\(b, mehr\.stim/); assert.match(js, /B\.stimFest = !!B\.stim;/); assert.match(js, /B\.stim \|\|= g\.stim;/);
 });
-// uebernimm() mit den echten Funktionen darum
-const nimm = (b, text, mehr, n = 0) => { new Function('Gesagt', 'Tagebuch', 'mittelArt', 'anzahl', js.match(/function uebernimm\([\s\S]*?\n\}/)[0] + 'return uebernimm;')(Gesagt, Tagebuch, art, () => n)(b, text, { liste: [], stim: null, behalten: true, ...mehr }); return b; };
+// uebernimmText() mit den echten Funktionen darum
+const nimm = (b, text, mehr, n = 0) => { new Function('Gesagt', 'Tagebuch', 'mittelArt', 'anzahl', js.match(/function uebernimmText\([\s\S]*?\n\}/)[0] + 'return uebernimmText;')(Gesagt, Tagebuch, art, () => n)(b, text, { liste: [], stim: null, behalten: true, ...mehr }); return b; };
 test('Der ganze Text bleibt: Funde kommen mit ihrer Stelle in den Entwurf, angetippte Chips mit demselben Namen gehen darin auf', () => {
   const b = nimm({ t: T0, mehr: [{ side: 'k', name: 'Kopfschmerzen', level: 1 }, { side: 'g', name: 'Traurig', level: 1 }] }, 'Kopfschmerzen, Nudeln, gut', { liste: [{ ...kopf, level: 3, stelle: [0, 13] }, { ...nudeln, stelle: [15, 21] }], stim: 4, stimStelle: [23, 26] }, 2);
   assert.deepEqual(b.liste.map(x => x.stelle), [[0, 13], [15, 21]]); assert.deepEqual(b.mehr.map(x => x.name), ['Traurig']); assert.equal(b.stim, 4); assert.deepEqual(b.stimStelle, [23, 26]); assert.equal(b.buch.text, 'Kopfschmerzen, Nudeln, gut'); assert.equal(b.buch.behalten, true);
@@ -96,3 +96,6 @@ test('Wer beim Ändern des Textes auf eine andere Seite geht, verliert weder Tex
   assert.equal(fest({ wort: 'Neu', liste: null }).wort, 'Neu', 'ohne gelesenen Text bleibt es ein Entwurf im Feld');
 });
 test('Nachsprechen in ein Tagebuch behält die eingetragenen Funde', () => { assert.match(js, /ton: rec, dran: null, stand: '' \}, !b\.buch && \{ liste: null/); });
+test('Kein Funktionsname steht zweimal in app.js, der spätere würde den früheren still ersetzen', () => {
+  const l = [...js.matchAll(/^(?:async )?function\*? (\w+)/gm)].map(m => m[1]); assert.deepEqual(l.filter((x, i) => l.indexOf(x) !== i), []);
+});
