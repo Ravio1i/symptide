@@ -77,7 +77,7 @@ const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side =
   document.documentElement.style.setProperty('--hoch', h);
   for (const [k, n, a, z] of [['.s1', 70, .36, .54], ['.s2', 26, .54, .45]]) {
     const l = [];
-    for (let i = 0; i < n * dichte; i++) { const x = Math.random() * b | 0, y = Math.random() * h | 0, w = (a + Math.random() * z).toFixed(2); for (const d of [0, h]) l.push(`${x}px ${y + d}px 0 0 rgba(255,255,255,${w})`); }
+    for (let i = 0; i < n * dichte; i++) { const x = Math.random() * b | 0, y = Math.random() * h | 0, w = (a + Math.random() * z).toFixed(2); for (const d of [0, h]) l.push(`${x}px ${y + d}px 0 0 color-mix(in srgb,var(--hell) ${Math.round(w * 100)}%,transparent)`); }
     $(k).style.boxShadow = l.join();
   }
 })();
@@ -103,6 +103,13 @@ function faerbe(neu) {
   himmelJetzt = neu.join(); const s = document.documentElement.style;
   s.setProperty('--bg', neu[0]); s.setProperty('--ac', neu[1]); s.setProperty('--glow', neu[2]);
   if (!Schloss.zu()) $('meta[name=theme-color]').content = neu[0]; // die Farbe verrät die Phase
+}
+// Nachtmodus (nacht.js): gilt je Person, bei „Abends“ entscheidet die Uhr dieses Geräts. Sagt, ob sich gerade etwas geändert hat
+const nachtUhr = (d = new Date()) => [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
+function nacht() {
+  if (!Nacht.setze(Nacht.gilt(meta('nacht'), nachtUhr()))) return false;
+  if (!Fahrt.offen()) { himmelJetzt = ''; himmel(); } // die Drift färbt sich selbst um
+  return true;
 }
 function himmel(t = heute(), l = null) {
   const p = phase(t), f = grund(t, p), ist = t === heute(), bis = Date.now();
@@ -518,7 +525,7 @@ const krankImMonat = (j, m) => Array.from({ length: raster(j, m).n }, (_, i) => 
 const legende = (arten, krank) => `<div class="lgs">${arten && [...arten].some(k => D.phasen[k]) ? farben(arten, 1) : ''}${launen()}${krank ? `<div class="cap lg"><span><i class="kr"></i>${T`krank`}</span></div>` : ''}</div>`;
 const ganz = fmt({ weekday: 'long', day: 'numeric', month: 'long' });
 const jeTag = l => { const je = {}; for (const e of l) (je[Z.tag(e.t)] ||= []).push(e); return je; };
-const launeFarbe = n => n ? D.stimmen[n - 1][1] : '#D9D4F5'; // ohne Stimmung bleibt die Welle hell
+const launeFarbe = n => n ? D.stimmen[n - 1][1] : nf('#D9D4F5'); // ohne Stimmung bleibt die Welle hell
 const laune = l => l.findLast(e => e.kind === 'stimmung')?.level || null;
 // Der Monat als Gezeiten: je Woche eine Welle, hoch heißt heftig, in der Farbe der Stimmung. Die Linie darunter ist der Zyklus, voll nur für eingetragene Periodentage
 function wochen(j, m, je, v, lf) {
@@ -784,6 +791,7 @@ function mondfall() {
 }
 function male() {
   if (!S.da) return;
+  nacht();
   mondfall();
   S.wer = db.ich().id;
   const s = meta('sprache').wert; if (s && s !== Sprachen.ist()) { Sprachen.setze(s); app.innerHTML = ''; pruefeMuster(); }
@@ -1958,6 +1966,27 @@ function mondSeite(vorn) {
 }
 // Um Mitternacht rückt die offene Seite einen Tag weiter
 function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
+/* ---------- Nachtmodus ---------- */
+const NACHTART = [['aus', 'Aus'], ['abends', 'Abends'], ['an', 'An']], NACHTTEXT = { sanft: 'Wärmer und etwas dunkler', kerze: 'Fast schwarz, warmes Licht', glut: 'Nur noch Rot und Orange' };
+const nachtStand = () => { const { art, stufe, von } = Nacht.plan(meta('nacht')), name = T(Nacht.FARBEN[stufe].name); return art === 'aus' ? T`Aus` : art === 'an' ? T`An, ${name}` : T`Abends ab ${von}, ${name}`; };
+const nachtBild = f => `<svg viewBox="0 0 64 36" aria-hidden="true"><rect width="64" height="36" fill="${f.phasen.l[0]}"/>${['m', 'f', 'o', 'l'].map((k, i) => `<circle cx="${11 + i * 14}" cy="13" r="4.500" fill="${f.phasen[k][1]}"/>`).join('')}<path d="M0 28q8-7 16 0t16 0 16 0 16 0" fill="none" stroke="${f.hell}" stroke-width="1.500"/></svg>`;
+function nachtSeite(zurueck) {
+  const p = Nacht.plan(meta('nacht'));
+  oeffne(T`Nachtmodus`, '', `<p class="body">${T`Dunkler, wärmer und mit weniger Blau. Sterne und Wellen werden ruhiger.`}</p>
+  <div class="seg" role="group" aria-label="${T`Nachtmodus`}">${NACHTART.map(([k, n]) => `<button type="button" data-nart="${k}" aria-pressed="${p.art === k}"${p.art === k ? ' class="on"' : ''}>${T(n)}</button>`).join('')}</div>
+  ${p.art === 'abends' ? `<div class="nzeit"><label class="lab">${T`Von`}<input class="card feld" name="nachtvon" type="time" required value="${p.von}"></label><label class="lab">${T`Bis`}<input class="card feld" name="nachtbis" type="time" required value="${p.bis}"></label></div><p class="cap" role="status" id="nstatus">${nachtSatz()}</p>` : ''}
+  <div class="nstufen" role="group" aria-label="${T`Stufe`}">${Object.entries(Nacht.FARBEN).map(([k, f]) => `<button type="button" class="card nst" data-nstufe="${k}" aria-pressed="${p.stufe === k}">${nachtBild(f)}<span class="name">${T(f.name)}<span class="cap">${T(NACHTTEXT[k])}</span></span></button>`).join('')}</div>`, '', zurueck);
+}
+const nachtSatz = () => { const j = uhr(new Date()); return Nacht.stufe() ? T`Jetzt ist es ${j}, der Nachtmodus ist also an.` : T`Jetzt ist es ${j}, der Nachtmodus ist also aus.`; };
+// Wer bei „Aus“ eine Stufe antippt, will sie sehen: Das schaltet ihn an
+function setzeNacht(neu, fokus) { db.ergaenze('meta/nacht', neu); nacht(); kontoBlatt('nacht'); $(fokus)?.focus({ preventScroll: true }); }
+blatt.addEventListener('click', ev => {
+  const { nart, nstufe } = ev.target.closest('[data-nart],[data-nstufe]')?.dataset || {};
+  if (nart) setzeNacht({ art: nart }, `[data-nart=${nart}]`);
+  else if (nstufe) setzeNacht({ stufe: nstufe, ...(Nacht.plan(meta('nacht')).art === 'aus' && { art: 'an' }) }, `[data-nstufe=${nstufe}]`);
+});
+// Beim Tippen der Uhrzeit bleibt das Feld stehen, sonst verlöre es nach jeder Ziffer den Fokus
+blatt.addEventListener('change', ev => { const k = { nachtvon: 'von', nachtbis: 'bis' }[ev.target.name]; if (!k || !ev.target.value) return; db.ergaenze('meta/nacht', { [k]: ev.target.value }); nacht(); $('#nstatus').textContent = nachtSatz(); });
 /* ---------- Dimensionen: welche Seiten die Timeline hat ---------- */
 // Q: die Seite, die gerade bearbeitet wird, als { id, l, r }. Ohne id ist sie neu
 let Q = null;
@@ -2071,6 +2100,7 @@ function kontoBlatt(seite = '', direkt = false) {
     oeffne(T`Auswahl anpassen`, '', `<p class="body">${T`Was du ausschaltest, steht beim Eintragen nicht mehr zur Auswahl. Was du schon eingetragen hast, bleibt.`}</p>${teil(T`Bereiche`, block([...ANDERE, 'krank'].map(k => schalter(`data-aus="${k}"`, k === 'krank' ? T`Krankheit` : T(TITEL[k]), aus[k] !== true)).join('')))}${teil(T`Körper`, bubbles('k'))}${lauf() ? `<p class="cap">${T`Beschwerden, bei denen Symptide in der Schwangerschaft warnt, stehen immer zur Auswahl.`}</p>` : ''}${teil(T`Gefühl`, bubbles('g'))}<p class="cap">${T`Hell heißt: steht zur Auswahl. Tippe zum Umschalten.`}${eigene('k').length + eigene('g').length ? ' ' + T`Eigene lange drücken, um sie zu löschen.` : ''}</p>`, '', zurueck);
     $('.binnen').scrollTop = pos; return;
   }
+  if (seite === 'nacht') return nachtSeite(zurueck);
   if (seite === 'mond') return mondSeite(direkt ? schliessen : zurueck);
   if (seite === 'erinnern') {
     const l = Erinnern.liste(meta('erinnern'));
@@ -2093,7 +2123,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
-  ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
+  ${kat(T`Darstellung`, ez('data-konto="nacht"', T`Nachtmodus`, nachtStand(), 're') + ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
@@ -2439,6 +2469,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 let minute = '', tagJetzt = heute();
 setInterval(() => {
   const jetzt = uhr(new Date()); if (jetzt === minute || document.hidden) return; minute = jetzt;
+  if (S.da && nacht()) male();
   if (S.da) { meer(); document.querySelectorAll('.ich').forEach(x => { x.innerHTML = ichInnen(); }); }
   if (tagJetzt !== heute()) { tagJetzt = heute(); mondNeu(); return male(); }
   if (!S.da || S.tab !== 'zeit' || !$('#jetzt')) return;
