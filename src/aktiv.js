@@ -11,7 +11,7 @@ const DE = {
   // nein gilt vor dem Wort, danach zählen nur neinNach: "Gym ohne Kopfschmerzen" war trotzdem Gym. andere: Es geht um jemand anderen, "mit meiner Freundin" aber nicht
   anders: /(?!)/,
   neinNach: / (?:nicht|will|wollen|wollte|wollten|muss|müssen|müsste|möchte|möchten|werde|werden|soll|sollen|sollte|sollten|plane|planen|vorhabe|übermorgen|geplant|ausgefallen|abgesagt|morgen)(?= )/u, andere: / (?:er|sie|hat|(?:mein|meine|unser|unsere|ihr|ihre|sein|seine) (?:freund|freundin|mann|frau|partner|partnerin|schwester|bruder|mutter|mama|vater|papa|sohn|tochter|kind|kinder|kollege|kollegin|chef|chefin|oma|opa|nachbar|nachbarin))(?= )/, liste: / (?:und|oder|noch|auch|zum|zur|ins|im|beim|dann) /g,
-  nein: / (?:kein\p{L}*|nicht|nie|ohne|statt|will|wollen|wollte|wollten|muss|müssen|müsste|möchte|möchten|werde|werden|soll|sollen|sollte|sollten|plane|planen|vorhabe|übermorgen|geplant|ausgefallen|morgen(?! (?:war|bin|hab|habe|ging)))(?= )/u, heute: / heute morgen(?= )/g,
+  nein: / (?:kein\p{L}*|nicht|nie|ohne|statt|will|wollen|wollte|wollten|muss|müssen|müsste|möchte|möchten|werde|werden|soll|sollen|sollte|sollten|plane|planen|vorhabe|übermorgen|geplant|ausgefallen|morgen(?! (?:war|bin|hab|habe|ging)))(?= )/u, heute: / (?:heute|gestern|vorgestern) morgen(?= )/g,
   zahl: { ein: 1, eine: 1, einer: 1, anderthalb: 1.5, eineinhalb: 1.5, zwei: 2, drei: 3, vier: 4, fünf: 5, zehn: 10, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfundvierzig: 45, sechzig: 60, neunzig: 90 },
   fest: { 'halbe stunde': 30, 'halben stunde': 30, viertelstunde: 15, dreiviertelstunde: 45 }, stunde: 'stunden?|std|h', minute: 'minuten?|min', // "vor 2 Stunden" sagt wann, nicht wie lange
   wann: /(?<= )(?:vor|seit|nach|in) (?:(?:etwa|ca|ungefähr) )?$/, danach: /^ (?:später|danach|davor|vorher)(?= |$)/, fuell: '(?:lang |lange |im |ins |beim |auf |ein bisschen )?', uhr: /(?<= )(?:um|gegen) \S+(?: uhr)?(?: \d\d)?(?= )/gu,
@@ -37,7 +37,7 @@ function baue(P) {
   const dauer = `(?:(?:\\p{L}{4,5} )?(${fest})|(?:(\\d{1,2})( 5)?|(${zahl})) ?(?:${P.stunde})(?: (?:(\\d{1,2})|(${zahl})) ?(?:${P.minute}))?|(?:(\\d{1,3})|(${zahl})) ?(?:${P.minute}))`;
   const alle = [...P.war.map(([n, w]) => [n, w, true]), ...P.worte.map(([n, w]) => [n, w, false])], name = w => alle.find(([, x]) => new RegExp(`^(?:${x})$`).test(w));
   const wort = new RegExp(`(?<= )(?:${alle.map(x => x[1]).join('|')})(?= )`, 'g'), davor = new RegExp(`(?<= )${dauer} ${P.fuell}$`, 'u'), dahinter = new RegExp(`^ (?:für |for |about |etwa |ca )?${dauer}(?= )`, 'u');
-  const minuten = m => { const [, f, h, halb, hw, mi, miw, nur, nurw] = m, n = f ? P.fest[f] : h || hw ? ((+h || P.zahl[hw]) + (halb ? .5 : 0)) * 60 + (+mi || P.zahl[miw] || 0) : +nur || P.zahl[nurw]; return n >= 1 && n <= 1440 ? n : 0; };
+  const minuten = m => { const [, f, h, halb, hw, mi, miw, nur, nurw] = m, n = f ? P.fest[f] : h || hw ? ((h ? +h : P.zahl[hw]) + (halb ? .5 : 0)) * 60 + (+mi || P.zahl[miw] || 0) : +nur || P.zahl[nurw]; return n >= 1 && n <= 1440 ? n : 0; };
   // da: geglätteter Text. Liefert { kind, name, min, wann, pos, ende } in der Reihenfolge des Textes
   function finde(da) {
     let bis = 0; // Ende der vorigen Aktivität samt ihrer Dauer. Eine Dauer dazwischen zählt so nur einmal, bei "Gym 1h, Yoga 30 min" zum Gym

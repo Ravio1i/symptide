@@ -11,7 +11,7 @@ const { DATEN: D, ENGLISCH: EN, Gesagt, Rueckblick, Termin, Muster } = globalThi
 const glatt = s => ' ' + s.toLowerCase().replace(/[^\p{L}\p{N}:]+/gu, ' ').trim() + ' ', kurz = (x, t) => x.finde(glatt(t)).map(e => [e.name, e.min ?? null, e.wann ?? null]);
 
 test('Aktivität im Text: Name, Dauer und Zeit', () => {
-  for (const [t, soll] of Object.entries({ '30 Minuten Cardio': ['Cardio', 30, null], '1h Gym': ['Gym', 60, null], '1,5 Stunden Gym': ['Gym', 90, null], Yoga: ['Yoga', null, null], 'Yoga 45 min': ['Yoga', 45, null], 'eine halbe Stunde Yoga': ['Yoga', 30, null],
+  for (const [t, soll] of Object.entries({ '30 Minuten Cardio': ['Cardio', 30, null], '1h Gym': ['Gym', 60, null], '1,5 Stunden Gym': ['Gym', 90, null], '0,5 Stunden Yoga': ['Yoga', 30, null], 'gestern Morgen 30 Minuten Yoga': ['Yoga', 30, 'gestern morgen'], '30 Minuten Yoga vorgestern Morgen': ['Yoga', 30, 'vorgestern morgen'], Yoga: ['Yoga', null, null], 'Yoga 45 min': ['Yoga', 45, null], 'eine halbe Stunde Yoga': ['Yoga', 30, null],
     'ich war im Gym und dann hatte ich Kopfschmerzen': ['Gym', null, null], 'gestern Abend 20 min meditiert': ['Meditation', 20, 'gestern abend'], 'vor 2 Stunden Yoga gemacht': ['Yoga', null, 'vor 2 stunden'], 'um 9 Uhr 30 Minuten Cardio': ['Cardio', 30, null] })) assert.deepEqual(kurz(de, t), [soll], t);
   for (const [t, soll] of Object.entries({ '30 minutes of cardio': ['Cardio', 30, null], '1h gym': ['Gym', 60, null], 'went to the gym and then had a headache': ['Gym', null, null], 'half an hour yoga yesterday': ['Yoga', 30, 'yesterday'] })) assert.deepEqual(kurz(en, t), [soll], t);
   assert.deepEqual(kurz(de, '1 Std Gym und 10 min Meditation'), [['Gym', 60, null], ['Meditation', 10, null]]);
