@@ -38,6 +38,14 @@ test('Neu gelesen: Ändert sich der Satz, gilt darin das Neue, außer man hat es
   const essen = { kind: 'essen', teile: ['Reis', 'Tee'], stelle: [0, 12] }, e = B.abgleich('Reis und Tee.', 'Gestern Reis und Tee.', [{ ...essen, teile: ['Reis'], hand: { teile: true } }], [{ ...essen, t: 'neu', stelle: [8, 20] }]); assert.deepEqual(e.map(x => [x.teile, x.t]), [[['Reis'], 'neu']]);
   const ohne = B.nurText('leichte Kopfschmerzen', 'nichts', [l, { ...l, id: 'x' }]); assert.deepEqual(ohne.map(x => x.stelle), [undefined, undefined]); assert.equal(B.nurText('leichte Kopfschmerzen', 'nichts', [l, { ...l, id: 'x' }], true).length, 1);
 });
+test('Neu gelesen: Ein gleicher Eintrag nimmt dem anderen den Fund nicht weg, selbst Markiertes bleibt, Übernommenes wird ganz neu gelesen', () => {
+  const alt = 'Um 9 Kopfschmerzen. Yoga war gut. Um 12 Kopfschmerzen.', neu = 'Yoga war gut. Um 12 Kopfschmerzen.', k = (id, t, level, a) => ({ kind: 'symptom', side: 'k', name: 'Kopfschmerzen', id, t, level, stelle: [a, a + 13] });
+  assert.deepEqual(B.abgleich(alt, neu, [k('a', '9', 1, 5), k('b', '12', 2, 40)], [{ ...k(undefined, '12', 2, 20) }]).map(x => [x.id, x.t, x.level, x.stelle]), [['a', '9', 1, undefined], ['b', '12', 2, [20, 33]]]);
+  const tee = { kind: 'essen', teile: ['Tee'], eigen: true, stelle: [0, 3] }; assert.equal(B.abgleich('Tee war gut.', 'Tee war sehr gut.', [tee], []).length, 1);
+  assert.equal(B.abgleich('Tee war gut.', 'Tee war sehr gut.', [tee], [{ ...tee, eigen: undefined }])[0].eigen, true);
+  const nein = 'Ich habe keine Kopfschmerzen.', x = { ...kopf, stelle: [15, 28] }; assert.equal(B.abgleich(nein, nein, [x], []).length, 1); assert.deepEqual(B.abgleich(nein, nein, [x], [], true), []);
+  assert.deepEqual([B.wohin('gut', 'Heute war alles gut', [0, 3]), B.wohin('gut', 'mies', [0, 3]), B.wohin('gut', 'gut', null)], [[16, 19], null, null]);
+});
 test('Speichern: Die Stelle steht nur beim Tagebuch, der Eintrag ist ein gewöhnlicher', () => {
   const { eintraege, marken } = B.teile([gym, { ...kopf, stelle: undefined }, kopf], ['a', 'b', 'c']);
   assert.ok(eintraege.every(x => !('stelle' in x))); assert.deepEqual(marken, [{ von: 11, bis: 14, id: 'a' }, { von: 34, bis: 47, id: 'c' }]);

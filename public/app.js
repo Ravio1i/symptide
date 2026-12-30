@@ -1091,7 +1091,7 @@ function packe() {
 // Auf eine andere Seite, während der Text noch im Feld steht: Er gilt so, wie er da steht, und wird mit eingetragen. Neu gelesen wird er erst auf Wunsch
 function textFest() {
   const text = B.wort?.trim(); if (!B.buch?.offen || !text) return;
-  Object.assign(B, { liste: Tagebuch.nurText(B.buch.text, text, B.liste || []), wort: '' }); Object.assign(B.buch, { offen: false, ungelesen: B.buch.text !== text, text });
+  Object.assign(B, { liste: Tagebuch.nurText(B.buch.text, text, B.liste || []), stimStelle: Tagebuch.wohin(B.buch.text, text, B.stimStelle), wort: '' }); Object.assign(B.buch, { offen: false, ungelesen: !!B.buch.ungelesen || B.buch.text !== text, text });
 }
 function wechsle(k, fokus = '#titel') {
   const von = B.kind; liesRaeder(); textFest(); B.dran = null; wortStopp(); packe(); lade(k); if (ohr) ohrZu(); if (k === 'notiz') B.her = von;
@@ -1559,7 +1559,7 @@ function uebernimm(b, text, mehr) {
   const alt = b.buch, extra = mehr.stim && (mehr.stimT || b.id), alle = [...mehr.liste, ...(extra ? [{ kind: 'stimmung', level: mehr.stim, t: mehr.stimT, stelle: mehr.stimStelle }] : [])];
   // Gilt für alles dieselbe andere Zeit, übernimmt sie ein leerer Entwurf
   if (!alt && !b.zeitFest && !(b.mehr && anzahl())) { const { t } = Gesagt.verteile(alle.length && !(mehr.stim && !extra) ? alle : [], b, mittelArt, true); if (t !== b.t) Object.assign(b, { t, zeitFest: true }); }
-  const liste = Tagebuch.abgleich(alt?.text ?? '', text, alt ? b.liste || [] : [], alle.map(x => x.t?.slice(0, 16) === b.t.slice(0, 16) ? { ...x, t: undefined } : x));
+  const liste = Tagebuch.abgleich(alt?.text ?? '', text, alt ? b.liste || [] : [], alle.map(x => x.t?.slice(0, 16) === b.t.slice(0, 16) ? { ...x, t: undefined } : x), alt?.ungelesen);
   // Ein selbst angetipptes Gesicht hat Vorrang
   if (!b.stimFest) Object.assign(b, mehr.stim && !extra ? { stim: mehr.stim, stimStelle: mehr.stimStelle } : b.stimStelle ? { stim: null, stimStelle: null } : {});
   if (b.mehr) b.mehr = b.mehr.filter(x => !liste.some(y => y.kind === 'symptom' && y.name === x.name && y.side === x.side));
@@ -1625,7 +1625,7 @@ function tippeMarke(m) {
 // Das angetippte Wort wird ein Eintrag. Eigenes kommt wie sonst in die Auswahl und wird dann auch ohne KI erkannt
 function wortAls(art) {
   const { von, text } = B.buch.wort, gross = text[0].toUpperCase() + text.slice(1), stelle = [von, von + text.length], kennt = l => l.find(n => [n, nenne(n)].some(x => x.toLowerCase() === text.toLowerCase()));
-  const x = { ...(art === 'essen' ? { kind: 'essen', teile: [gross] } : art === 'med' ? { kind: 'med', name: gross } : art === 'aktiv' ? { kind: 'aktiv', name: kennt(D.aktiv) || gross } : { kind: 'symptom', side: art, name: kennt([...D[art === 'k' ? 'koerper' : 'gefuehl'], ...eigene(art)]) || Sprachen.kanon(gross, art), level: 2, eigen: true }), stelle };
+  const x = { ...(art === 'essen' ? { kind: 'essen', teile: [gross] } : art === 'med' ? { kind: 'med', name: gross } : art === 'aktiv' ? { kind: 'aktiv', name: kennt(D.aktiv) || gross } : { kind: 'symptom', side: art, name: kennt([...D[art === 'k' ? 'koerper' : 'gefuehl'], ...eigene(art)]) || Sprachen.kanon(gross, art), level: 2 }), eigen: true, stelle };
   B.liste = Tagebuch.ordne([...(B.liste || []), x]); const i = String(B.liste.indexOf(x)); Object.assign(B.buch, { wort: null, auf: i }); zeigeFrei(); blatt.querySelector(`[data-mk~="${i}"]`)?.focus({ preventScroll: true });
 }
 // Aus den Zeilen werden Einträge, jeder mit seiner Zeit
@@ -1635,11 +1635,11 @@ const ausListe = (liste, jetzt) => liste.filter(freiDa).map(({ was, eigen, hand,
   const teile = x.teile.length ? x.teile : trenne(was, 3) || [was.trim()];
   return { ...x, kind: 'essen', art: x.id ? x.art : artVon(teile, t, x.art), name: war === String(teile) ? x.name : teile.join(', '), teile, t }; // war: schon eingetragen und unverändert, dann bleibt auch der Wortlaut
 });
-const merkeAusText = l => merkeEigene((l || []).filter(x => x.eigen).map(x => ({ ...x, quelle: x })));
+const merkeAusText = l => merkeEigene((l || []).filter(x => x.eigen && x.kind === 'symptom').map(x => ({ ...x, quelle: x })));
 const tagebuch = (t, note, marken) => ({ kind: 'notiz', t, note, marken });
 // Speichert, was erzählt wurde: neu oder ein geändertes Tagebuch. Steht der Text noch im Feld, wandern die Stellen nur mit, neu gelesen wird dann nichts
 function freiSpeichern() {
-  const { id, t: jetzt, stim, stimT, stimStelle } = B, alt = new Map(log().map(e => [e.id, e])), text = bereit() ? B.buch.text : B.text.trim();
+  const { id, t: jetzt, stim, stimT } = B, alt = new Map(log().map(e => [e.id, e])), text = bereit() ? B.buch.text : B.text.trim(), stimStelle = bereit() ? B.stimStelle : Tagebuch.wohin(B.buch?.text || '', text, B.stimStelle);
   if (id ? !text : !freiZahl() && !behaelt()) return;
   const roh = bereit() ? B.liste : Tagebuch.nurText(B.buch.text, text, B.liste, true), buch = id || behaelt();
   const mit = [...(stim ? [{ kind: 'stimmung', level: stim, t: stimT || jetzt, ...(stimStelle && { stelle: stimStelle }) }] : []), ...ausListe(roh, jetzt)];
