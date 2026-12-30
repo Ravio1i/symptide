@@ -1918,6 +1918,18 @@ function mondSeite(vorn) {
 }
 // Um Mitternacht rückt die offene Seite einen Tag weiter
 function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.binnen').scrollTop; kontoBlatt('mond', !$('.bkopf .zurueck')); $('.binnen').scrollTop = pos; $('#titel').focus({ preventScroll: true }); }
+// Verbundene Apps: je App eine Zeile im Profil, dahinter eine eigene Seite. Deren Name in kSeite ist die Kennung aus APPS.
+// an: Einträge kommen an. aus: ausgeschaltet. weg: getrennt, aber ältere Einträge sind noch ausgeblendet. null: nichts zu zeigen
+const syncStand = app => app !== 'unslip' || db.lokal() ? null : db.ich().unslip ? mitUnslip() ? 'an' : 'aus' : mitUnslip() ? null : 'weg';
+const syncWort = s => ({ an: T`Verbunden`, aus: T`Ausgeschaltet`, weg: T`Nicht verbunden` })[s], syncHaken = s => s === 'an' ? `<span class="syncan">${icon('erledigt')}</span>` : '';
+const syncZeile = app => { const s = syncStand(app); return s ? `<button type="button" class="ez" data-konto="${app}"><span class="name">${APPS[app]}<span class="cap">${syncWort(s)}</span></span>${syncHaken(s)}${icon('re')}</button>` : ''; };
+function syncSeite(app, block, zurueck) {
+  const s = syncStand(app), seit = db.ich().unslipSeit, name = APPS[app]; if (!s) return kontoBlatt();
+  const t = db.sammlung('log').filter(e => e.id.startsWith(app + '-') && !isNaN(new Date(e.t))).reduce((a, e) => Math.max(a, +new Date(e.t)), 0);
+  oeffne(name, '', `<div class="card infos"><b class="syncstand">${syncHaken(s)}${s === 'an' && seit ? T`Verbunden seit ${premTag(seit)}` : syncWort(s)}</b><span class="cap">${t ? T`Neuester Eintrag: ${kurz(new Date(t))}, ${uhr(new Date(t))}` : T`Noch kein Eintrag angekommen`}</span></div>
+  ${block(schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()))}<p class="cap">${T`Ausgeschaltet kommt nichts Neues an, und was schon da ist, wird ausgeblendet.`}</p>
+  ${s === 'weg' ? '' : `<p class="body">${T`${name} trägt deine Rückenschmerzen und Übungseinheiten hier ein.`} ${T`Aus deinem Tagebuch lesen kann ${name} nichts. Es erfährt nur, dass du Symptide nutzt.`}</p>`}${seit ? block(ez(`data-trenneapp="${app}"`, T`${name} trennen`, T`Was schon da ist, bleibt.`, '', ' weg')) : ''}`, '', zurueck);
+}
 function kontoBlatt(seite = '', direkt = false) {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
@@ -1925,6 +1937,7 @@ function kontoBlatt(seite = '', direkt = false) {
     oeffne(T`E-Mail verbinden`, '', `<p class="body">${T`Danach kannst du dich mit einem Code anmelden, den wir dir schicken. Gespeichert wird von der Adresse nur ein Prüfwert.`}</p><form class="gr"></form>`, '', zurueck.replace('data-konto', 'data-konto="zugang"'));
     return Anmelden.zeige(blatt.querySelector('.binnen form'), { verbinden: true, fertig: async () => { kontoBlatt('zugang'); $('#titel').focus(); toast(T`Verbunden`); await ladeWege(); } });
   }
+  if (Object.hasOwn(APPS, seite)) return syncSeite(seite, block, zurueck);
   if (seite === 'premium') return premiumSeite(zurueck);
   if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
@@ -1967,7 +1980,7 @@ function kontoBlatt(seite = '', direkt = false) {
   oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${konto ? '' : block(ez('data-konto="anmelden"', T`Anmelden`, T`Um über Geräte hinweg zu speichern`, 're'))}${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + schalter('data-schwanger-um', T`Schwangerschaft`, !!lauf()) + (lauf() ? ez('data-schwanger', T`Errechneter Termin`, wocheText(lauf()), 're') : ''))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
-  ${kat(T`Verbindungen`, db.lokal() ? '' : (db.ich().unslip || !mitUnslip() ? schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()) : '') + (db.ich().unslipSeit ? ez('data-trenneapp="unslip"', T`Unslip trennen`, T`Verbunden seit ${premTag(db.ich().unslipSeit)}`) : ''))}
+  ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
   ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
   ${kat(T`Darstellung`, ez('data-konto="seiten"', T`Seiten der Timeline`, T`${D.an(meta('seiten')).length - 1} von ${D.seiten.length - 1} an`, 're') + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
@@ -2126,7 +2139,7 @@ addEventListener('click', async ev => {
   else if (d.seite) { const an = meta('seiten')[d.seite] === false; db.ergaenze('meta/seiten', { [d.seite]: an }); k.setAttribute('aria-checked', an); if ($('#strahl')) zeitstrahl(); }
   else if (d.aus) { const an = meta('aus')[d.aus] === true; db.ergaenze('meta/aus', { [d.aus]: an ? null : true }); if (k.role === 'switch') k.setAttribute('aria-checked', an); else { k.classList.toggle('on', an); k.setAttribute('aria-pressed', an); } }
   else if (d.eigneu) { kNeu = d.eigneu; kontoBlatt('auswahl'); $('[name=eigenneu]').focus(); }
-  else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); k.setAttribute('aria-checked', an); }
+  else if ('unslip' in d) { const an = !mitUnslip(); S.wahl = null; db.ergaenze('meta/unslip', { an }); kontoBlatt(syncStand('unslip') ? 'unslip' : ''); ($('[data-unslip]') || $('#titel')).focus(); }
   // Eingeschaltet geht es gleich zur Periode, ohne sie gibt es keine Phasen
   else if ('zyklusUm' in d) { const an = !mitZyklus(); db.ergaenze('meta/zyklus', { an }); if (an) zyklusBlatt(); else { kontoBlatt(); $('[data-zyklus-um]').focus(); } }
   else if ('zyklus' in d) zyklusBlatt();

@@ -8,7 +8,7 @@ test('Das Profil ist in Kategorien geordnet, leere fallen weg', () => {
   const soll = {
     'Zyklus und Schwangerschaft': ['data-zyklus-um', 'data-zyklus', 'data-schwanger-um', 'data-schwanger'],
     'Eintragen': ['data-konto="erinnern"', 'data-konto="auswahl"', 'data-konto="vorlagen"', 'data-freium'],
-    'Verbindungen': ['data-unslip', 'data-trenneapp'],
+    'Verbindungen': ['Object.keys(APPS).map(syncZeile)'],
     'Sicherheit und Daten': ['data-abgleich', 'data-privat', 'data-konto="zugang"', 'data-konto="daten"'],
     'Darstellung': ['data-konto="seiten"', 'data-mond', 'sprachWahl()'],
   };
@@ -60,4 +60,12 @@ test('Anmelden im Profil willigt nicht ein, sondern fragt danach und lässt loka
   const an = js.match(/if \(seite === 'anmelden'\) \{[\s\S]*?\n  \}/)[0]; assert.match(an, /S\.will = 'neu'; zu\(\); await drin\(\)/); assert.doesNotMatch(an, /einwilligen\(/);
   assert.equal(js.split('db.einwilligen(').length, 2); assert.match(js, /'einwilligen' in d\) versuch\(k, async \(\) => \{[^}]*?await db\.einwilligen\(FASSUNG\)/);
   assert.match(js, /data-willnicht>\$\{T`Nur auf diesem Gerät speichern`\}/);
+});
+test('Verbindungen: je App eine Zeile mit Haken und Wort, Schalter und Trennen auf ihrer eigenen Seite', () => {
+  const stand = js.match(/const syncStand = (.*);\n/)[1], S = (unslip, an, lokal = false) => new Function('db', 'mitUnslip', `return (${stand})('unslip')`)({ ich: () => ({ unslip }), lokal: () => lokal }, () => an);
+  assert.deepEqual([S(true, true), S(true, false), S(false, false), S(false, true), S(true, true, true)], ['an', 'aus', 'weg', null, null]);
+  assert.match(js, /syncHaken = s => s === 'an' \?/); // Haken nur, wenn Einträge ankommen
+  assert.match(js.match(/const syncZeile = .*/)[0], /syncWort\(s\).*syncHaken\(s\)/); // nie nur die Farbe
+  const seite = js.match(/function syncSeite\([\s\S]*?\n\}/)[0];
+  for (const x of ['data-unslip', 'data-trenneapp', "'', zurueck)"]) assert.ok(seite.includes(x), x);
 });

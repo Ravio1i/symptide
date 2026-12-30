@@ -592,6 +592,8 @@ details[open] summary{margin-bottom:6px}
 .bkopf .cap{letter-spacing:0;font-weight:500}
 .ez svg{color:var(--mute);width:16px;height:16px}
 .ez.weg .name{color:#FFB4B4}
+/* Grüner Haken: Einträge kommen an. Daneben steht es immer auch als Wort */
+.syncan{display:flex}.syncan svg.i{color:#7FE0A6;width:22px;height:22px}.syncstand{display:flex;align-items:center;gap:8px}
 .schalter{position:relative;flex:none;width:44px;height:26px;padding:0;border-radius:13px;border:1.5px solid #9B95C4;background:none;transition:background .2s,border-color .2s}
 .schalter:before{content:"";position:absolute;left:4px;top:4px;width:15px;height:15px;border-radius:50%;background:var(--mute);transition:.2s}
 .schalter:after{content:"";position:absolute;inset:-11px -4px}
