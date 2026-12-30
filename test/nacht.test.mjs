@@ -54,7 +54,7 @@ test('Nachtmodus: Weiß und die Farben der Phasen und Stimmungen stehen in app.c
   // Dieselben Farben wie am Tag in daten.js
   const v = n => css.match(new RegExp(`--${n}:(#\\w+)`))[1];
   assert.deepEqual(['m', 'f', 'o', 'l'].map(k => v('f' + k)), ['m', 'f', 'o', 'l'].map(k => tag.phasen[k][1])); assert.deepEqual([1, 2, 3, 4, 5].map(i => v('g' + i)), tag.stimmen.map(x => x[1]));
-  for (const f of ['fahrt.js', 'start.js', 'app.js']) assert.deepEqual(lies(f).match(/(?<!nf\()'#fff(fff)?'|rgba\(255, ?255, ?255/gi) || [], [], f);
+  for (const f of ['fahrt.js', 'start.js', 'app.js']) assert.deepEqual(lies(f).match(/(?<!nf\()'#fff(fff)?'|(rgba\(|\[)255, ?255, ?255/gi) || [], [], f);
 });
 test('Nachtmodus: In der Drift bleibt deren Farbe, das Schloss zieht nach, und die offene Seite sagt immer die richtige Uhrzeit', () => {
   assert.match(js, /Nacht\.gilt\(liesMeta\('nacht'\)/); // nicht der Stand vom Beginn der Fahrt

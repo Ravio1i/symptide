@@ -290,7 +290,7 @@ globalThis.Fahrt = (() => {
       }
       zug(); c.globalAlpha = a * fern(d); c.strokeStyle = d < 3 ? verlauf(t, mx, Wd, 1) : s.laune; c.lineWidth = Math.max(.8, Math.min(2.6, 2.2 / d)); c.lineJoin = 'round'; c.stroke();
       if (t.krank && t.ka > .02 && d < 5) {
-        const g = c.createLinearGradient(mx - 1.15 * Wd, 0, mx - .62 * Wd, 0); g.addColorStop(0, css([255, 255, 255], .95)); g.addColorStop(1, css([255, 255, 255], 0));
+        const g = c.createLinearGradient(mx - 1.15 * Wd, 0, mx - .62 * Wd, 0); g.addColorStop(0, css(rgb(nf('#ffffff')), .95)); g.addColorStop(1, css(rgb(nf('#ffffff')), 0));
         c.globalAlpha = a * t.ka * .9 * fern(d); c.strokeStyle = g; c.lineWidth = Math.max(1, Math.min(3, 2.4 / d)); c.beginPath(); for (let i = 0; i < kamm.length && kamm[i] < mx - .6 * Wd; i += 2) c.lineTo(kamm[i], kamm[i + 1]); c.stroke();
       }
       if (d < 2) fertig(t);
