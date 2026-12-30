@@ -192,3 +192,8 @@ test('Vertrag nachsehen: Klappt es nicht, weiß die App das, und nach dem Abmeld
   const kaputt = async () => { throw new Error('x'); }, da = async () => ({ vertrag: v });
   assert.deepEqual((await Promise.all([nach(da), nach(kaputt), nach(kaputt, null), nach(kaputt, { kuendbar: false }), nach(da, undefined, 'vertragLauf++')])).map(x => JSON.parse(x)), [[v, false], [null, true], [null, true], [null, false], [null, false]]);
 });
+test('Abmelden vergisst den Vertrag, auch wenn die Einträge auf dem Gerät bleiben', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /await db\.abmelden\(\); vergissMuster\(\); vertragWeg\(\); if \(!db\.lokal\(\)\) return tuer\(\);/); assert.match(app, /kWege = null; vertragWeg\(\);/);
+  assert.match(app, /function vertragWeg\(\) \{ kVertrag = kPrem = null; kUnklar = false; vertragT = 0; vertragLauf\+\+; \}/);
+});

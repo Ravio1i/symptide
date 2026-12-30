@@ -667,7 +667,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
-  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = kVertrag = null; kUnklar = false; vertragT = 0; vertragLauf++; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; vertragWeg(); blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
@@ -1858,6 +1858,8 @@ async function ladeVertrag(immer) {
   kUnklar = !x; if (x) kVertrag = x.vertrag;
   if (stand() !== alt && blatt.open && !B && ['', 'daten', 'lokal'].includes(kSeite)) { const f = document.activeElement?.id === 'titel'; kontoBlatt(kSeite); if (f) $('#titel').focus(); }
 }
+// Beim Abmelden gehört nichts davon mehr hierher, auch keine Antwort, die noch unterwegs ist
+function vertragWeg() { kVertrag = kPrem = null; kUnklar = false; vertragT = 0; vertragLauf++; }
 const kuendLink = v => `/kuendigen?nr=${encodeURIComponent(v.nummer)}`;
 // Ohne Einwilligung bekommt die KI nichts, das Abo liefe aber weiter
 function vertragWarnung() {
@@ -2251,7 +2253,7 @@ addEventListener('click', async ev => {
     nachfrage.close();
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
-    versuch(k, async () => { await db.abmelden(); vergissMuster(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
+    versuch(k, async () => { await db.abmelden(); vergissMuster(); vertragWeg(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
   }
 });
 addEventListener('submit', ev => ev.preventDefault());
