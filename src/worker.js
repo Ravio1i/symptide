@@ -1,5 +1,6 @@
 import * as EN from './englisch.js';
 import { FASSUNG } from './fassung.js';
+import * as Aktiv from './aktiv.js';
 import * as Mitteilung from './mitteilung.js';
 import * as Oidc from './oidc.js';
 import * as Premium from './premium.js';
@@ -281,6 +282,7 @@ function restVon(text, da, l, zeiten, { teiler, fuell, nichtUhr, nein }) {
 }
 // Alles, was an der deutschen Sprache hängt. EN.FREI in englisch.js hat dieselben Felder
 const FREI = {
+  aktiv: Aktiv.de,
   teiler: FREI_TEILER, fuell: FREI_FUELL, nein: / (?:kein\p{L}*|nicht|nichts|nie|ohne) /u, regel: FREI_REGEL, beispiele: FREI_BEISPIELE, vorher: text => text.replace(/\b(\d{1,2})\.(\d\d)(?= ?uhr)/gi, '$1:$2'), // 9.30 Uhr
   arten: { Körper: 'k', Gefühl: 'g', Stimmung: 'stimmung', Essen: 'essen', Medikament: 'med', Verdauung: 'stuhl', Sex: 'sex' },
   // [Name in der Antwort, gespeicherter Name]
@@ -309,7 +311,8 @@ function haengeAn(l, da, { versatz, jetzt }) {
     ende = Math.max(ende, x.ende);
   }
 }
-function pruefeFrei(antwort, text, P) {
+// mitAktiv: Kennt die App schon Aktivitäten? Eine ältere Fassung im Speicher des Geräts könnte sie nicht anzeigen, dort bleiben sie im Rest für die Notiz
+function pruefeFrei(antwort, text, P, mitAktiv) {
   const { mitTag } = P, da = glatt(text), l = [], uhren = [], schon = new Set(), sex = sexStellen(da, P.sex), leer = x => !x || x === '-';
   const belegt = belegtIn(da), woerter = da.trim().split(' ');
   // Die Stelle im Text zu einem Zitat, auch wenn das Modell darin Tippfehler verbessert hat. Leer, wenn es sie nicht gibt
@@ -327,6 +330,7 @@ function pruefeFrei(antwort, text, P) {
     if (art !== 'sex' && P.verneint(da.slice(0, da.indexOf(z) + 1), z)) continue;
     const zeit = !leer(wann) && glatt(wann).trim().split(' ').every(w => woerter.some(v => aehnlich(w, v))) ? { wann: mitTag(wann, da) } : {}; let x = null;
     if (art === 'k' || art === 'g') {
+      if (mitAktiv && P.aktiv.ist(glatt(was))) continue; // "Yoga" ist keine Beschwerde
       const side = art, fest = P.namen[side].find(([n]) => n.toLowerCase() === was.toLowerCase())?.[1];
       if (!fest && !belegt(was) || was.length > 60) continue;
       const n = P.stufen.indexOf(zusatz.toLowerCase()) + 1 || (P.stufe?.(zusatz) ?? 0);
@@ -353,8 +357,30 @@ function pruefeFrei(antwort, text, P) {
   for (const { pos, ende, worte } of P.klo(da)) if (!l.some(x => x.kind === 'stuhl' && x.pos < ende + 25 && x.ende > pos - 25)) l.push({ kind: 'stuhl', worte, pos, ende });
   // Was zum Schutz gesagt wurde, kommt aus dem Text, auch wenn die KI es weglässt
   for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann, belegt = da.slice(von, bis).match(P.schutz) || [] } of sex) l.push({ kind: 'sex', belegt, worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
+  // Der geglättete Text hat keine Satzzeichen mehr, darum am Wort davor im Original nachsehen, was dort steht
+  const original = [...String(text).toLowerCase().matchAll(/[\p{L}\p{N}:]+/gu)], zeichenVor = pos => { const n = da.slice(0, pos).split(' ').filter(Boolean).length, a = original[n - 1], b = original[n]; return a && b ? String(text).slice(a.index + a[0].length, b.index) : ''; }, neuerSatz = pos => /[.!?;\n]/.test(zeichenVor(pos));
+  if (mitAktiv) for (const x of P.aktiv.finde(da, neuerSatz)) l.push({ ...x, ...(x.wann && { wann: mitTag(x.wann, da) }) });
   // Uhrzeiten, zu denen keine Zeile kam: Essen ohne Namen wird nachgefragt, der Rest geht als offen zurück, damit nichts still verschwindet
-  for (const u of uhrTeile(da, P.uhr)) {
+  const uhrenDa = uhrTeile(da, P.uhr), anAktiv = new Set();
+  // Erst bekommen Aktivitäten ihre Uhrzeit, auch wenn schon eine Zeile vom Modell dieselbe hat: davor, direkt danach ("Yoga um 9 Uhr") oder überlappend, denn
+  // bei "um 9 Uhr 30 Minuten Cardio" gehört die 30 zur Dauer. Ein genannter Tag bleibt davor stehen: gestern um 9 uhr
+  uhrenDa.forEach((u, i) => {
+    const frei = l.filter(x => x.kind === 'aktiv' && !anAktiv.has(x)), drin = frei.find(x => x.pos > u.pos && x.pos < u.ende), 
+      // Die Zahl in "um 9 Uhr, 30 Minuten später" gehört nicht zur Uhrzeit
+      zuviel = / (?:minuten?|min|stunden?|std|h|minutes?|mins?|hours?|hrs?) /.exec(da.slice(u.ende, u.ende + 9))?.index === 0 && da.slice(u.pos, u.ende).match(/(?<=\d.*) \d+$/)?.[0].length || 0, ende = drin ? drin.pos : u.ende - zuviel;
+    // "Yoga. Um 9 Uhr auf dem Klo": Die Uhrzeit nach der Aktivität gehört dem, was danach kommt
+    const weiter = u.worte && (neuerSatz(u.pos) || !neuerSatz(ende) && l.some(s => ['stuhl', 'sex'].includes(s.kind) && !s.wann && s.pos >= ende && s.pos < ende + 30 && !/ (?:und|dann|danach|and|then|afterwards) /.test(da.slice(ende, s.pos + 1))));
+    // Steht ein anderer Eintrag zwischen Uhrzeit und Aktivität, gehört sie ihm, auch wenn er seine Zeit schon hat
+    const nachher = drin || frei.find(x => x.pos >= ende && x.pos < ende + 30 && !(uhrenDa[i + 1]?.pos < x.pos) && P.versatz(da.slice(ende, x.pos)) === null && !P.gegessen.test(da.slice(ende, x.pos + 1)) && !l.some(s => s.kind !== 'aktiv' && s.pos >= ende && s.pos < x.pos));
+    const vorher = weiter ? null : frei.find(x => x.ende <= u.pos && !da.slice(x.ende, u.pos).replace(x.wann && glatt(x.wann).trim() || ' ', '').trim());
+    // "Yoga, um 9 Uhr 10 min Gym" meint Gym, "Yoga um 9 Uhr und 10 min Gym" meint Yoga
+    const x = nachher && /[,.!?;\n]/.test(zeichenVor(u.pos)) ? nachher : vorher || nachher;
+    if (!x) return;
+    const uhr = da.slice(u.pos, ende).trim();
+    anAktiv.add(x); u.fertig = true; x.wann = x.wann ? x.wann + ' ' + uhr : mitTag(uhr, da);
+  });
+  for (const u of uhrenDa) {
+    if (u.fertig) { if (P.gegessen.test(` ${u.worte} `) && !P.nichtUhr.test(` ${u.worte} `) && !l.some(x => x.kind === 'essen')) l.push({ kind: 'essen', teile: [], pos: u.ende, ende: u.ende }); continue; }
     if (!u.worte || uhren.some(x => x.includes(` ${P.uhrKern(u.wann)} `)) || P.nichtUhr.test(` ${u.worte} `)) continue;
     const nah = l.find(x => ['stuhl', 'sex'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
     if (nah) { nah.wann = mitTag(u.wann, da); continue; }
@@ -363,7 +389,7 @@ function pruefeFrei(antwort, text, P) {
   // Gegessen, ohne zu sagen was, übersieht das Modell gern. Die App fragt dann, was es war
   if (!l.some(x => x.kind === 'essen') && P.ohneNamen(da)) l.push({ kind: 'essen', teile: [] });
   // Eine Mahlzeit ist genannt, aber nichts kam heraus: nachfragen statt so zu tun, als stünde nichts da
-  const mahl = !l.length && !P.nichtUhr.test(da) && P.mahlzeit.find(m => woerter.some(w => aehnlich(m, w)));
+  const mahl = !l.some(x => x.kind !== 'aktiv') && !P.nichtUhr.test(da) && P.mahlzeit.find(m => woerter.some(w => aehnlich(m, w)));
   if (mahl) l.push({ kind: 'essen', teile: [], wann: mahl });
   // Nur Zahlen, nie der Inhalt: zeigt, ob das Modell nichts fand oder die Prüfung alles verwarf
   if (!l.length) console.log('Erzählen ohne Ergebnis, Zeilen vom Modell:', String(antwort || '').split('\n').filter(z => z.includes('|')).length);
@@ -371,10 +397,10 @@ function pruefeFrei(antwort, text, P) {
   const passt = l.slice(0, 20);
   return { eintraege: passt.map(({ pos, ende, belegt, ...x }) => x), rest: restVon(text, da, passt, uhren, P) };
 }
-async function verstehe(key, roh, P) {
+async function verstehe(key, roh, P, mitAktiv) {
   const text = P.vorher(roh);
   const messages = [{ role: 'system', content: P.regel }, ...P.beispiele.flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]), { role: 'user', content: text.replace(/\s+/g, ' ') }];
-  return pruefeFrei(await frage(key, messages, 0, 700), text, P);
+  return pruefeFrei(await frage(key, messages, 0, 700), text, P, mitAktiv);
 }
 
 // Aufnahme in Text, direkt bei Mistral über den EU-Zugang. Mitgeschickt werden nur typische Wörter und ein fester Beispielsatz, nie eigene Einträge
@@ -534,7 +560,7 @@ async function api(req, env) {
       // Hier können Beschwerden und Medikamente drinstehen, darum nur nach eigenem Einschalten
       if (!await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/ki' AND json_extract(data,'$.frei')=1").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
-      return frageKi(env, ich, 'ausfuellen', () => verstehe(env.MISTRAL_KEY, text, en ? EN.FREI : FREI), o => !o.eintraege.length);
+      return frageKi(env, ich, 'ausfuellen', () => verstehe(env.MISTRAL_KEY, text, en ? EN.FREI : FREI, body.aktiv === true), o => !o.eintraege.length);
     }
     case 'POST /empfehlungen': {
       const z = body.zeilen;

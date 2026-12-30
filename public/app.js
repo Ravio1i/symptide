@@ -20,6 +20,7 @@ const I = {
   stuhl: '<path d="M8 3v4.500a2.500 2.500 0 0 0 2.500 2.500h4a2.750 2.750 0 0 1 0 5.500h-5a2.750 2.750 0 0 0 0 5.500H16"/>',
   trinken: '<path d="M5 8h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8.500 2.500v2.500M12.500 2.500v2.500"/>',
   sex: '<path d="M12 20C6.500 16 3.500 12.700 3.500 9.200A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 8.500 1.600C20.500 12.700 17.500 16 12 20z"/>',
+  aktiv: '<path d="M8 12h8M8 5.500v13M16 5.500v13M4.500 8.500v7M19.500 8.500v7M2 11v2M22 11v2"/>',
   krank: '<path d="M14 14.500V5a2.500 2.500 0 0 0-5 0v9.500a4.500 4.500 0 1 0 5 0zM11.500 9v8.500"/>',
   notiz: '<path d="M5 7h14M5 12h14M5 17h8"/>',
   essen: '<path d="M6 3v7a2.3 2.3 0 0 0 4.600 0V3M8.300 3v18M17.500 21V3c-2.300 1.500-3.800 4.500-3.800 8.300h3.800"/>',
@@ -68,7 +69,9 @@ const trenne = (text, max = 1) => {
   return l.length && l.every(x => x.replace(/^\d+\s+/, '').split(/\s+/).length <= max) ? einzeln(l.map(x => x[0].toUpperCase() + x.slice(1))) : null;
 };
 const essen = e => e.teile?.length ? e.teile : trenne(e.name, /[,;\n]/.test(e.name) ? 3 : 1) || [e.name];
-const wort = e => e.kind === 'stuhl' ? T`Verdauung` : e.kind === 'sex' ? T`Sex` : e.kind === 'stimmung' ? T(D.stimmen[e.level - 1][0]) : e.kind === 'essen' ? essen(e).join(', ') : e.kind === 'symptom' ? nenne(e.name) : e.kind === 'notiz' ? T`Notiz` : e.name;
+// 90 wird „1 Std 30“, 45 wird „45 Min“
+const wieLange = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return !h ? T`${m} Min` : m ? T`${h} Std ${m}` : T`${h} Std`; };
+const wort = e => e.kind === 'aktiv' ? nenne(e.name) + (e.min ? ' ' + wieLange(e.min) : '') : e.kind === 'stuhl' ? T`Verdauung` : e.kind === 'sex' ? T`Sex` : e.kind === 'stimmung' ? T(D.stimmen[e.level - 1][0]) : e.kind === 'essen' ? essen(e).join(', ') : e.kind === 'symptom' ? nenne(e.name) : e.kind === 'notiz' ? T`Notiz` : e.name;
 const schein = e => e.kind === 'stimmung' ? D.stimmen[e.level - 1][1] : e.side === 'g' && D.stimmung[e.name];
 
 // Sterne: jede Ebene liegt doppelt untereinander, damit das Driften nahtlos ist
@@ -766,7 +769,7 @@ async function antworteVerb(ja) {
 }
 const codeText = c => c.match(/.{5}/g).join('-');
 // Muss zu FASSUNG in src/fassung.js passen, ein Test prüft das
-const FASSUNG = 3, SEITEN = 'https://get.sympti.de/';
+const FASSUNG = 4, SEITEN = 'https://get.sympti.de/';
 // Kündigen und widerrufen geht ohne Anmeldung (§§ 312k, 356a BGB). Die Links stehen überall, wo auch das Impressum steht, sobald es Premium zu kaufen gab
 let kuendbar = false;
 const vertragLinks = () => kuendbar ? `<br><a href="/kuendigen" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a>` : '';
@@ -784,7 +787,7 @@ function einwilligung() {
   <p class="body">${T`Beschreibst du eine Mahlzeit, teilt eine KI in Europa den Text in Zutaten auf.`}${schonKi ? ' ' + T`Sprechen oder Empfehlungen sind bei dir schon an. Dein Ja gilt auch dafür: Aufnahme und Text gehen an dieselbe KI.` : ''}</p>
   <p class="body">${T`Widerruf jederzeit in den Einstellungen.`}</p>
   <p class="cap">${T`Symptide ist keine Medizin-, Physio- oder Psychotherapie-App und ersetzt keine Behandlung. Im Notfall ruf die 112.`}</p>
-  <details class="mehrdazu"><summary>${T`Mehr dazu`}</summary><div class="gr"><p class="body">${T`Damit deine Einträge auf allen deinen Geräten da sind, speichert Symptide sie: Symptome, Gefühle, Krankheiten, Medikamente, Supplements, Verdauung, Essen, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
+  <details class="mehrdazu"><summary>${T`Mehr dazu`}</summary><div class="gr"><p class="body">${T`Damit deine Einträge auf allen deinen Geräten da sind, speichert Symptide sie: Symptome, Gefühle, Krankheiten, Medikamente, Supplements, Verdauung, Essen, Aktivitäten, Sex, Zyklus und Schwangerschaft. Das sind Daten über deine Gesundheit und dein Sexualleben. Dafür brauchen wir dein ausdrückliches Ja.`}</p>
   <p class="body">${T`Die Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Eine KI in Europa teilt den Text einer Mahlzeit in Zutaten auf. Sprechen, Empfehlungen und Mitteilungen schaltest du selbst ein.`}</p>${schonKi ? `<p class="body">${T`Sprechen oder Empfehlungen hast du schon eingeschaltet. Dein Ja gilt auch dafür: Aufnahme und Text gehen an dieselbe KI, die sie bis zu 30 Tage aufbewahren kann, um Missbrauch zu erkennen. Ausschalten kannst du beides jederzeit.`}</p>` : ''}
   <p class="body">${T`Du kannst jederzeit widerrufen: Schalte in den Einstellungen „Über Geräte hinweg speichern“ aus. Dann löscht Symptide die Einträge vom Server, und sie bleiben auf deinem Gerät. Was bis dahin passiert ist, bleibt erlaubt.`}</p>${hinweis()}</div></details>
   <div class="unten">${haken('ja-daten', T`Ich willige ein, dass Symptide die Daten über meine Gesundheit und mein Sexualleben so verarbeitet, wie es hier und in der Datenschutzerklärung steht.`)}${haken('ja-alter', T`Ich bin mindestens 16 Jahre alt.`)}
@@ -884,7 +887,7 @@ const gruppe = (titel, innen, kl = 'reihe') => `<fieldset class="gr"><legend cla
 const eigene = s => Object.entries(meta('eigene')).filter(([, x]) => x === s).map(([n]) => n);
 const zuletzt = (kind, n) => { const da = new Set(), l = []; for (const e of log().reverse()) { const k = e.kind === kind && (e.name + '|' + (e.dose || '')).toLowerCase(); if (k && !da.has(k)) { da.add(k); l.push(e); if (l.length === n) break; } } return l; };
 const gegessen = n => einzeln(log().reverse().filter(e => e.kind === 'essen').flatMap(essen).reverse()).reverse().slice(0, n);
-const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', supp: 'Supplements', stuhl: 'Verdauung', sex: 'Sex', notiz: 'Notiz' };
+const TITEL = { symptom: 'Wie geht’s dir?', essen: 'Mahlzeit', med: 'Medizin', supp: 'Supplements', stuhl: 'Verdauung', sex: 'Sex', aktiv: 'Aktivität', notiz: 'Notiz' };
 // Art der Mahlzeit: vorgeschlagen nach Uhrzeit. Selbst gewählt (B.artFest) gilt. Essen und Trinken sind ein Bereich, nur Getrunkenes ist ohne
 // genannte Mahlzeit ein Snack, sonst wäre ein Glas Wasser um 14 Uhr ein Mittagessen. Alte Einträge haben keine Art oder noch 'Getränk'
 const ARTEN = ['Frühstück', 'Mittagessen', 'Snack', 'Abendessen'];
@@ -963,7 +966,8 @@ const notizFeld = () => `<textarea id="note" class="card feld" name="note" maxle
 const notiz = () => B.kind === 'notiz' ? '' : B.id || B.kind === 'erledigt' ? `<div class="gr">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${T`Notiz`}</label>`)}${notizFeld()}</div>`
   // Leer nur ein kleiner Knopf, sonst sähe er neben „Schreib oder sprich“ wie ein zweites Textfeld aus. Geschriebenes steht als Karte da
   : B.note?.trim() ? `<button type="button" class="card nkarte" data-art="notiz">${icon('notiz')}<span>${E(B.note.trim().slice(0, 300))}</span>${icon('re')}</button>`
-  : `<button type="button" class="c nneu" data-art="notiz">${T`+ Notiz`}</button>`;
+  // Auf der Startseite steht dafür schon die Kachel da
+  : B.kind === 'symptom' ? '' : `<button type="button" class="c nneu" data-art="notiz">${T`+ Notiz`}</button>`;
 // Vorlagen sind selbst geschriebene Texte aus dem Profil. Jede hat ihr eigenes Dokument, denn eines allein darf auf dem Server nicht zu groß werden
 const vorlagen = () => db.sammlung('meta').filter(x => x.id.startsWith('vorlage-') && x.text).sort((a, b) => a.id < b.id ? -1 : 1);
 const notizSeite = () => { const l = vorlagen(); return `<div class="gr nseite">${kopfOhr('note', `<label class="lab" for="note" id="notelab">${T`Einfach drauflos schreiben`}</label>`)}${l.length ? `<div class="reihe" role="group" aria-label="${T`Vorlagen`}">${l.map(x => `<button type="button" class="c" data-vorlage="${E(x.id)}">${E(x.name)}</button>`).join('')}</div>` : ''}${notizFeld()}${l.length ? '' : `<p class="cap">${T`Schreibst du oft dasselbe? In den Einstellungen kannst du dir Vorlagen anlegen.`}</p>`}</div>`; };
@@ -1066,11 +1070,11 @@ const stufen = (titel, name, level) => gruppe(titel, [1, 2, 3].map(i => radio(na
 const staerke = () => stufen(T`Wie stark?`, 'level', B.level);
 // Ein Entwurf für alles: Die Startseite (kind 'symptom') sammelt Stimmung und Symptome, jede andere Art hat eine eigene Seite.
 // Beim Verlassen legt packe() ihre Angaben in B.dazu, lade() holt sie zurück. So geht beim Wechseln nichts verloren
-const ANDERE = ['essen', 'med', 'supp', 'stuhl', 'sex'], MITTEL = ['med', 'supp'];
+const ANDERE = ['essen', 'med', 'supp', 'stuhl', 'sex', 'aktiv'], MITTEL = ['med', 'supp'];
 // Was im Profil ausgeblendet ist, steht nicht mehr zur Auswahl. Schon Angetipptes, Einträge und frei Gesprochenes bleiben
 const warntBei = name => !!G.warnung({ kind: 'symptom', name, level: 3 });
 const versteckt = k => D.versteckt(k, meta('aus'), lauf() && warntBei);
-const LEER = () => ({ name: '', dose: '', typ: null, art: null, artFest: false, artAuf: false, teile: null, extra: null, stand: '', neuTeil: false, neuMed: false, schutz: null, lust: null, weh: null, ohne: false, gekuerzt: false });
+const LEER = () => ({ name: '', dose: '', typ: null, art: null, artFest: false, artAuf: false, teile: null, extra: null, stand: '', neuTeil: false, neuMed: false, schutz: null, lust: null, weh: null, ohne: false, gekuerzt: false, min: null, minFest: false, neuAktiv: false });
 const felder = () => Object.fromEntries(Object.keys(LEER()).map(k => [k, B[k]]));
 const sexAngabe = () => !!B.ohne || Object.keys(D.sex).some(k => B[k]);
 const lade = k => { Object.assign(B, LEER(), B.dazu?.[k], { kind: k }); };
@@ -1088,7 +1092,7 @@ function wechsle(k, fokus = '#titel') {
 // Von der Notiz geht es dorthin zurück, wo man sie geöffnet hat
 const heim = () => B.kind === 'frei' ? ausFrei() : wechsle(B.kind === 'notiz' && B.her || 'symptom');
 const ereignisse = () => [...new Set([...ANDERE.filter(k => B.dazu?.[k] && k !== B.kind), ...(ANDERE.includes(B.kind) && voll() ? [B.kind] : [])])];
-const kurzText = k => { const x = B.dazu[k]; return MITTEL.includes(k) ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? D.mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + typName(x.typ) : [T`Sex`, ...sexWorte(x)].join(' · '); };
+const kurzText = k => { const x = B.dazu[k]; return MITTEL.includes(k) ? [x.name, x.dose].filter(Boolean).join(' ') : k === 'essen' ? D.mahlzeitName(x) : k === 'stuhl' ? T`Verdauung` + ' · ' + typName(x.typ) : k === 'aktiv' ? wort({ ...x, kind: k }) : [T`Sex`, ...sexWorte(x)].join(' · '); };
 // Die Ablage steht fest über dem Knopf, damit jede Stärke zu sehen ist, ohne zu scrollen
 const ablage = () => B.kind === 'symptom'
   ? (l => l.length ? `<div class="reihe">${l.map(k => `<span class="c posten"><button type="button" data-art="${k}">${icon(k)}<span>${E(kurzText(k))}</span></button><button type="button" class="weg" data-abweg="${k}" aria-label="${T`${E(kurzText(k))} entfernen`}">×</button></span>`).join('')}</div>` : '')(ereignisse())
@@ -1162,7 +1166,7 @@ function startSeite() {
   const { l, eigen } = haeufige(), warn = warnNamen().map(n => 'k' + n), rest = B.mehr.map(x => x.side + x.name).filter(k => !l.includes(k) && !warn.includes(k)), arten = ANDERE.filter(k => !versteckt(k) || B.dazu?.[k]);
   const kurz_ = () => `<div class="gr eng" role="group" aria-labelledby="symlab">${alleKopf(eigen ? T`Häufig bei dir` : T`Symptome und Gefühle`)}<div class="reihe">${wieGestern()}${perChip()}${[...l, ...rest].map(symChip).join('')}${mittelChips()}${eigenesStart()}${mehrChip()}</div></div>` + (warn.length ? gruppe(T`In der Schwangerschaft`, warn.map(symChip).join('')) : '');
   return stimmReihe(true) + wortFeld() + `<div class="gr" id="freiliste">${listeInnen()}</div>` + (B.alle ? `<div class="gr eng">${alleKopf(T`Symptome und Gefühle`)}<div class="reihe">${wieGestern()}${perChip()}${mittelChips()}</div>${auswahl()}</div>` : kurz_())
-    + (arten.length || !versteckt('krank') ? `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}${versteckt('krank') ? '' : `<button type="button" data-krank>${icon('krank')}<span>${T`Krankheit`}</span></button>`}</div></div>` : '');
+    + `<div class="gr"><div class="lab">${T`Außerdem`}</div><div class="kacheln">${arten.map(k => `<button type="button" data-art="${k}"${B.dazu?.[k] ? ' class="on"' : ''}>${icon(k)}<span>${T(TITEL[k])}</span>${B.dazu?.[k] ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button>`).join('')}${versteckt('krank') ? '' : `<button type="button" data-krank>${icon('krank')}<span>${T`Krankheit`}</span></button>`}<button type="button" data-art="notiz"${B.note?.trim() ? ' class="on"' : ''}>${icon('notiz')}<span>${T`Notiz`}</span>${B.note?.trim() ? `<span class="vh">${T`ausgefüllt`}</span>` : ''}</button></div></div>`;
 }
 function auswahl() {
   const alle = s => [...new Set([...[...D[s === 'k' ? 'koerper' : 'gefuehl'], ...eigene(s)].filter(n => !versteckt(s + n) || B.mehr?.some(x => x.name === n && x.side === s)), ...(B.name && B.side === s ? [B.name] : [])])];
@@ -1193,6 +1197,7 @@ function innenteil() {
   }
   // Ein zweites Tippen nimmt die Angabe wieder weg
   if (B.kind === 'sex') return sexReihen(B, 'data-sex="') + (B.id ? '' : `<div class="reihe"><button type="button" class="c${B.ohne ? ' on' : ''}" data-ohne aria-pressed="${!!B.ohne}">${T`Ohne Angaben`}</button></div>`) + `<p class="cap">${T`Alles freiwillig. Diese Angaben gehen nie an die KI für Empfehlungen.`}</p>`;
+  if (B.kind === 'aktiv') return aktivSeite();
   if (B.kind === 'notiz') return notizSeite();
   // Aus der Rücken-App Unslip. Der Inhalt wird dort geändert, hier gehen Zeit und Notiz
   if (B.kind === 'unslip') return `<div class="gr"><div class="lab">${T`Aus Unslip`}</div><b>${E(B.name)}</b>${B.tags ? `<span class="cap">${E(B.tags.join(', '))}</span>` : ''}</div>`;
@@ -1203,6 +1208,11 @@ function innenteil() {
   return `${wahl}${l.length ? gruppe(T`Zuletzt genommen`, l.map((e, i) => radio('alt', i, !B.neuMed && B.name === e.name && B.dose === (e.dose || ''), `<b>${E(e.name)}</b><span class="num">${[e.dose && E(e.dose), Z.tag(e.t) === heute() ? T`heute ${uhr(new Date(e.t))}` : nah(Z.tag(e.t)) ? T`gestern` : kurz(new Date(e.t))].filter(Boolean).join(' · ')}</span>`, 'card rc')).join(''), 'liste') : ''}
   ${l.length && !B.neuMed ? `<button type="button" class="card rc" data-neumed><b>${T`+ Anderes`}</b></button>` : `<div class="gr"><label class="lab" for="med">${supp ? B.id || B.mahn?.med ? T`Supplement` : T`Neues Supplement` : B.id || B.mahn?.med ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${medHinweis()}</div>`}${l.length && !B.neuMed ? medHinweis() : ''}${holen}`;
 }
+// Aktivität: antippen, was es war, und wie lange. Die Dauer vom letzten Mal dieser Aktivität ist schon gewählt, solange man selbst keine gewählt hat (minFest), und lässt sich mit einem zweiten Tippen wegnehmen
+const aktivListe = () => { const l = D.aktivWahl(log()), da = B.name && !B.neuAktiv && !l.some(x => x.name === B.name); return da ? [{ name: B.name, min: null }, ...l] : l; };
+const minutenReihe = (min, attr, feld) => `<div class="reihe dauer">${D.minuten.map(n => `<button type="button" class="c num${min === n ? ' on' : ''}" ${attr}${n}" aria-pressed="${min === n}">${wieLange(n)}</button>`).join('')}<input class="card feld num" type="number" inputmode="numeric" min="1" max="1440" name="${feld}" value="${min && !D.minuten.includes(min) ? min : ''}" placeholder="${T`Min`}" aria-label="${T`Andere Dauer in Minuten`}"></div>`;
+const aktivSeite = () => `${B.quelle ? `<p class="cap">${T`Aus ${E(B.quelle)}`}</p>` : ''}<div class="gr" role="group" aria-labelledby="aktlab"><div class="lab" id="aktlab">${T`Was hast du gemacht?`}</div><div class="reihe">${aktivListe().map(x => `<button type="button" class="c${!B.neuAktiv && B.name === x.name ? ' on' : ''}" data-aktiv="${E(x.name)}" aria-pressed="${!B.neuAktiv && B.name === x.name}">${E(nenne(x.name))}</button>`).join('')}${B.neuAktiv ? '' : `<button type="button" class="c" data-neuaktiv>${T`+ Eigenes`}</button>`}</div>${B.neuAktiv ? mitOhr('aname', `<input class="card feld" name="aname" maxlength="60" autocomplete="off" value="${E(B.name)}" placeholder="${T`Zum Beispiel Tanzen`}" aria-label="${T`Eigene Aktivität`}">`) : ''}</div>
+  <div class="gr" role="group" aria-labelledby="dauerlab"><div class="lab" id="dauerlab">${T`Wie lange?`}</div>${minutenReihe(B.min, 'data-min="', 'min')}</div>`;
 const medHinweis = () => lauf() ? `<p class="cap">${T`Frag vor jedem Mittel deine Praxis oder Apotheke. Nachlesen kannst du bei`} <a href="https://www.embryotox.de/" target="_blank" rel="noopener noreferrer">Embryotox</a>${T`, dem Infoportal der Charité.`}</p>` : '';
 // Steht oben noch Text, kommt zuerst das Ausfüllen dran
 const fertig = () => B.id ? voll() : !(B.kind === 'symptom' && (hatWort() || nimmtAuf())) && (anzahl() > 0 || nurHaken());
@@ -1266,6 +1276,7 @@ function speichere() {
 // Die Angaben der gerade geladenen Art als Eintrag, ohne Zeit und Notiz
 const alsEintrag = () => ({
   stimmung: () => ({ kind: 'stimmung', level: B.stim }), stuhl: () => ({ kind: 'stuhl', typ: B.typ, side: 'k' }), essen: mahlzeit, notiz: () => ({ kind: 'notiz' }),
+  aktiv: () => ({ kind: 'aktiv', name: D.aktiv.find(n => [n, nenne(n)].some(x => x.toLowerCase() === B.name.trim().toLowerCase())) || B.name.trim(), ...(B.min && { min: B.min }), ...(B.quelle && { quelle: B.quelle }) }),
   sex: () => ({ kind: 'sex', ...Object.fromEntries(Object.keys(D.sex).filter(k => B[k]).map(k => [k, B[k]])) }),
 }[B.kind] || (() => ({ kind: MITTEL.includes(B.kind) ? 'med' : B.kind, name: B.name.trim(), ...(B.dose?.trim() && { dose: B.dose.trim() }) })))();
 function merkeEigene(l) {
@@ -1428,6 +1439,7 @@ function freiKarte(x, i) {
     offen: () => [T`„${x.worte}“`, `<span class="cap">${T`Das habe ich nicht verstanden, so wird es nicht eingetragen. Schreib es oben anders, oder war es eine Mahlzeit?`}</span><div class="reihe"><button type="button" class="c" data-fessen="${i}">${T`Mahlzeit`}</button></div>`],
     stuhl: () => [T`Verdauung`, bristolFeld('ftyp' + i, x.typ, T`Ohne Typ wird das nicht eingetragen.`)],
     sex: () => [T`Sex`, sexReihen(x, `data-fsex="${i} `)],
+    aktiv: () => [nenne(x.name), minutenReihe(x.min, `data-fmin="${i} `, 'fmin' + i)],
     essen: () => [T(artVon(x.teile, x.t || B.t, x.art)), x.teile.length ? `<div class="reihe">${x.teile.map((t, n) => `<button type="button" class="c" data-fteil="${i} ${n}" aria-label="${T`${E(t)} entfernen`}">${E(t)}<span class="x" aria-hidden="true">×</span></button>`).join('')}</div>` : `<input class="card feld" name="fwas${i}" maxlength="200" value="${E(x.was)}" placeholder="${T`Was gab es?`}" aria-label="${T`Was gab es?`}" autocomplete="off"><span class="cap">${T`Leer wird die Mahlzeit nicht eingetragen.`}</span>`],
   }[x.kind]();
   return `<div class="card infos fkarte"><div class="fkopf"><b>${E(titel)}</b>${freiZeit(i)}<button type="button" class="rund" data-fweg="${i}" aria-label="${T`${E(titel)} entfernen`}">${icon('zu')}</button></div>${freiRaeder(i)}${innen}</div>`;
@@ -1585,7 +1597,7 @@ async function fuelle() {
   if (v.stim && !b.stimFest) b.stim = v.stim; // ein selbst angetipptes Gesicht hat Vorrang
   b.mehr = [...b.mehr.filter(x => !v.symptome.some(y => y.name === x.name && y.side === x.side)), ...v.symptome.map(x => ({ name: x.name, side: x.side, level: x.level || 2 }))];
   for (const [k, x] of Object.entries(v.dazu)) b.dazu = { ...b.dazu, [k]: { ...LEER(), ...(k === 'essen' ? { name: x.teile.join(', '), teile: x.teile, art: x.art || null, artFest: !!x.art }
-    : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) }
+    : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) } : k === 'aktiv' ? { name: x.name, min: x.min || null, minFest: !!x.min }
     : { name: x.name, dose: x.dose || '', neuMed: !mittelVon(k, 5).some(e => e.name === x.name && (e.dose || '') === (x.dose || '')) }) } };
   Object.assign(b, { liste: [...(b.liste || []), ...v.rest], dran: null, wort: '', wstand: 'gefuellt', vorher, notiert: mehr.rest || '', nurNotiz: !alle.length });
   // Was sich nicht eintragen lässt. Passt es nicht mehr in die Notiz, bleibt es im Feld stehen statt gekürzt zu werden
@@ -1618,6 +1630,9 @@ function freiSpeichern() {
   if (tage.at(-1) !== heute()) springe(tage.at(-1)); else if (S.tab === 'zeit') $('#strahl')?.scrollTo({ top: 1e9, behavior: 'smooth' });
   toast(l.length > 1 ? T`${l.length} Einträge eingetragen` : T`Eingetragen`, T`Rückgängig`, () => ids.forEach(id => db.loesche('log/' + id)));
 }
+// Nur ganze Minuten bis zu einem Tag, alles andere heißt: keine Angabe
+const minutenAus = v => { const n = Math.round(+v); return n >= 1 && n <= 1440 ? n : null; };
+const zeigeDauer = (wahl, min) => blatt.querySelectorAll(wahl).forEach(x => { const an = +(x.dataset.min || x.dataset.fmin.split(' ')[1]) === min; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); });
 function freiEingabe(name, v) {
   const i = +name.replace(/\D+/, ''), x = B.liste?.[i];
   if (name === 'frei' && B.stand === 'schreibt') { B.text = v; return; }
@@ -1625,6 +1640,7 @@ function freiEingabe(name, v) {
   else if (name.startsWith('fstark')) x.level = +v;
   else if (name.startsWith('ftyp')) x.typ = +v;
   else if (name.startsWith('fwas')) x.was = v;
+  else if (name.startsWith('fmin')) { x.min = minutenAus(v); zeigeDauer(`[data-fmin^="${i} "]`, x.min); }
   stelleFuss();
 }
 const zeigeStaerken = () => { const x = $('#ablage'); if (x) { x.innerHTML = ablage(); x.scrollTop = 1e4; x.classList.toggle('voll', x.scrollHeight > x.clientHeight + 2); } stelleFuss(); };
@@ -1632,7 +1648,7 @@ blatt.addEventListener('input', ev => {
   const { name, value: v } = ev.target; if (!B) return;
   if (ev.target.closest('.bristol')) stelleBristol(ev.target.closest('.bristol'), +v);
   if (ev.isTrusted && ohr?.feld === name) ohrZu(); // selbst tippen beendet das Diktat
-  if (B.kind === 'frei' || B.liste && /^f(stark|typ|was)\d/.test(name)) return freiEingabe(name, v);
+  if (B.kind === 'frei' || B.liste && /^f(stark|typ|was|min)\d/.test(name)) return freiEingabe(name, v);
   if (name === 'sym') { const war = B.frei; B.side = v[0]; B.name = v.slice(1); B.frei = null; if (war) return zeigeBlatt('[name=sym]:checked'); }
   else if (name === 'level') B.level = +v;
   else if (/^level\d/.test(name)) { const x = gewaehlt()[+name.slice(5)]; (x.quelle || x).level = +v; }
@@ -1644,6 +1660,8 @@ blatt.addEventListener('input', ev => {
     if (!B.id && !B.neuMed) { B.neuMed = true; B.name = B.dose = ''; blatt.querySelectorAll('[name=alt]').forEach(r => { r.checked = false; }); }
     B[name === 'mname' ? 'name' : 'dose'] = v;
   } else if (name === 'name') { B.name = v; zerlege(); }
+  else if (name === 'aname') B.name = v;
+  else if (name === 'min') { B.min = minutenAus(v); B.minFest = !!B.min; zeigeDauer('[data-min]', B.min); }
   else if (name === 'note') B.note = v;
   else if (name === 'wort') { Object.assign(B, { wort: v, wstand: '', wlauf: null, vorher: null }); return zeigeWort(); }
   stelleFuss();
@@ -1771,7 +1789,7 @@ function rueckTipps(z) {
   if (db.lokal()) return ''; // nichts verlässt das Gerät
   if (lauf()) return `<h3 class="h3">${T`Empfehlungen sind aus`}</h3><p class="cap">${T`Die KI weiß nichts von deiner Schwangerschaft, und ihre Tipps sind nicht dafür geprüft. Frag deine Hebamme oder deine Praxis.`}</p>`;
   const was = `<details id="gesendet"><summary>${T`Was gesendet wird`}</summary>${punkte(z)}</details>`;
-  if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral, einer Firma aus Frankreich, schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Notizen, Mahlzeiten, Krankheiten, Medikamente, Supplements und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
+  if (!meta('ki').tipps) return `<details class="card kian"><summary>${T`Empfehlungen von einer KI`}</summary><div class="gr"><p class="cap">${T`Eine KI von Mistral, einer Firma aus Frankreich, schreibt sie. Dafür gehen nur die ausgezählten Zeilen dorthin, ohne deinen Namen. Mistral kann sie bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen. Notizen, Mahlzeiten, Krankheiten, Medikamente, Supplements, Aktivitäten und Sex nicht. Du kannst es jederzeit wieder ausschalten.`}</p>${was}<button type="button" class="btn" data-tipps="1">${T`Einschalten`}</button></div></details>`;
   const aus = `<button type="button" class="c" data-tipps="0">${T`Ausschalten`}</button>`;
   // Wer nur wenige hat, bekommt sie nicht schon beim Öffnen, sondern auf Wunsch, und kann die letzten hier nachlesen
   if (basis() && !R.stand && !R.tipps) {
@@ -2320,6 +2338,10 @@ addEventListener('click', async ev => {
   else if (d.mart) { B.mart = d.mart; zeigeBlatt(`[data-mart=${d.mart}]`); stelleFuss(); }
   else if (d.zusupp) { const n = d.zusupp; merkeMittel(n, 'supp'); zeigeBlatt('#titel'); toast(T`${n} ist jetzt ein Supplement`, T`Rückgängig`, () => { merkeMittel(n, 'med'); if (B?.kind === 'supp') zeigeBlatt('#titel'); }); }
   else if ('neumed' in d) { Object.assign(B, { neuMed: true, name: '', dose: '' }); zeigeBlatt('#med'); }
+  else if (d.aktiv) { const x = aktivListe().find(x => x.name === d.aktiv), an = B.neuAktiv || B.name !== d.aktiv; Object.assign(B, { neuAktiv: false, name: an ? d.aktiv : '', ...(!B.id && !B.minFest && { min: an && x?.min || null }) }); zeigeBlatt(`[data-aktiv="${CSS.escape(d.aktiv)}"]`); }
+  else if ('neuaktiv' in d) { Object.assign(B, { neuAktiv: true, name: '', ...(!B.id && !B.minFest && { min: null }) }); zeigeBlatt('[name=aname]'); }
+  else if (d.min) { B.min = B.min === +d.min ? null : +d.min; B.minFest = !!B.min; const f = blatt.querySelector('[name=min]'); if (f) f.value = ''; zeigeDauer('[data-min]', B.min); stelleFuss(); }
+  else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); x.min = x.min === +n ? null : +n; if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
   else if (d.sex) {
     const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert; B.ohne = false; const o = $('[data-ohne]'); o?.classList.remove('on'); o?.setAttribute('aria-pressed', false);
     blatt.querySelectorAll(`[data-sex^="${f} "]`).forEach(x => { const an = x === k && !!B[f]; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();

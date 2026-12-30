@@ -16,6 +16,17 @@ globalThis.DATEN = {
     lust: ['Lust', [[1, 'Wenig', 'Wenig Lust'], [2, 'Mittel', 'Mittlere Lust'], [3, 'Viel', 'Viel Lust']]],
     weh: ['Schmerzen', [[1, 'Leichte', 'Leichte Schmerzen'], [2, 'Mittlere', 'Mittlere Schmerzen'], [3, 'Starke', 'Starke Schmerzen']]],
   },
+  // Aktivität: was zur Auswahl steht, solange man nichts Eigenes hat, und die Dauer in Minuten zum Antippen. Bewusst nur Name und Dauer, keine Sätze,
+  // Gewichte oder Pläne. Ein Eintrag ist { kind: 'aktiv', name, min, quelle }, quelle nur, wenn ihn eine andere App geschickt hat (ADR-0028)
+  aktiv: ['Gym', 'Cardio', 'Yoga', 'Meditation', 'Laufen', 'Spaziergang', 'Radfahren', 'Schwimmen'],
+  minuten: [15, 30, 45, 60, 90],
+  // Eigene und häufige Aktivitäten zuerst, dann die üblichen. Je Name mit der Dauer vom letzten Mal, damit ein Tipp reicht. Groß und klein zählt gleich
+  aktivWahl(log, max = 10) {
+    const m = new Map();
+    for (const e of log) if (e.kind === 'aktiv' && e.name?.trim()) { const k = e.name.trim().toLowerCase(), x = m.get(k) || { name: e.name.trim(), n: 0, t: '' }; x.n++; if (e.t >= x.t) Object.assign(x, { t: e.t, min: e.min || null }); m.set(k, x); }
+    const da = [...m.values()].sort((a, b) => b.n - a.n || (a.t < b.t ? 1 : -1));
+    return [...da.map(({ name, min }) => ({ name, min })), ...DATEN.aktiv.filter(n => !m.has(n.toLowerCase())).map(name => ({ name, min: null }))].slice(0, max);
+  },
   // Himmel in der Schwangerschaft, je Drittel [Grundfarbe, Akzent]
   schwanger: [['#0B1D36', '#9AD0FF'], ['#0A2433', '#8FD9F2'], ['#141F40', '#AFC6FF']],
   // Wie geht's dir? Stufe 1 bis 5, die Farbe ist zugleich der Schein um Jetzt
@@ -24,10 +35,10 @@ globalThis.DATEN = {
   stimmung: { Wut: '#FF7A5C', Gereizt: '#FF7A5C', Traurig: '#6F86C9', Antriebslos: '#6F86C9', Ängstlich: '#5FC9D6', Unruhig: '#5FC9D6', Überfordert: '#5FC9D6', 'Gut gelaunt': '#FFD77A' },
   // Dimensionen: Die Timeline hat mehrere Seiten, jede zeigt links und rechts einen Bereich. Vorn stehen immer Körper und Gefühl mit allem auf der Linie (S.seite 0).
   // Die übrigen ordnet man im Profil selbst. Bereich: [Name in der Auswahl, kurzer Name im Kopf der Seite]
-  bereiche: { k: ['Körper', 'Körper'], g: ['Gefühl', 'Gefühl'], stimmung: ['Stimmung', 'Stimmung'], essen: ['Essen und Trinken', 'Essen'], stuhl: ['Verdauung', 'Verdauung'], med: ['Medizin', 'Medizin'], supp: ['Supplements', 'Supplements'], sex: ['Sex', 'Sex'], per: ['Periode', 'Periode'] },
+  bereiche: { k: ['Körper', 'Körper'], g: ['Gefühl', 'Gefühl'], stimmung: ['Stimmung', 'Stimmung'], essen: ['Essen und Trinken', 'Essen'], stuhl: ['Verdauung', 'Verdauung'], med: ['Medizin', 'Medizin'], supp: ['Supplements', 'Supplements'], sex: ['Sex', 'Sex'], aktiv: ['Aktivität', 'Aktivität'], per: ['Periode', 'Periode'] },
   vorn: { id: 0, l: 'k', r: 'g', an: true },
   // Der Vorschlag, solange nichts geändert ist. m ist meta/seiten: Wer eine Seite früher abgeschaltet hat ({ essen: false }), bekommt sie nicht wieder
-  vorschlag: m => [{ id: 'bauch', l: 'essen', r: 'stuhl', an: m?.essen !== false }, { id: 'mittel', l: 'med', r: 'supp', an: m?.medizin !== false }, { id: 'intim', l: 'sex', r: 'per', an: false }],
+  vorschlag: m => [{ id: 'bauch', l: 'essen', r: 'stuhl', an: m?.essen !== false }, { id: 'mittel', l: 'med', r: 'supp', an: m?.medizin !== false }, { id: 'intim', l: 'sex', r: 'per', an: false }, { id: 'aktiv', l: 'aktiv', r: 'stimmung', an: false }],
   // Alle Seiten außer der vorderen in ihrer Reihenfolge. In meta/seiten.dim steht je Seite nur, was vom Vorschlag abweicht: { [id]: { l, r, an, nr, weg } }
   dim(m) {
     const o = new Map(DATEN.vorschlag(m).map((x, nr) => [x.id, { ...x, nr }]));
