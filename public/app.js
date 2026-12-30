@@ -468,7 +468,7 @@ function schau(beimBlaettern) {
   $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
   const bleibt = beimBlaettern && t === sicht && t !== heute(); sicht = t;
   if (!bleibt) kopfzeile(t);
-  nachladen(s); merkeTipp();
+  nachladen(s); setTimeout(merkeTipp); // erst danach: Ein Sprung zu einem Tag zeichnet zuerst ganz unten und blättert dann
 }
 // Der Tag steht in einem eigenen Stück: Wird es eng, kürzt sich der Name der Phase, die Zahl bleibt ganz
 const chipTeile = art => { const i = art.lastIndexOf(' · '); return i < 0 ? [art] : [art.slice(0, i), art.slice(i)]; };
