@@ -17,8 +17,18 @@ test('Aktivität im Text: Name, Dauer und Zeit', () => {
   assert.deepEqual(kurz(de, '1 Std Gym und 10 min Meditation'), [['Gym', 60, null], ['Meditation', 10, null]]);
 });
 test('Verneintes, Geplantes und nur Erwähntes wird keine Aktivität', () => {
-  for (const t of ['kein Sport heute', 'morgen gehe ich zum Sport', 'will 1h ins Gym', 'Kopfschmerzen beim Sport', 'abends schön spazieren', 'eine Stunde nach dem Yoga Kopfweh']) assert.deepEqual(kurz(de, t), [], t);
-  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run']) assert.deepEqual(kurz(en, t), [], t);
+  for (const t of ['kein Sport heute', 'morgen gehe ich zum Sport', 'will 1h ins Gym', 'Kopfschmerzen beim Sport', 'abends schön spazieren', 'eine Stunde nach dem Yoga Kopfweh', 'kein Yoga und Gym', 'morgen Yoga und Gym', 'Gym ausgefallen', 'Meine Freundin hat 30 Minuten Yoga gemacht']) assert.deepEqual(kurz(de, t), [], t);
+  for (const t of ['no gym today', 'headache after a run', 'I will go swimming', 'ran out of milk', 'in the long run', 'no yoga and gym', 'my friend did 30 minutes of yoga']) assert.deepEqual(kurz(en, t), [], t);
+});
+test('Gegensatz, andere Beschwerden und Begleitung nehmen eine Aktivität nicht weg', () => {
+  for (const [t, soll] of Object.entries({ 'kein Yoga aber Gym': [['Gym', null, null]], 'Ich war im Gym ohne Kopfschmerzen': [['Gym', null, null]], 'mit meiner Freundin 1h Yoga': [['Yoga', 60, null]], '30 Minuten Yoga und 10 Minuten Meditation': [['Yoga', 30, null], ['Meditation', 10, null]] })) assert.deepEqual(kurz(de, t), soll, t);
+  for (const t of ['yoga for an hour and a half', 'an hour and a half yoga']) assert.deepEqual(kurz(en, t), [['Yoga', 90, null]], t);
+});
+test('Eine selbst gewählte Dauer bleibt beim Wechseln, die vom letzten Mal nicht', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), zeile = js.match(/else if \(d\.aktiv\) \{([^\n]*)\}\n/)[1];
+  const tippe = (B, name) => { new Function('B', 'd', 'aktivListe', 'zeigeBlatt', 'CSS', zeile)(B, { aktiv: name }, () => [{ name: 'Gym', min: 60 }, { name: 'Schwimmen', min: null }], () => {}, { escape: x => x }); return [B.name, B.min]; };
+  const B = { name: '', min: null }; assert.deepEqual(tippe(B, 'Gym'), ['Gym', 60]); assert.deepEqual(tippe(B, 'Schwimmen'), ['Schwimmen', null]);
+  Object.assign(B, { min: 45, minFest: true }); assert.deepEqual(tippe(B, 'Gym'), ['Gym', 45]);
 });
 test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere App bekommt keine Art, die sie nicht kennt', async () => {
   const env = { DB: d1(), MISTRAL_KEY: 'geheim' }, O = 'https://test.example', gesendet = []; let antwort = 'Körper | Kopfschmerzen | - | dann | Kopfschmerzen\nKörper | Gym | - | - | im Gym';
@@ -32,6 +42,12 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     assert.ok(!alt.eintraege.some(x => x.kind === 'aktiv')); assert.equal(gesendet[0], gesendet[1]);
     antwort = '-'; const nur = await ruf('POST /frei', { text: 'um 9 Uhr 30 Minuten Cardio', aktiv: true }, s);
     assert.deepEqual(nur.eintraege, [{ kind: 'aktiv', name: 'Cardio', min: 30, wann: 'um 9 uhr' }]); assert.equal(nur.rest, '');
+    // Tag und Uhrzeit gehören zusammen, davor wie danach, und eine Zeile vom Modell nimmt der Aktivität die Uhrzeit nicht weg
+    for (const [t, wann] of Object.entries({ 'Yoga um 9 Uhr': 'um 9 uhr', 'gestern um 9 Uhr 30 Minuten Cardio': 'gestern um 9 uhr', 'gestern um 9 Uhr Yoga': 'gestern um 9 uhr', 'Yoga gestern um 9 Uhr': 'gestern um 9 uhr' })) {
+      const r = await ruf('POST /frei', { text: t, aktiv: true }, s); assert.deepEqual(r.eintraege.map(x => [x.kind, x.wann]), [['aktiv', wann]], t);
+    }
+    antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
+    assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
   } finally { globalThis.fetch = echt; }
 });
 test('Auswahl: Häufiges zuerst mit der Dauer vom letzten Mal, dann das Übliche ohne Doppelte', () => {

@@ -359,12 +359,20 @@ function pruefeFrei(antwort, text, P, mitAktiv) {
   for (const { pos, ende, von, bis, worte = da.slice(pos, bis).trim().split(' ').slice(0, 8).join(' '), wann, belegt = da.slice(von, bis).match(P.schutz) || [] } of sex) l.push({ kind: 'sex', belegt, worte: [worte, ...(da.slice(von, bis).match(P.schutz) || [])].join(', '), ...(wann && { wann }), pos, ende });
   if (mitAktiv) for (const x of P.aktiv.finde(da)) l.push({ ...x, ...(x.wann && { wann: mitTag(x.wann, da) }) });
   // Uhrzeiten, zu denen keine Zeile kam: Essen ohne Namen wird nachgefragt, der Rest geht als offen zurück, damit nichts still verschwindet
-  for (const u of uhrTeile(da, P.uhr)) {
-    // "um 9 Uhr 30 Minuten Cardio": Die 30 gehört zur Dauer, nicht zur Uhrzeit
-    const dauer = l.find(x => x.kind === 'aktiv' && x.pos > u.pos && x.pos < u.ende);
-    if (dauer) { dauer.wann ||= mitTag(da.slice(u.pos, dauer.pos).trim(), da); continue; }
+  const uhrenDa = uhrTeile(da, P.uhr), anAktiv = new Set();
+  // Erst bekommen Aktivitäten ihre Uhrzeit, auch wenn schon eine Zeile vom Modell dieselbe hat: davor, direkt danach ("Yoga um 9 Uhr") oder überlappend, denn
+  // bei "um 9 Uhr 30 Minuten Cardio" gehört die 30 zur Dauer. Ein genannter Tag bleibt davor stehen: gestern um 9 uhr
+  uhrenDa.forEach((u, i) => {
+    const davor = x => x.pos >= u.ende && x.pos < u.ende + 30 && !(uhrenDa[i + 1]?.pos < x.pos) && P.versatz(da.slice(u.ende, x.pos)) === null;
+    const x = l.find(x => x.kind === 'aktiv' && !anAktiv.has(x) && (x.pos > u.pos && x.pos < u.ende || x.ende <= u.pos && !da.slice(x.ende, u.pos).replace(x.wann && glatt(x.wann).trim() || ' ', '').trim() || davor(x)));
+    if (!x) return;
+    const uhr = da.slice(u.pos, x.pos > u.pos ? Math.min(u.ende, x.pos) : u.ende).trim();
+    anAktiv.add(x); u.fertig = true; x.wann = x.wann ? x.wann + ' ' + uhr : mitTag(uhr, da);
+  });
+  for (const u of uhrenDa) {
+    if (u.fertig) continue;
     if (!u.worte || uhren.some(x => x.includes(` ${P.uhrKern(u.wann)} `)) || P.nichtUhr.test(` ${u.worte} `)) continue;
-    const nah = l.find(x => ['stuhl', 'sex', 'aktiv'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
+    const nah = l.find(x => ['stuhl', 'sex'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
     if (nah) { nah.wann = mitTag(u.wann, da); continue; }
     l.push(P.gegessen.test(` ${u.worte} `) ? { kind: 'essen', teile: [], wann: mitTag(u.wann, da), pos: u.pos, ende: u.ende } : { kind: 'offen', worte: u.worte, wann: mitTag(u.wann, da), pos: u.pos, ende: u.ende });
   }

@@ -1042,7 +1042,7 @@ const ANDERE = ['essen', 'med', 'supp', 'stuhl', 'sex', 'aktiv'], MITTEL = ['med
 // Was im Profil ausgeblendet ist, steht nicht mehr zur Auswahl. Schon Angetipptes, Einträge und frei Gesprochenes bleiben
 const warntBei = name => !!G.warnung({ kind: 'symptom', name, level: 3 });
 const versteckt = k => D.versteckt(k, meta('aus'), lauf() && warntBei);
-const LEER = () => ({ name: '', dose: '', typ: null, art: null, artFest: false, artAuf: false, teile: null, extra: null, stand: '', neuTeil: false, neuMed: false, schutz: null, lust: null, weh: null, ohne: false, gekuerzt: false, min: null, neuAktiv: false });
+const LEER = () => ({ name: '', dose: '', typ: null, art: null, artFest: false, artAuf: false, teile: null, extra: null, stand: '', neuTeil: false, neuMed: false, schutz: null, lust: null, weh: null, ohne: false, gekuerzt: false, min: null, minFest: false, neuAktiv: false });
 const felder = () => Object.fromEntries(Object.keys(LEER()).map(k => [k, B[k]]));
 const sexAngabe = () => !!B.ohne || Object.keys(D.sex).some(k => B[k]);
 const lade = k => { Object.assign(B, LEER(), B.dazu?.[k], { kind: k }); };
@@ -1176,7 +1176,7 @@ function innenteil() {
   return `${wahl}${l.length ? gruppe(T`Zuletzt genommen`, l.map((e, i) => radio('alt', i, !B.neuMed && B.name === e.name && B.dose === (e.dose || ''), `<b>${E(e.name)}</b><span class="num">${[e.dose && E(e.dose), Z.tag(e.t) === heute() ? T`heute ${uhr(new Date(e.t))}` : nah(Z.tag(e.t)) ? T`gestern` : kurz(new Date(e.t))].filter(Boolean).join(' · ')}</span>`, 'card rc')).join(''), 'liste') : ''}
   ${l.length && !B.neuMed ? `<button type="button" class="card rc" data-neumed><b>${T`+ Anderes`}</b></button>` : `<div class="gr"><label class="lab" for="med">${supp ? B.id || B.mahn?.med ? T`Supplement` : T`Neues Supplement` : B.id || B.mahn?.med ? T`Medikament` : T`Neues Medikament`}</label><div class="zwei">${mitOhr('mname', `<input id="med" class="card feld" name="mname" maxlength="80" placeholder="${T`Name`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.name : '')}">`)}${mitOhr('mdose', `<input class="card feld" name="mdose" maxlength="40" placeholder="${T`Dosis`}" aria-label="${T`Dosis`}" autocomplete="off" value="${E(B.id || B.neuMed ? B.dose : '')}">`)}</div>${medHinweis()}</div>`}${l.length && !B.neuMed ? medHinweis() : ''}${holen}`;
 }
-// Aktivität: antippen, was es war, und wie lange. Die Dauer vom letzten Mal ist schon gewählt und lässt sich mit einem zweiten Tippen wegnehmen
+// Aktivität: antippen, was es war, und wie lange. Die Dauer vom letzten Mal dieser Aktivität ist schon gewählt, solange man selbst keine gewählt hat (minFest), und lässt sich mit einem zweiten Tippen wegnehmen
 const aktivListe = () => { const l = D.aktivWahl(log()), da = B.name && !B.neuAktiv && !l.some(x => x.name === B.name); return da ? [{ name: B.name, min: null }, ...l] : l; };
 const minutenReihe = (min, attr, feld) => `<div class="reihe dauer">${D.minuten.map(n => `<button type="button" class="c num${min === n ? ' on' : ''}" ${attr}${n}" aria-pressed="${min === n}">${wieLange(n)}</button>`).join('')}<input class="card feld num" type="number" inputmode="numeric" min="1" max="1440" name="${feld}" value="${min && !D.minuten.includes(min) ? min : ''}" placeholder="${T`Min`}" aria-label="${T`Andere Dauer in Minuten`}"></div>`;
 const aktivSeite = () => `${B.quelle ? `<p class="cap">${T`Aus ${E(B.quelle)}`}</p>` : ''}<div class="gr" role="group" aria-labelledby="aktlab"><div class="lab" id="aktlab">${T`Was hast du gemacht?`}</div><div class="reihe">${aktivListe().map(x => `<button type="button" class="c${!B.neuAktiv && B.name === x.name ? ' on' : ''}" data-aktiv="${E(x.name)}" aria-pressed="${!B.neuAktiv && B.name === x.name}">${E(nenne(x.name))}</button>`).join('')}${B.neuAktiv ? '' : `<button type="button" class="c" data-neuaktiv>${T`+ Eigenes`}</button>`}</div>${B.neuAktiv ? mitOhr('aname', `<input class="card feld" name="aname" maxlength="60" autocomplete="off" value="${E(B.name)}" placeholder="${T`Zum Beispiel Tanzen`}" aria-label="${T`Eigene Aktivität`}">`) : ''}</div>
@@ -1514,7 +1514,7 @@ async function fuelle() {
   if (v.stim && !b.stimFest) b.stim = v.stim; // ein selbst angetipptes Gesicht hat Vorrang
   b.mehr = [...b.mehr.filter(x => !v.symptome.some(y => y.name === x.name && y.side === x.side)), ...v.symptome.map(x => ({ name: x.name, side: x.side, level: x.level || 2 }))];
   for (const [k, x] of Object.entries(v.dazu)) b.dazu = { ...b.dazu, [k]: { ...LEER(), ...(k === 'essen' ? { name: x.teile.join(', '), teile: x.teile, art: x.art || null, artFest: !!x.art }
-    : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) } : k === 'aktiv' ? { name: x.name, min: x.min || null }
+    : k === 'stuhl' ? { typ: x.typ } : k === 'sex' ? { ...Object.fromEntries(Object.keys(D.sex).map(f => [f, x[f] || null])), ohne: !Object.keys(D.sex).some(f => x[f]) } : k === 'aktiv' ? { name: x.name, min: x.min || null, minFest: !!x.min }
     : { name: x.name, dose: x.dose || '', neuMed: !mittelVon(k, 5).some(e => e.name === x.name && (e.dose || '') === (x.dose || '')) }) } };
   Object.assign(b, { liste: [...(b.liste || []), ...v.rest], dran: null, wort: '', wstand: 'gefuellt', vorher, notiert: mehr.rest || '', nurNotiz: !alle.length });
   // Was sich nicht eintragen lässt. Passt es nicht mehr in die Notiz, bleibt es im Feld stehen statt gekürzt zu werden
@@ -1579,7 +1579,7 @@ blatt.addEventListener('input', ev => {
     B[name === 'mname' ? 'name' : 'dose'] = v;
   } else if (name === 'name') { B.name = v; zerlege(); }
   else if (name === 'aname') B.name = v;
-  else if (name === 'min') { B.min = minutenAus(v); zeigeDauer('[data-min]', B.min); }
+  else if (name === 'min') { B.min = minutenAus(v); B.minFest = !!B.min; zeigeDauer('[data-min]', B.min); }
   else if (name === 'note') B.note = v;
   else if (name === 'wort') { Object.assign(B, { wort: v, wstand: '', wlauf: null, vorher: null }); return zeigeWort(); }
   stelleFuss();
@@ -2233,9 +2233,9 @@ addEventListener('click', async ev => {
   else if (d.mart) { B.mart = d.mart; zeigeBlatt(`[data-mart=${d.mart}]`); stelleFuss(); }
   else if (d.zusupp) { const n = d.zusupp; merkeMittel(n, 'supp'); zeigeBlatt('#titel'); toast(T`${n} ist jetzt ein Supplement`, T`Rückgängig`, () => { merkeMittel(n, 'med'); if (B?.kind === 'supp') zeigeBlatt('#titel'); }); }
   else if ('neumed' in d) { Object.assign(B, { neuMed: true, name: '', dose: '' }); zeigeBlatt('#med'); }
-  else if (d.aktiv) { const x = aktivListe().find(x => x.name === d.aktiv), an = B.neuAktiv || B.name !== d.aktiv; Object.assign(B, { neuAktiv: false, name: an ? d.aktiv : '', ...(!B.id && { min: an ? x?.min || B.min : B.min }) }); zeigeBlatt(`[data-aktiv="${CSS.escape(d.aktiv)}"]`); }
+  else if (d.aktiv) { const x = aktivListe().find(x => x.name === d.aktiv), an = B.neuAktiv || B.name !== d.aktiv; Object.assign(B, { neuAktiv: false, name: an ? d.aktiv : '', ...(!B.id && !B.minFest && { min: an && x?.min || null }) }); zeigeBlatt(`[data-aktiv="${CSS.escape(d.aktiv)}"]`); }
   else if ('neuaktiv' in d) { Object.assign(B, { neuAktiv: true, name: '' }); zeigeBlatt('[name=aname]'); }
-  else if (d.min) { B.min = B.min === +d.min ? null : +d.min; const f = blatt.querySelector('[name=min]'); if (f) f.value = ''; zeigeDauer('[data-min]', B.min); stelleFuss(); }
+  else if (d.min) { B.min = B.min === +d.min ? null : +d.min; B.minFest = !!B.min; const f = blatt.querySelector('[name=min]'); if (f) f.value = ''; zeigeDauer('[data-min]', B.min); stelleFuss(); }
   else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); x.min = x.min === +n ? null : +n; if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
   else if (d.sex) {
     const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert; B.ohne = false; const o = $('[data-ohne]'); o?.classList.remove('on'); o?.setAttribute('aria-pressed', false);

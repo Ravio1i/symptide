@@ -8,6 +8,8 @@ const DE = {
   war: [['Meditation', 'meditiert'], ['Laufen', 'gejoggt'], ['Spaziergang', 'spaziert|spazieren gegangen'], ['Radfahren', 'rad gefahren|fahrrad gefahren|geradelt'], ['Schwimmen', 'geschwommen'], ['Sport', 'trainiert']],
   // Vor dem Wort und danach, was sagt, dass es stattfand
   vor: /(?:^| )(?:war|waren|bin|ging|hab|habe|haben|hatte|gemacht) (?:(?:ich|wir|heute|gestern|vorhin|morgens|abends|im|beim|zum|ein|eine|einen|kurz|noch|eben|etwas|lange?) )*$/, nach: /^ (?:gemacht|gewesen|gegangen|gehabt)(?= |$)/,
+  // nein gilt vor dem Wort, danach zählen nur neinNach: "Gym ohne Kopfschmerzen" war trotzdem Gym. andere: Es geht um jemand anderen, "mit meiner Freundin" aber nicht
+  neinNach: / (?:nicht|will|wollte|muss|müsste|möchte|werde|sollte|geplant|ausgefallen|abgesagt|morgen)(?= )/u, andere: / (?:er|sie|hat|(?:mein|meine|unser|unsere|ihr|ihre|sein|seine) (?:freund|freundin|mann|frau|partner|partnerin|schwester|bruder|mutter|mama|vater|papa|sohn|tochter|kind|kinder|kollege|kollegin|chef|chefin|oma|opa|nachbar|nachbarin))(?= )/, liste: / (?:und|oder|noch|auch|zum|zur|ins|im|beim|dann) /g,
   nein: / (?:kein\p{L}*|nicht|nie|ohne|statt|will|wollte|muss|müsste|möchte|werde|sollte|geplant|ausgefallen|morgen(?! (?:war|bin|hab|habe|ging)))(?= )/u, heute: / heute morgen(?= )/g,
   zahl: { ein: 1, eine: 1, einer: 1, anderthalb: 1.5, eineinhalb: 1.5, zwei: 2, drei: 3, vier: 4, fünf: 5, zehn: 10, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfundvierzig: 45, sechzig: 60, neunzig: 90 },
   fest: { 'halbe stunde': 30, 'halben stunde': 30, viertelstunde: 15, dreiviertelstunde: 45 }, stunde: 'stunden?|std|h', minute: 'minuten?|min', // "vor 2 Stunden" sagt wann, nicht wie lange
@@ -19,11 +21,12 @@ const EN = {
     ['Radfahren', 'cycling|bike ride|biking'], ['Schwimmen', 'swimming|swim'], ['Sport', 'exercise|sports?|training']],
   war: [['Meditation', 'meditated'], ['Laufen', 'jogged'], ['Radfahren', 'cycled'], ['Schwimmen', 'swam'], ['Sport', 'exercised|worked out']],
   vor: /(?:^| )(?:was|went|did|had|have|been|done|finished) (?:(?:i|we|to|at|in|on|for|the|a|an|my|some|today|yesterday|just|long|short|quick) )*$/, nach: /^ (?:done|session)(?= |$)/,
+  neinNach: / (?:not|will|want|should|must|planned|cancelled|canceled|skipped|tomorrow)(?= )/, andere: / (?:he|she|they|has|(?<! with )(?:my|our|his|her|their) (?:friend|friends|boyfriend|girlfriend|husband|wife|partner|sister|brother|mother|mum|mom|father|dad|son|daughter|kid|kids|child|children|colleague|boss|neighbour|neighbor))(?= )/, liste: / (?:and|or|then|also|to|the|at|in|for) /g,
   nein: / (?:no|not|never|without|t|instead|will|ll|want|wanted|should|gonna|going to|must|tomorrow|planned|cancelled|skipped)(?= )/, heute: / (?!)/g,
   zahl: { an: 1, a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty five': 45, sixty: 60, ninety: 90 },
   fest: { 'half an hour': 30, 'half hour': 30, 'quarter of an hour': 15, 'an hour and a half': 90 }, stunde: 'hours?|hrs?|h', minute: 'minutes?|mins?',
   wann: /(?<= )(?:in|for the last|after) (?:about )?$/, danach: /^ (?:ago|later|earlier|before|after)(?= |$)/, fuell: '(?:of |at the |in the |on the |long |doing |a )*', uhr: /(?<= )at \S+(?: \d\d)?(?: (?:am|pm|o clock))?(?= )/gu,
-  zeit: /(?<= )(?:(?:the )?day before yesterday|yesterday(?: (?:morning|afternoon|evening))?|last night|this (?:morning|afternoon|evening)|tonight|earlier|(?:\d+|\p{L}+) (?:hours?|minutes?|days?) ago)(?= )/gu, teiler: / (?:and|then|afterwards|but|also) /g,
+  zeit: /(?<= )(?:(?:the )?day before yesterday|yesterday(?: (?:morning|afternoon|evening))?|last night|this (?:morning|afternoon|evening)|tonight|earlier|(?:\d+|\p{L}+) (?:hours?|minutes?|days?) ago)(?= )/gu, teiler: / (?:and(?! a half)|then|afterwards|but|also) /g,
 };
 function baue(P) {
   const zahl = Object.keys(P.zahl).sort((a, b) => b.length - a.length).join('|'), fest = Object.keys(P.fest).sort((a, b) => b.length - a.length).join('|');
@@ -34,14 +37,17 @@ function baue(P) {
   const minuten = m => { const [, f, h, halb, hw, mi, miw, nur, nurw] = m, n = f ? P.fest[f] : h || hw ? ((+h || P.zahl[hw]) + (halb ? .5 : 0)) * 60 + (+mi || P.zahl[miw] || 0) : +nur || P.zahl[nurw]; return n >= 1 && n <= 1440 ? n : 0; };
   // da: geglätteter Text. Liefert { kind, name, min, wann, pos, ende } in der Reihenfolge des Textes
   function finde(da) {
+    let dagegen = -1; // Ende der letzten Aktivität, die nicht zählt. "kein Yoga und Gym" und "morgen Yoga und Gym" meinen beide
     const l = [], treffer = [...da.matchAll(wort)];
     treffer.forEach((m, i) => {
       let pos = m.index, ende = pos + m[0].length; const [n, , vorbei] = name(m[0]), ab = i ? treffer[i - 1].index + treffer[i - 1][0].length : 0;
       const satzAb = Math.max(ab, ...[...da.slice(0, pos + 1).matchAll(P.teiler)].map(x => x.index + x[0].length - 1)), rest = da.slice(ende).search(new RegExp(P.teiler.source)), satzBis = rest < 0 ? da.length : ende + rest + 1;
-      const satz = da.slice(satzAb, satzBis); if (P.nein.test(satz.replace(P.heute, ' '))) return;
+      const satz = da.slice(satzAb, satzBis), vorn = da.slice(satzAb, pos).replace(P.heute, ' '), raus = P.nein.test(vorn) || P.andere.test(vorn) || P.neinNach.test(da.slice(ende, satzBis).replace(P.heute, ' '));
       let min = 0; const v = da.slice(satzAb, pos).match(davor), h = da.slice(ende, satzBis).match(dahinter);
       if (v && !P.wann.test(da.slice(0, satzAb + v.index))) { min = minuten(v); if (min) pos = satzAb + v.index; }
       if (!min && h && !P.danach.test(da.slice(ende + h[0].length))) { min = minuten(h); if (min) ende += h[0].length; }
+      const zwischen = dagegen < 0 ? 'x' : da.slice(dagegen, pos).replace(/ /g, '  ').replace(P.liste, ' ').trim();
+      if (raus || !zwischen) { dagegen = ende; return; }
       if (!min && !vorbei && !P.vor.test(da.slice(satzAb, pos)) && !P.nach.test(da.slice(ende, satzBis)) && satz.replace(P.zeit, '').replace(P.uhr, '').trim() !== m[0]) return;
       const wann = [...satz.matchAll(P.zeit)][0]?.[0];
       l.push({ kind: 'aktiv', name: n, ...(min && { min }), ...(wann && { wann }), pos, ende });
