@@ -776,6 +776,23 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .woche .kra{border-radius:14px 0 0 14px}.woche .kre{border-radius:0 14px 14px 0}.woche .kra.kre{border-radius:14px}
 .lg .kr{width:18px;border-radius:5px;background:rgba(255,255,255,.3)}
 .tag.kra{border-color:rgba(255,255,255,.4)}
+/* Krankheit als Flut am linken Rand, je Tag ein Stück, und die Karte über dem Plus */
+.tagb,.jetzt{position:relative}
+.flut{position:absolute;z-index:-2;left:0;top:0;width:100px;height:100%;pointer-events:none;overflow:visible}
+.fw{fill:rgba(255,255,255,.13)}.fk{fill:none;stroke:rgba(255,255,255,.62);stroke-width:1.75;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.faden+.jetzt{--luecke:36px}.zack+.jetzt{--luecke:64px}
+.jetzt>.flut{top:calc(0px - var(--luecke,0px));height:calc(100% + var(--luecke,0px));-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
+.krk{gap:6px;transition:transform .2s,opacity .2s}.krk.zieht{transition:none}.krk .mkopf{align-items:center;touch-action:none}
+.mahn b>.cap{font-weight:500;margin-left:4px}.krk .seg button{font-size:var(--t1)}.krk .seg span::first-letter{text-transform:uppercase}.krk .seg span{display:block}
+.krw{height:46px;touch-action:none}.krw svg{display:block;width:100%;height:100%;overflow:hidden;border-radius:8px}
+.krrunter{margin:-6px -8px -6px 0;color:var(--mute)}
+.krpille{height:44px;border-radius:22px;padding:0 14px;gap:8px;color:#fff;max-width:100%}
+.krpille b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.krpille .cap{white-space:nowrap}.krpille .i{flex:none}.krpille .i:last-child{width:16px;height:16px;color:var(--mute)}
+.krmal{position:relative;height:150px;margin-left:56px;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}.krmal svg{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
+.krmal .cap{position:absolute;left:-56px;line-height:1;transform:translateY(-50%);pointer-events:none}.krmal .cap::first-letter{text-transform:uppercase}.krmal .cap:nth-child(1){top:6.7%}.krmal .cap:nth-child(2){top:36.7%}.krmal .cap:nth-child(3){top:66.7%}
+.krmal i{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff}.krmal i.offen{background:var(--bg);box-shadow:inset 0 0 0 1.75px #fff}
+.krtage{display:flex;justify-content:space-between;padding:4px 4px 0 60px}
+@media(prefers-reduced-motion:no-preference){.krpille.frisch,.krk.frisch{animation:krauf .28s cubic-bezier(.2,.8,.3,1)}@keyframes krauf{from{opacity:0;transform:translateY(14px) scale(.96)}}}
 .krpick{padding:10px 0 14px}
 #wliste .hinweis{padding-bottom:12px}
 /* Mondphasen */
