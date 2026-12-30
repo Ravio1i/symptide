@@ -53,7 +53,9 @@ globalThis.ENGLISCH = {
     'Schwangerschaft': 'Pregnancy', 'Zyklus': 'Cycle',
     // Drift
     'Drift': 'Drift', 'Drift: durch deine Vergangenheit fahren': 'Drift: travel through your past', 'Drift verlassen': 'Leave drift', 'Treiben lassen': 'Let it drift', 'Anhalten': 'Pause',
-    'Zieh nach unten, um in die Vergangenheit zu fahren.': 'Drag down to travel into the past.', 'Ruhige Tage sind flache Wellen, heftige türmen sich auf.': 'Calm days are flat waves, rough ones tower up.', 'Hier beginnt, was du eingetragen hast.': 'This is where your entries begin.',
+    'Ruhige Tage sind flache Wellen, heftige türmen sich auf.': 'Calm days are flat waves, rough ones tower up.', 'Hier beginnt, was du eingetragen hast.': 'This is where your entries begin.',
+    'Morgen': 'Morning', 'Abend': 'Evening', 'Gedanken': 'Thoughts', 'Je höher die Welle, desto stärker': 'The higher the wave, the stronger', 'Je höher, desto stärker': 'Higher means stronger', 'Je höher, desto mehr': 'Higher means more', 'Je höher, desto mehr oder stärker': 'Higher means more or stronger', 'Jeder Stern ist eine Notiz': 'Every star is a note',
+    'Zeit, zum Springen ziehen': 'Time, drag to jump', 'Tag als Liste': 'Day as a list', 'Zurück Richtung heute fahren': 'Travel back towards today', 'Tempo {0}-fach': 'Speed {0}x', 'Vorige Ansicht': 'Previous view', 'Nächste Ansicht': 'Next view', '{0} Uhr': '{0}:00', '1 Eintrag': '1 entry', '{0} Einträge': '{0} entries', 'Nichts eingetragen': 'Nothing logged', 'Mond in der Drift': 'Moon in Drift',
     // Kalender und Vorhersage
     'Nächste Periode': 'Next period', 'Noch keine Vorhersage': 'No prediction yet', 'Sie kommt wieder, sobald du deine nächste Periode einträgst.': 'It comes back once you log your next period.',
     'am ehesten um den {0}': 'most likely around {0}', 'in einem Tag': 'in one day', 'in {0} Tagen': 'in {0} days', 'kann jetzt jeden Tag kommen': 'could start any day now',
