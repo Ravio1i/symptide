@@ -29,15 +29,18 @@ globalThis.Tagebuch = (() => {
   // Was nach einem neuen Erkennen gilt: Unverändertes behält, was man daran eingestellt hat, neu kommt nur aus dem geänderten Teil dazu.
   // Ein schon gespeicherter Eintrag (id) verschwindet nie durch eine Textänderung, er steht dann ohne Stelle da
   const gleich = (a, b) => a.kind === b.kind && (a.name || '').toLowerCase() === (b.name || '').toLowerCase() && (a.kind !== 'essen' || String(a.teile) === String(b.teile)), quer = (a, b) => !!a && !!b && a[0] < b[1] && a[1] > b[0];
-  // Hat sich am Satz etwas geändert, gilt dort das neu Gelesene: „keine“ davor, eine andere Stärke oder Uhrzeit. Ausnahme ist, was die Person selbst gestellt hat (hand, eigen)
+  // Hat sich am Satz etwas geändert, gilt dort das neu Gelesene: „keine“ davor, eine andere Stärke oder Uhrzeit. Ausnahme ist, was die Person selbst gestellt (hand, je Feld) oder markiert hat (eigen)
+  const misch = (x, y) => { const z = { ...(x.id ? x : {}), ...y, t: y.t || (x.id ? x.t : undefined), ...(x.hand && { hand: x.hand }) }; for (const f in x.hand) if (f in x) z[f] = x[f]; else delete z[f]; return z; };
+  // Aus einer Mahlzeit etwas herausgenommen: Sie ist trotzdem noch dieselbe
+  const passtZu = (x, y) => gleich(x, y) || !!x.hand?.teile && x.kind === y.kind && quer(x.stelle, y.stelle);
   function abgleich(alt, neu, l, gefunden) {
     const { da, weg, von, bis } = mitziehen(alt, neu, l), im = s => { const [a, z] = satzUm(neu, ...s); return alt !== neu && von <= z && bis >= a; }, offen = [...gefunden], fest = [];
     const nimm = f => { const i = offen.findIndex(f); return i < 0 ? null : offen.splice(i, 1)[0]; };
     for (const x of da) {
-      const y = im(x.stelle) && nimm(y => gleich(x, y) && quer(x.stelle, y.stelle));
-      if (y) fest.push(x.id || x.hand ? { ...x, stelle: y.stelle } : y); else if (!im(x.stelle) || x.id || x.eigen) fest.push(x);
+      const y = im(x.stelle) && nimm(y => passtZu(x, y) && quer(x.stelle, y.stelle));
+      if (y) fest.push(x.id ? { ...x, stelle: y.stelle } : misch(x, y)); else if (!im(x.stelle) || x.id || x.eigen) fest.push(x);
     }
-    for (const x of weg) { const y = nimm(y => gleich(x, y)); if (y) fest.push(x.hand ? { ...x, stelle: y.stelle } : { ...x, ...y, t: y.t || (x.id ? x.t : undefined) }); else if (x.id) fest.push({ ...x, stelle: undefined }); }
+    for (const x of weg) { const y = nimm(y => gleich(x, y)); if (y) fest.push(misch(x, y)); else if (x.id) fest.push({ ...x, stelle: undefined }); }
     return ordne([...fest, ...offen.filter(x => x.stelle ? (alt === neu || im(x.stelle)) && !fest.some(y => quer(x.stelle, y.stelle)) : !fest.some(y => gleich(x, y)))]);
   }
   // Nur der Text ist neu, gelesen hat ihn noch niemand: Alles bleibt, was seine Stelle verliert, steht ohne da. gespeichert: nur, was schon eingetragen ist

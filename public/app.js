@@ -1404,7 +1404,9 @@ const freiT = i => (i === 's' ? B.stimT : B.liste[i].t) || B.t;
 const freiZeit = i => `<button type="button" class="link num" data-fzeit="${i}" aria-label="${T`Zeit ändern, ${freiWann(freiT(i))}`}" aria-expanded="${B.dran === String(i)}">${freiWann(freiT(i))}</button>`;
 const freiRaeder = i => B.dran === String(i) ? raeder() : '';
 const radT = () => B.dran == null ? B.t : freiT(B.dran);
-const setzeRadT = t => { B.zeitFest = B.geaendert = true; if (B.dran == null) B.t = t; else if (B.dran === 's') B.stimT = t; else Object.assign(B.liste[B.dran], { t, hand: true }); };
+// Was die Person an einer Zeile selbst gestellt hat, je Feld: Beim Neulesen des Textes gilt es weiter, alles andere kommt aus dem Text
+const vonHand = (x, f, wert) => { x.hand = { ...x.hand, [f]: true }; x[f] = wert; };
+const setzeRadT = t => { B.zeitFest = B.geaendert = true; if (B.dran == null) B.t = t; else if (B.dran === 's') B.stimT = t; else vonHand(B.liste[B.dran], 't', t); };
 // Eine Zeile je Fund: Zeichen, Name, Angaben, Uhrzeit. Aufgeklappt lässt sich alles ändern. Fehlt noch etwas, ist sie von selbst offen
 function freiZeile(x, i) {
   const auf = B.buch.auf === String(i) || B.dran === String(i) || !freiDa(x), [titel, innen] = freiInhalt(x, i), da = x.kind === 'med' && schonText(x.name, x.t || B.t);
@@ -1672,11 +1674,10 @@ function freiEingabe(name, v) {
   const i = +name.replace(/\D+/, ''), x = B.liste?.[i];
   if (name === 'frei' && B.stand === 'schreibt') { B.text = v; return; }
   if (name === 'frei') { B.text = v; if (B.stand) { B.stand = ''; return zeigeFrei(); } }
-  else if (x) x.hand = true;
-  if (name.startsWith('fstark')) x.level = +v;
-  else if (name.startsWith('ftyp')) x.typ = +v;
-  else if (name.startsWith('fwas')) x.was = v;
-  else if (name.startsWith('fmin')) { x.min = minutenAus(v); zeigeDauer(`[data-fmin^="${i} "]`, x.min); }
+  if (name.startsWith('fstark')) vonHand(x, 'level', +v);
+  else if (name.startsWith('ftyp')) vonHand(x, 'typ', +v);
+  else if (name.startsWith('fwas')) vonHand(x, 'was', v);
+  else if (name.startsWith('fmin')) { vonHand(x, 'min', minutenAus(v)); zeigeDauer(`[data-fmin^="${i} "]`, x.min); }
   stelleFuss();
 }
 const zeigeStaerken = () => { const x = $('#ablage'); if (x) { x.innerHTML = ablage(); x.scrollTop = 1e4; x.classList.toggle('voll', x.scrollHeight > x.clientHeight + 2); } stelleFuss(); };
@@ -2327,10 +2328,10 @@ addEventListener('click', async ev => {
   else if (d.fzeit) { liesRaeder(); B.dran = B.dran === d.fzeit ? null : d.fzeit; if (B.zeit) { B.zeit = false; gezeigt = null; zeigeBlatt(); } else zeigeFrei(); blatt.querySelector(`[data-fzeit="${d.fzeit}"]`).focus(); }
   else if (d.fweg) { liesRaeder(); B.dran = null; B.liste.splice(+d.fweg, 1); if (B.buch) B.buch.auf = null; zeigeFrei(); $('#buchlab')?.focus({ preventScroll: true }); }
   else if (d.fsex) {
-    const [i, f, w] = d.fsex.split(' '), x = B.liste[i], wert = +w || w; x.hand = true; if (x[f] === wert) delete x[f]; else x[f] = wert;
+    const [i, f, w] = d.fsex.split(' '), x = B.liste[i], wert = +w || w; if (x[f] === wert) { vonHand(x, f); delete x[f]; } else vonHand(x, f, wert);
     blatt.querySelectorAll(`[data-fsex^="${i} ${f} "]`).forEach(b => { const an = b === k && !!x[f]; b.classList.toggle('on', an); b.setAttribute('aria-pressed', an); });
   }
-  else if (d.fteil) { liesRaeder(); B.dran = null; const [i, n] = d.fteil.split(' '), x = B.liste[i]; x.hand = true; x.teile.splice(n, 1); if (!x.teile.length) B.liste.splice(i, 1); zeigeFrei(); }
+  else if (d.fteil) { liesRaeder(); B.dran = null; const [i, n] = d.fteil.split(' '), x = B.liste[i]; vonHand(x, 'teile', x.teile.filter((_, k) => k !== +n)); if (!x.teile.length) B.liste.splice(i, 1); zeigeFrei(); }
   else if (d.am) neuerEintrag(d.am);
   else if (d.edit) bearbeite(d.edit);
   else if (d.e) klappe(d.e);
@@ -2369,7 +2370,7 @@ addEventListener('click', async ev => {
   else if (d.aktiv) { const x = aktivListe().find(x => x.name === d.aktiv), an = B.neuAktiv || B.name !== d.aktiv; Object.assign(B, { neuAktiv: false, name: an ? d.aktiv : '', ...(!B.id && !B.minFest && { min: an && x?.min || null }) }); zeigeBlatt(`[data-aktiv="${CSS.escape(d.aktiv)}"]`); }
   else if ('neuaktiv' in d) { Object.assign(B, { neuAktiv: true, name: '', ...(!B.id && !B.minFest && { min: null }) }); zeigeBlatt('[name=aname]'); }
   else if (d.min) { B.min = B.min === +d.min ? null : +d.min; B.minFest = !!B.min; const f = blatt.querySelector('[name=min]'); if (f) f.value = ''; zeigeDauer('[data-min]', B.min); stelleFuss(); }
-  else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); x.hand = true; x.min = x.min === +n ? null : +n; if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
+  else if (d.fmin) { const [i, n] = d.fmin.split(' '), x = B.liste[i], f = blatt.querySelector(`[name=fmin${i}]`); vonHand(x, 'min', x.min === +n ? null : +n); if (f) f.value = ''; zeigeDauer(`[data-fmin^="${i} "]`, x.min); stelleFuss(); }
   else if (d.sex) {
     const [f, w] = d.sex.split(' '), wert = +w || w; B[f] = B[f] === wert ? null : wert; B.ohne = false; const o = $('[data-ohne]'); o?.classList.remove('on'); o?.setAttribute('aria-pressed', false);
     blatt.querySelectorAll(`[data-sex^="${f} "]`).forEach(x => { const an = x === k && !!B[f]; x.classList.toggle('on', an); x.setAttribute('aria-pressed', an); }); stelleFuss();

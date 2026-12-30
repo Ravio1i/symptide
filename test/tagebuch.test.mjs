@@ -33,7 +33,9 @@ test('Neu gelesen: Ändert sich der Satz, gilt darin das Neue, außer man hat es
   assert.deepEqual(B.abgleich(nein, alt, [], [k, y]).map(x => x.name), ['Kopfschmerzen'], 'ohne „keine“ kommt es dazu');
   const f = B.abgleich(alt, 'Gestern: ' + alt, [k], [{ ...k, t: 'neu', stelle: [18, 31] }]); assert.equal(f[0].t, 'neu');
   const l = { ...k, level: 1, stelle: [0, 21] }, s = { ...k, level: 3, stelle: [0, 20] }, neu = x => B.abgleich('leichte Kopfschmerzen', 'starke Kopfschmerzen', [{ ...l, ...x }], [s])[0];
-  assert.equal(neu({}).level, 3); assert.deepEqual([neu({ id: 'x', note: 'n' }).level, neu({ id: 'x', note: 'n' }).id, neu({ id: 'x', note: 'n' }).note], [3, 'x', 'n']); assert.equal(neu({ hand: true }).level, 1);
+  assert.equal(neu({}).level, 3); assert.deepEqual([neu({ id: 'x', note: 'n' }).level, neu({ id: 'x', note: 'n' }).id, neu({ id: 'x', note: 'n' }).note], [3, 'x', 'n']); assert.equal(neu({ hand: { level: true } }).level, 1);
+  assert.deepEqual([neu({ t: 'mein', hand: { t: true } }).t, neu({ t: 'mein', hand: { t: true } }).level], ['mein', 3], 'die eigene Uhrzeit hält die neue Stärke nicht auf'); assert.equal(neu({ id: 'x', t: 'mein', hand: { t: true } }).level, 3);
+  const essen = { kind: 'essen', teile: ['Reis', 'Tee'], stelle: [0, 12] }, e = B.abgleich('Reis und Tee.', 'Gestern Reis und Tee.', [{ ...essen, teile: ['Reis'], hand: { teile: true } }], [{ ...essen, t: 'neu', stelle: [8, 20] }]); assert.deepEqual(e.map(x => [x.teile, x.t]), [[['Reis'], 'neu']]);
   const ohne = B.nurText('leichte Kopfschmerzen', 'nichts', [l, { ...l, id: 'x' }]); assert.deepEqual(ohne.map(x => x.stelle), [undefined, undefined]); assert.equal(B.nurText('leichte Kopfschmerzen', 'nichts', [l, { ...l, id: 'x' }], true).length, 1);
 });
 test('Speichern: Die Stelle steht nur beim Tagebuch, der Eintrag ist ein gewöhnlicher', () => {
