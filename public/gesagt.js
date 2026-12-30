@@ -16,16 +16,6 @@ globalThis.Gesagt = (() => {
   const TRINKEN = /(kaffee|espresso|cappuccino|macchiato|latte|flat white|chai|tee|wasser|sprudel|cola|saft|schorle|limo|limonade|bier|radler|(?<!sch)wein|sekt|prosecco|aperol|milch|kakao|(?:heiße|trink) ?schokolade|smoothie|shake|(?<!to)mate|spezi|fanta|sprite|energy ?drink|kombucha)( \S+)?$|\b(coffee|tea|water|juice|milk|beer|wine|lemonade|soda|coke|cocoa|hot chocolate|squash|gin|cider)$/i;
   // Bei "Müsli mit Milch" zählt, was vor dem mit steht
   const trinkt = x => TRINKEN.test(String(x).split(/ (?:mit|in|ohne|with|without) /)[0].trim());
-  // Essen und Getränke einer Mahlzeit trennen: [Essen, Getränke]. Milch im Müsli bleibt beim Müsli, Zucker im Kaffee beim Kaffee
-  function teileAuf(teile, text = '') {
-    const essen = [], trinken = [], da = ' ' + text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' '; let vorher = null;
-    for (const t of teile) {
-      const k = t.toLowerCase(), darin = /(milch|milk|wasser|water|wein|wine|bier|beer)$/.test(k) && [' mit ', ' in ', ' with '].some(m => da.includes(m + k + ' ')), dazu = /^(zucker|honig|süßstoff|sugar|honey|sweetener)$/.test(k);
-      const ziel = vorher && (darin || dazu) ? vorher : trinkt(t) ? trinken : essen;
-      ziel.push(t); vorher = ziel;
-    }
-    return [essen, trinken];
-  }
   // Liefert den Zeitpunkt zu Worten wie "gestern abend" oder "vor zwei stunden", nie in der Zukunft
   function zeit(worte, jetzt = new Date()) {
     const w = String(worte || '').toLowerCase().replace(/[.,]/g, ' '), nie = d => d > jetzt ? new Date(jetzt) : d;
@@ -166,5 +156,7 @@ globalThis.Gesagt = (() => {
     }
     return r;
   }
-  return { verteile, zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, teileAuf, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
+  // Der Service Worker kann zu dieser Datei noch ein altes app.js liefern, das teileAuf ruft. Es trennt damit nicht mehr, bricht aber nicht ab
+  const teileAuf = teile => [teile, []];
+  return { verteile, teileAuf, zeit: (worte, jetzt = new Date(), sprache = 'de') => sprache === 'en' ? zeitEn(worte, jetzt) : zeit(worte, jetzt), danach, mahl, trinkt, sex: (worte, sprache = 'de') => sprache === 'en' ? sexEn(worte) : sex(worte), typ: (worte, sprache = 'de') => sprache === 'en' ? typEn(worte) : typ(worte) };
 })();
