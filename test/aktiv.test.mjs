@@ -46,6 +46,8 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     for (const [t, wann] of Object.entries({ 'Yoga um 9 Uhr': 'um 9 uhr', 'gestern um 9 Uhr 30 Minuten Cardio': 'gestern um 9 uhr', 'gestern um 9 Uhr Yoga': 'gestern um 9 uhr', 'Yoga gestern um 9 Uhr': 'gestern um 9 uhr' })) {
       const r = await ruf('POST /frei', { text: t, aktiv: true }, s); assert.deepEqual(r.eintraege.map(x => [x.kind, x.wann]), [['aktiv', wann]], t);
     }
+    antwort = '-'; const klo = (await ruf('POST /frei', { text: 'um 9 Uhr auf dem Klo und 10 min Yoga', aktiv: true }, s)).eintraege;
+    assert.equal(klo.find(x => x.kind === 'stuhl').wann, 'um 9 uhr', 'die Uhrzeit bleibt beim Eintrag direkt danach'); assert.equal(klo.find(x => x.kind === 'aktiv').wann, undefined);
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
     assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
   } finally { globalThis.fetch = echt; }

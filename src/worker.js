@@ -363,7 +363,8 @@ function pruefeFrei(antwort, text, P, mitAktiv) {
   // Erst bekommen Aktivitäten ihre Uhrzeit, auch wenn schon eine Zeile vom Modell dieselbe hat: davor, direkt danach ("Yoga um 9 Uhr") oder überlappend, denn
   // bei "um 9 Uhr 30 Minuten Cardio" gehört die 30 zur Dauer. Ein genannter Tag bleibt davor stehen: gestern um 9 uhr
   uhrenDa.forEach((u, i) => {
-    const davor = x => x.pos >= u.ende && x.pos < u.ende + 30 && !(uhrenDa[i + 1]?.pos < x.pos) && P.versatz(da.slice(u.ende, x.pos)) === null;
+    const davor = x => x.pos >= u.ende && x.pos < u.ende + 30 && !(uhrenDa[i + 1]?.pos < x.pos) && P.versatz(da.slice(u.ende, x.pos)) === null
+      && !l.some(s => ['stuhl', 'sex'].includes(s.kind) && !s.wann && s.pos >= u.ende && s.pos < x.pos); // sonst gehört die Uhrzeit dem Eintrag dazwischen
     const x = l.find(x => x.kind === 'aktiv' && !anAktiv.has(x) && (x.pos > u.pos && x.pos < u.ende || x.ende <= u.pos && !da.slice(x.ende, u.pos).replace(x.wann && glatt(x.wann).trim() || ' ', '').trim() || davor(x)));
     if (!x) return;
     const uhr = da.slice(u.pos, x.pos > u.pos ? Math.min(u.ende, x.pos) : u.ende).trim();
