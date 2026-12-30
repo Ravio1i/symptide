@@ -171,7 +171,7 @@ window.Konto = (() => {
     // Aufnahme als Base64 in Text, als { text }
     hoere: (ton, sprache) => ruf('POST', '/ton', { ton, sprache }, 60000),
     // Einträge aus frei Gesprochenem als { eintraege: [...] }
-    verstehe: (text, sprache) => ruf('POST', '/frei', { text, sprache, aktiv: true }, 25000),
+    verstehe: (text, sprache) => ruf('POST', '/frei', { text, sprache, aktiv: true, stellen: true }, 25000),
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: (zeilen, sprache) => ruf('POST', '/empfehlungen', { zeilen, sprache }, 20000),
     // Die letzten Empfehlungen zum Nachlesen, nur auf diesem Gerät. null löscht sie

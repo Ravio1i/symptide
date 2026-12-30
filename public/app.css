@@ -239,7 +239,6 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .fkopf .rund{margin:-8px -12px -8px -6px;color:var(--mute)}
 .fkopf .link{margin:-8px 0}
 .stimzeit{position:relative}.stimzeit>.link{position:absolute;right:0;top:-14px}
-.fkarte{padding-bottom:14px}
 #freiliste{gap:12px}
 #freiliste:empty{display:none}
 .plus svg{width:22px;height:22px;stroke-width:2}
@@ -472,7 +471,7 @@ dialog[open]::backdrop{opacity:1}
 .bahn input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .bahn:has(input:focus-visible) .knauf{outline:2px solid var(--hell);outline-offset:3px}
 .enden{display:flex;justify-content:space-between;font-size:var(--t1);line-height:1.4;color:var(--mute)}
-.fkarte .bform{max-width:220px}
+.pd .bform{max-width:220px}
 .rc{position:relative;min-height:46px;padding:5px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:var(--t1);color:var(--mute);cursor:pointer;width:100%;text-align:left}
 .rc>span{text-align:right}
 .zwei{display:flex;gap:8px}.zwei>:first-child{flex:3 1 0}.zwei>:last-child{flex:2 1 0}
@@ -667,11 +666,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .wortton.an{background:var(--voll);color:var(--bg)}
 #wortdazu{display:flex;align-items:center;justify-content:space-between;gap:10px;outline:none}#wortdazu:empty,#freiliste:empty{display:none}
 #wortdazu .cap{flex:1}#wortdazu button{flex:none}#wortdazu .c svg{width:15px;height:15px;margin:0 -3px 0 5px}
-/* Was der Text gerade ausgefüllt hat, leuchtet einmal auf */
-.gefuellt :is(.stimmen .on .ge,.c.on,.kacheln .on,.nkarte),.gefuellt~.bfuss .posten{animation:gefuellt 1.2s ease-out}
-@keyframes gefuellt{0%,35%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 0 0 14px transparent}}
 .stimmen .ge{border-radius:50%}
-@media (prefers-reduced-motion:reduce){.gefuellt *{animation:none!important}}
 /* Der Titel bekommt den Fokus nur fürs Vorlesen. Nach der Eingabetaste stünde sonst ein Rahmen um ihn */
 #titel:focus-visible{outline:none}
 .feld.wort{text-align:left;color:var(--mute);cursor:pointer}
@@ -815,6 +810,28 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:reduce){.dimz{transition:none}}
 /* Aktivität: die übliche Dauer zum Antippen, daneben ein schmales Feld für jede andere */
 .dauer .feld{width:5.6em;height:34px;border-radius:17px;padding:0 12px;font-size:var(--t4)}
+
+#freitext{field-sizing:content;max-height:40vh}#freiliste>.c{align-self:flex-end}
+/* Tagebuch: Stellen im Text, die Einträge sind. Jede Art hat eine Farbe, dazu Zeichen und Strich, damit es nicht nur an der Farbe hängt. Gestrichelt ist noch nicht eingetragen */
+[data-fa]{--m:var(--fl)}[data-fa=k]{--m:var(--fm)}[data-fa=g]{--m:var(--fo)}[data-fa=aktiv]{--m:var(--g3)}[data-fa=essen]{--m:var(--g4)}[data-fa=med],[data-fa=supp]{--m:var(--g5)}[data-fa=stuhl]{--m:var(--g2)}[data-fa=sex]{--m:color-mix(in srgb,var(--fm),var(--fl))}
+.btext{font-size:var(--t4);line-height:2;color:var(--hell);text-align:left;white-space:pre-line;overflow-wrap:anywhere}
+.mk{padding:2px 5px 2px 4px;border-radius:6px;background:color-mix(in srgb,var(--m) 17%,transparent);border-bottom:2px solid var(--m);font-weight:600;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .25s}
+.mk.vor{border-bottom-style:dashed}.mk.an{background:color-mix(in srgb,var(--m) 42%,transparent)}
+.mk .i{width:14px;height:14px;color:var(--m);vertical-align:-2px;margin-right:4px}.nb{white-space:nowrap}
+.btext .w{cursor:pointer;border-radius:4px}.btext .w.an{background:var(--hell);color:var(--bg)}
+.buch{padding:10px 16px 12px}#buchlab{outline:none}
+.wahlart{margin-top:10px;padding-top:12px;border-top:1px solid var(--rand)}.wahlart .i{width:16px;height:16px;color:var(--m);margin-right:6px;vertical-align:-3px}
+.pliste{padding:0 16px}.po{padding-bottom:1px}.po+.po{border-top:1px solid var(--rand)}
+.pz{display:flex;align-items:center;gap:6px}.pz>[data-mauf]{flex:1;min-width:0;min-height:46px;display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left;font-size:var(--t3)}
+.pz .i{flex:none;width:18px;height:18px;color:var(--m)}.pz b{font-weight:600;flex:0 0 auto;max-width:62%;overflow-wrap:break-word}.pz .cap{margin-left:auto;text-align:right;min-width:0;display:flex;gap:.3em;white-space:nowrap}.pz .cap>span:not(.num){overflow:hidden;text-overflow:ellipsis}.pz .num{flex:none}
+.pz .rund{flex:none;margin-right:-14px;color:var(--mute)}.pz .rund .i{width:16px;height:16px;color:inherit}
+.po>.cap{display:block;padding:0 0 10px 28px}.pd{display:flex;flex-direction:column;gap:12px;padding:2px 0 14px}.pzeit{display:flex;align-items:center;justify-content:space-between}
+.tbuch{width:min(100%,400px);align-self:center;margin-top:6px;padding:8px 16px 12px;border:1px solid var(--rand);border-radius:16px;background:color-mix(in srgb,var(--bg) 92%,var(--hell));display:flex;flex-direction:column;align-items:flex-start;animation:tippda .26s ease-out}
+.tbuch .link{margin-bottom:-8px}
+.tipp strong{font-weight:600;color:var(--hell)}
+.btag{display:flex;flex-direction:column;gap:4px}.btag .h3{display:flex;align-items:center;gap:8px;font-size:var(--t3);font-weight:600}.btag .ge{width:24px;height:24px}
+.z.blitz :is(.chip,.eintrag){animation:blitz 1.8s ease-out}@keyframes blitz{0%,45%{box-shadow:0 0 0 3px var(--hell),0 0 26px 6px var(--ac)}100%{box-shadow:0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){.tbuch,.z.blitz :is(.chip,.eintrag){animation:none}}
 
 /* Nachtmodus: weniger Fläche, weniger Schein, langsamer. Die Farben selbst kommen aus nacht.js */
 [data-nacht]{--schein:13%;--umriss:var(--mute)}[data-nacht=glut]{--schein:8%}
