@@ -1,4 +1,4 @@
-// Wissen zu Symptomen und Gefühlen: feste Texte aus Fachquellen, nie von der KI. Gelesen am 25.12.2026.
+// Wissen zu Symptomen und Gefühlen: feste Texte aus Fachquellen, nie von der KI. Gelesen am 25.12.2026, die Quellen zu Trinken und Tageslicht am 30.12.2026.
 // tipp steht im aufgeklappten Eintrag. sofort und praxis stehen auch gesammelt unter "Wann zum Arzt".
 // such: weitere Wörter für die Suche. schwanger: was in der Schwangerschaft anders ist. quellen: [Name, Adresse]
 globalThis.WISSEN = (() => {
@@ -23,6 +23,12 @@ globalThis.WISSEN = (() => {
     depression: ['gesund.bund.de, Depression', 'https://gesund.bund.de/depression'],
     angst: ['gesund.bund.de, Mit Angst umgehen', 'https://gesund.bund.de/mit-angst-umgehen'],
     zyklus: ['gesundheit.gv.at, Weiblicher Zyklus', 'https://www.gesundheit.gv.at/krankheiten/sexualorgane/weibliche-hormone-zyklus/weiblicher-zyklus.html'],
+    trinken: ['DGE, Getränke', 'https://www.dge.de/gesunde-ernaehrung/gut-essen-und-trinken/dge-ernaehrungskreis/getraenke/'],
+    trinkenIq: ['gesundheitsinformation.de, Genug trinken', 'https://www.gesundheitsinformation.de/im-alltag-genug-trinken-tipps-und-hilfen.html'],
+    trinkenHerz: ['Bundesärztekammer, Ernährung bei Herzschwäche', 'https://www.nvl-programm.de/patient-innen/patientenblaetter/herzinsuffizienz-ernaehrung'],
+    licht: ['gesundheit.gv.at, Gut schlafen', 'https://www.gesundheit.gv.at/krankheiten/gehirn-nerven/schlafstoerungen/gut-schlafen.html'],
+    lichtSchlaf: ['gesund.bund.de, Gesunder Schlaf im Alter', 'https://gesund.bund.de/gesunder-schlaf-im-alter'],
+    sonne: ['Bundesamt für Strahlenschutz, UV-Schutz', 'https://www.bfs.de/DE/themen/opt/uv/schutz/tipps/tipps.html'],
     stuhl: ['AOK, Form des Stuhlgangs', 'https://www.aok.de/pk/magazin/koerper-psyche/verdauungssystem/was-sagt-die-form-des-stuhlgangs-aus/'],
   };
   const SEELE = 'Wenn du daran denkst, dir etwas anzutun: Ruf 112 oder die Telefonseelsorge an, 0800 1110111, kostenlos und rund um die Uhr.';
@@ -147,6 +153,16 @@ globalThis.WISSEN = (() => {
       punkte: ['Typ 1 und 2: deutet auf Verstopfung hin', 'Typ 3 und 4: unauffällig', 'Typ 5: weich, manchmal zu wenig Ballaststoffe', 'Typ 6 und 7: deutet auf Durchfall hin'],
       sofort: 'Bei Blut im Stuhl, hellrot oder schwarz wie Teer, oder bei ganz hellem, entfärbtem Stuhl.',
       praxis: 'Wenn starker Durchfall länger als drei Tage dauert, Verstopfung trotz anderer Ernährung bleibt oder Fieber, Bauchschmerzen oder Erbrechen dazukommen.', quellen: [Q.stuhl],
+    },
+    'Genug trinken': {
+      thema: 1, such: 'wasser durst flüssigkeit liter getränke',
+      kurz: 'Trink über den Tag verteilt, rund 1,5 Liter.',
+      hinweis: 'Bei Herz- oder Nierenschwäche gilt, was deine Praxis sagt.', quellen: [Q.trinken, Q.trinkenIq, Q.trinkenHerz],
+    },
+    'Tageslicht': {
+      thema: 1, such: 'sonne licht schlaf aufwachen morgen rausgehen uv',
+      kurz: 'Tageslicht am Morgen hilft beim Wachwerden. Tageslicht stützt deinen Schlafrhythmus.',
+      punkte: ['Geh kurz raus, auch bei Wolken', 'Ab UV-Index 3 mittags in den Schatten', 'Manche Medikamente vertragen sich nicht mit Sonne, frag in deiner Praxis'], quellen: [Q.licht, Q.lichtSchlaf, Q.sonne],
     },
   };
 })();

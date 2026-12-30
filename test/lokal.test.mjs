@@ -171,7 +171,7 @@ const INHALT = {
   'meta/perioden': { '2026-01-01': { ende: '2026-01-05' } }, 'meta/schwanger': { lauf: { termin: '2026-10-01' } }, 'meta/krank': { x: { name: 'Test', von: '2026-01-01' } }, 'meta/erinnern': { x: { name: 'Test', um: '08:00' } },
   'meta/eigene': { Test: 'k' }, 'meta/supplemente': { test: true }, 'meta/vorlage-x': { name: 'Test', text: 'Test' }, 'meta/kommtnoch': { x: 1 },
 };
-const EINSTELLUNGEN = { 'meta/sprache': { wert: 'de' }, 'meta/ki': { tipps: true }, 'meta/start': { mond: false }, 'meta/seiten': { essen: false }, 'meta/aus': { sex: true }, 'meta/unslip': { an: false }, 'meta/zyklus': { an: true } };
+const EINSTELLUNGEN = { 'meta/sprache': { wert: 'de' }, 'meta/ki': { tipps: true }, 'meta/start': { mond: false }, 'meta/nacht': { art: 'an' }, 'meta/seiten': { essen: false }, 'meta/aus': { sex: true }, 'meta/unslip': { an: false }, 'meta/zyklus': { an: true } };
 test('Auf einem anderen Gerät widerrufen: Was jemand eingetragen hat, bleibt hier, egal welcher Art', async () => {
   for (const [p, x] of Object.entries(INHALT)) { const { b, vorher } = await widerrufen({ [p]: x, ...EINSTELLUNGEN }); assert.equal(b.db.lokal(), true, p); gleich(b.db.stand(), vorher, p); }
   // Eine laufende Periode ohne Ende steht als leeres Objekt da, der Tag ist die ganze Angabe
