@@ -251,7 +251,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #fahrtein[hidden]{display:none}
 .faehrt #app{visibility:hidden;content-visibility:hidden}
 .faehrt .sky{display:none}
-#fahrt{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:none;user-select:none;-webkit-user-select:none;animation:fahrtda .6s ease-out}
+#fahrt{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:none;user-select:none;-webkit-user-select:none;animation:fahrtda .6s ease-out;outline:none}
 #fahrt canvas{position:absolute;inset:0;width:100%;height:100%}
 #fahrt>:not(canvas){position:relative;width:100%;max-width:520px;margin:0 auto;pointer-events:none}
 #fahrt button,#fkarte{pointer-events:auto}
@@ -263,11 +263,41 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #fkarte[hidden]{display:none}
 #fkarte .auf{display:block;visibility:visible;opacity:1}
 #fkarte .auf>span{width:auto}
-#fhinweis{text-align:center;transition:opacity .6s}
-#fhinweis.weg{opacity:0}
 .flauf{width:50px;height:50px;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--ac);display:grid;place-items:center;transition:transform .15s,background .2s,color .2s}
 .flauf[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--bg)}
 .flauf svg{fill:currentColor;stroke-width:1.4}
+/* Ansicht: Zeichen und Pfeile oben, darunter kurz die Namen */
+#fdreh{height:44px;margin-top:-4px!important;display:flex;align-items:center;justify-content:center;gap:2px}
+#fdreh button{min-width:44px;height:44px;padding:0 8px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px}
+#fdreh .i{width:18px;height:18px}#fdreh .pf{width:16px;height:16px;color:var(--mute)}#fdreh .pkt i{width:5px;height:5px}
+#fnamen{height:0;display:flex;flex-direction:column;align-items:center;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;text-shadow:0 0 8px var(--bg),0 0 8px var(--bg)}
+#fnamen.an{opacity:1;transform:none}
+#fnamen .cap{flex:none;margin-top:3px;text-align:center}
+.fzwei{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;width:min(100%,340px);flex:none;font-size:var(--t3);line-height:1.3}
+.fzwei b{font-weight:600;text-align:right}.fzwei .re{text-align:left;color:var(--ac)}.fzwei b:only-child{grid-column:1/-1;text-align:center}
+.fzwei i{width:1px;height:18px;background:var(--rand);display:grid;place-items:center}.fzwei i:has(svg){width:18px;background:none;color:var(--mute)}.fzwei .i{width:16px;height:16px}
+#fphase{transition:opacity .2s}#fahrt.eilt #fphase{opacity:0}
+.fneben{display:flex;align-items:center;justify-content:center;gap:16px}
+.fklein{width:44px;height:44px;flex:none;padding:0;border:1px solid var(--rand);border-radius:50%;background:color-mix(in srgb,var(--bg) 88%,#fff);color:var(--mute);display:grid;place-items:center;font-weight:600;transition:transform .15s,background .2s,color .2s}
+.fklein:active{transform:scale(.92)}.fklein[aria-pressed=true],.fklein.an{color:var(--ac);border-color:var(--ac)}
+.fklein .i{fill:currentColor;stroke-width:1.4}[data-frueck][aria-disabled=true]{opacity:.4}
+/* Der ganze Tag als Text: für Vorleseprogramme immer da, zu sehen erst, wenn die Tabtaste darauf steht */
+#fliste{height:44px;padding:0 16px;border:1px solid var(--rand);border-radius:22px;background:var(--sheet);color:var(--ac);font-weight:600}
+#fliste:not(:focus-visible){position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+.fsam{list-style:none;margin:6px 0 0;padding:0;max-height:min(24vh,170px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.fsam li{display:grid;grid-template-columns:44px 1fr auto;gap:0 8px;padding:5px 0;align-items:baseline;font-size:var(--t3)}
+.fsam b{font-weight:500;min-width:0;overflow-wrap:anywhere}.fsam i{font-style:normal;color:var(--mute)}.fsam .num{color:var(--mute)}.fsam .cap{grid-column:2/-1}
+/* Zeitleiste am rechten Rand */
+#fahrt #fzeit{position:absolute;right:0;top:27%;bottom:25%;left:auto;width:36px;margin:0;pointer-events:auto;touch-action:none;cursor:pointer;z-index:1;outline:none}
+#fahrt #fzeit[hidden]{display:none}
+@media(min-width:560px){#fahrt #fzeit{right:calc(50% - 260px)}}
+#fzeit i,#fzeit .zw,#fzeit .zb{position:absolute;pointer-events:none}
+#fzeit .zl{right:9px;top:0;bottom:0;width:2px;border-radius:1px;background:rgba(255,255,255,.22)}
+#fzeit .zm{right:6px;width:8px;height:1.5px;margin-top:-1px;background:rgba(255,255,255,.5)}
+#fzeit .zk{right:3px;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--bg) 70%,transparent);transition:transform .18s}
+#fzeit .zw{right:24px;transform:translateY(-50%);font-size:var(--t1);line-height:1;color:#fff;text-shadow:0 0 5px var(--bg),0 0 5px var(--bg);opacity:0;transition:opacity .2s}
+#fzeit .zb{right:58px;transform:translateY(-50%);height:40px;padding:0 14px;border-radius:20px;background:#fff;color:var(--bg);display:flex;align-items:center;white-space:nowrap;font-size:var(--t3);font-weight:600;opacity:0;transition:opacity .15s}
+#fzeit.zieht .zw,#fzeit:focus-visible .zw,#fzeit.zieht .zb,#fzeit:focus-visible .zb{opacity:1}#fzeit.zieht .zk,#fzeit:focus-visible .zk{transform:scale(1.35)}
 @keyframes fahrtda{from{opacity:0}}
 
 /* Kalender */
