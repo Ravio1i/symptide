@@ -160,7 +160,7 @@ test('Im Kalender ist die Phase das Muster der Linie, die Farbe gehört der Stim
   // Die Legende: Linien für die Phasen, Punkte in den Farben der Stimmung, so wie in daten.js
   assert.match(js, /const legende = \(arten, krank\) => [^\n]*farben\(arten, 1\)[^\n]*launen\(\)/);
   assert.equal(js.match(/\$\{legende\(/g).length, 2);
-  DATEN.stimmen.forEach(([, f], i) => assert.ok(css.includes(`.lg .g${i + 1}{background:${f}}`)));
+  DATEN.stimmen.forEach(([, f], i) => assert.ok(css.includes(`.lg .g${i + 1}{background:var(--g${i + 1})}`) && css.includes(`--g${i + 1}:${f};`)));
   for (const art of ['m', 'f', 'o', 'l']) assert.match(css, new RegExp(`\\.lg\\.zl \\.${art}\\{[^}]*var\\(--zl\\)`));
   // Kein style-Attribut: die Seite erlaubt nur Stile aus der Datei
   assert.ok(!/const launen[^\n]*style=/.test(js));

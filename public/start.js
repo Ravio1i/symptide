@@ -4,6 +4,7 @@
 globalThis.Startbild = (() => {
   const TAU = Math.PI * 2, RUHE = .8;
   let LILA = '#B3A6FF', LICHT = '#DCD5FF', NACHT = '#14113A', MOND = ['#C9BFFF', '#2C2660', '#7060BA']; // Mond: Rand, Schatten, Krater. Die Webseite färbt alles um, siehe farben()
+  const nf = hex => globalThis.nf?.(hex) || hex; // Nachtmodus, siehe nacht.js. Auf der Webseite gibt es ihn nicht
   const weich = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   const rgba = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))},${a})`;
   const misch = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
@@ -46,7 +47,7 @@ globalThis.Startbild = (() => {
   const wurzel = document.documentElement, still = matchMedia('(prefers-reduced-motion:reduce)');
   const box = Object.assign(document.createElement('div'), { id: 'start', hidden: true }), c = document.createElement('canvas'), g = c.getContext('2d');
   box.setAttribute('aria-hidden', 'true'); box.append(c); document.querySelector('.sky').after(box);
-  const FARBEN = DATEN.stimmen.map(x => x[1]), farbe = () => FARBEN[Math.floor(Math.random() * FARBEN.length)];
+  const farbe = () => DATEN.stimmen[Math.floor(Math.random() * DATEN.stimmen.length)][1];
   let W, H, wl, m = anfang(), t0 = 0, ab = 0, takte = 0, vorher = 0, ringe = [], perlen = [], naechste = 0, finger = null, scheibe = null, wasser = NACHT, ende = 0, plus = 0, pausiert = false, sturz = null, tropfen = [], versatz = 0;
   const zeit = () => performance.now() / 1000 - versatz, dichte = () => Math.min(devicePixelRatio || 1, 2);
   const ring = o => { ringe.push(o); if (ringe.length > 6) ringe.shift(); };
@@ -80,7 +81,7 @@ globalThis.Startbild = (() => {
     const alter = mondalter(Date.now()), sch = k.createRadialGradient(x, y, r * .6, x, y, r * 4.6);
     sch.addColorStop(0, rgba(LILA, .42)); sch.addColorStop(.35, rgba(LILA, .12)); sch.addColorStop(.65, rgba(LILA, .03)); sch.addColorStop(1, rgba(LILA, 0)); k.fillStyle = sch; k.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
     k.save(); k.beginPath(); k.arc(x, y, r, 0, TAU); k.clip(); k.fillStyle = MOND[1]; k.fillRect(x - r, y - r, 2 * r, 2 * r);
-    const l = k.createLinearGradient(x - r, y - r, x + r, y + r); l.addColorStop(0, '#fff'); l.addColorStop(1, MOND[0]); k.fillStyle = l;
+    const l = k.createLinearGradient(x - r, y - r, x + r, y + r); l.addColorStop(0, nf('#ffffff')); l.addColorStop(1, MOND[0]); k.fillStyle = l;
     const zu = alter < .5, w = Math.cos(alter * TAU); // zunehmend ist rechts hell
     k.beginPath(); k.arc(x, y, r, -Math.PI / 2, Math.PI / 2, !zu); k.ellipse(x, y, Math.abs(w) * r, r, 0, Math.PI / 2, -Math.PI / 2, zu ? w > 0 : w < 0); k.fill();
     for (const [a, b, q] of [[-.34, -.28, .5], [.2, -.45, .3], [.1, .22, .48], [-.45, .38, .28], [.55, .05, .26]]) { const X = x + a * r, Y = y + b * r, f = k.createRadialGradient(X, Y, 0, X, Y, q * r); f.addColorStop(0, rgba(MOND[2], .34)); f.addColorStop(.6, rgba(MOND[2], .2)); f.addColorStop(1, rgba(MOND[2], 0)); k.fillStyle = f; k.fillRect(X - r, Y - r, 2 * r, 2 * r); }
@@ -136,13 +137,13 @@ globalThis.Startbild = (() => {
     if (sturz) { if (!ab && sturz.y >= wl - r * .3) platsch(t, x, r); my = ab ? wl + r * (2.3 * weich((t - ab) / .35) - .3) : sturz.y; } // danach geht er unter
     const platz = r * 1.12 * weich(1.6 * Math.max(0, 1 - Math.abs(my - (y - px * .28)) / (r + px * .75))); // das Wort macht dem Mond Platz
     if (!ruhig && !e && !sturz && t > naechste) { if (m.ort > .3) perlen.push({ t, y: my, f: farbe() }); naechste = t + 1.7 + Math.random() * 1.2; }
-    const l = g.createLinearGradient(0, 0, 0, wl); l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(.25, 'rgba(255,255,255,.5)'); l.addColorStop(1, 'rgba(255,255,255,.75)');
+    const l = g.createLinearGradient(0, 0, 0, wl); l.addColorStop(0, rgba(nf('#ffffff'), 0)); l.addColorStop(.25, rgba(nf('#ffffff'), .5)); l.addColorStop(1, rgba(nf('#ffffff'), .75));
     g.globalAlpha = 1 - e; g.strokeStyle = l; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, (wl + 12) * da); g.stroke(); g.globalAlpha = 1;
     perlen = perlen.filter(q => perle(q, x, t));
     if (sturz) mond(x, my, r, ab ? 1 - weich((t - ab) / .5) : 1); else if (!e) mond(x, my, r, 1);
     meer(t, da); if (tropfen.length) spritze(dt); strasse(t, da * fort * weich(m.ort * 3), x);
     if (e && !sturz) mond(x, my, r, 1 - weich((e - .7) / .3)); // beim Anmelden sinkt er hinab zum Plus
-    const luft = Math.max(px * .2, platz) + (1 - da) * 30 + e * 90; g.globalAlpha = da * fort; g.fillStyle = '#fff';
+    const luft = Math.max(px * .2, platz) + (1 - da) * 30 + e * 90; g.globalAlpha = da * fort; g.fillStyle = nf('#ffffff');
     schreibe('symp', x - luft - px * .045, y, px, 'right'); schreibe('tide', x + luft, y, px, 'left');
     if (sturz) return;
     // Unten ruhiger, damit das Formular gut lesbar ist
@@ -177,7 +178,10 @@ globalThis.Startbild = (() => {
   const stelle = o => { m.ziel = Math.max(0, Math.min(1, o)); }, pause = ja => { pausiert = ja; if (!ja && offen()) los(); };
 
   // Die Webseite färbt das Bild wie die App den Himmel je Zyklusphase: Grundfarbe und Akzent, beide als #RRGGBB
-  function farben(nacht, akzent) { NACHT = wasser = nacht; LILA = akzent; LICHT = misch(akzent, '#FFFFFF', .55); MOND = [misch(akzent, '#FFFFFF', .3), misch(nacht, akzent, .15), misch(nacht, akzent, .58)]; scheibe = null; if (still.matches && offen()) los(); }
+  function farben(nacht, akzent) { NACHT = wasser = nacht; LILA = akzent; LICHT = misch(akzent, nf('#ffffff'), .55); MOND = [misch(akzent, nf('#ffffff'), .3), misch(nacht, akzent, .15), misch(nacht, akzent, .58)]; scheibe = null; if (still.matches && offen()) los(); }
+
+  const TAGFARBEN = [LILA, LICHT, NACHT, MOND];
+  addEventListener('nachtwechsel', () => { if (Nacht.stufe()) return farben(nf('#14113A'), nf('#B3A6FF')); [LILA, LICHT, NACHT, MOND] = TAGFARBEN; wasser = NACHT; scheibe = null; if (still.matches && offen()) los(); });
 
   const schiebe = d => { m.ziel = Math.max(0, Math.min(1, m.ziel - d / (mondUnten() - mondOben()))); if (still.matches) los(); };
   addEventListener('wheel', ev => { if (offen() && !ev.ctrlKey && !document.querySelector('dialog[open]')) schiebe(Math.max(-90, Math.min(90, ev.deltaY * (ev.deltaMode ? 24 : 1))) * .55); }, { passive: true });

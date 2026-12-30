@@ -9,6 +9,7 @@
 // Wörter gibt es wenige, und nur am vordersten Tag. Alles Weitere zeigt das Antippen, und die Liste des Tages steht als Text bereit
 // baue() und ordne() legen fest, was wo steht, und laufen auch ohne Browser. auf() zeichnet auf eine Leinwand, ohne fremde Bibliothek
 globalThis.Fahrt = (() => {
+  const nf = hex => globalThis.nf?.(hex) || hex, nacht = () => !!globalThis.Nacht?.stufe(), ruhe = () => nacht() ? .55 : 1; // im Nachtmodus dunkler und langsamer, siehe nacht.js
   const Z = Zyklus, D = DATEN, ABSTAND = .36, VORN = .2, WEIT = 7.5, BODEN = .7, MUTE = '#D5D1EC', STERN = '#FFE9B8', STERNNAH = 2.2, TREIBEN = .06, EILE = 8, TEMPO = [1, 4, 16];
   const MIND = { id: 'mind', l: 'notiz', r: 'notiz' }, grenze = x => x < 0 ? 0 : x > 1 ? 1 : x;
   // Notizen verteilen sich fest nach Tag und Nummer, damit ein Stern bei jeder Fahrt am selben Platz steht. In der Mitte bleibt es frei
@@ -190,7 +191,7 @@ globalThis.Fahrt = (() => {
     const scheine = {};
     const schein = hex => scheine[hex] ||= (() => {
       const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = k.height = 128;
-      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64), f = rgb(hex); g.addColorStop(0, css(f, .5)); g.addColorStop(.45, css(f, .16)); g.addColorStop(1, css(f, 0));
+      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64), f = rgb(hex); g.addColorStop(0, css(f, nacht() ? .3 : .5)); g.addColorStop(.45, css(f, nacht() ? .09 : .16)); g.addColorStop(1, css(f, 0));
       x.fillStyle = g; x.fillRect(0, 0, 128, 128); return k;
     })();
     // Der Kamm trägt die Stimmung über den Tag: links die von gestern Abend, dann jede bei ihrer Uhrzeit. So fließt ein Tag in den nächsten
@@ -202,7 +203,7 @@ globalThis.Fahrt = (() => {
     // Im Vergleich wird der Kamm rechts von der Mitte zur Farbe der Phase, damit man die Hälften auch daran erkennt
     function verlauf(t, mx, Wd, alpha) {
       const g = c.createLinearGradient(mx - 1.1 * Wd, 0, mx + 1.1 * Wd, 0), ac = rgb(stil(t).ac);
-      for (const [x, f] of farbweg(t)) g.addColorStop(grenze((x + 1.1) / 2.2), css(t.teilt ? mix(ac, f, t.teilt * (.35 + .65 * grenze(.5 - x))) : t.marke ? mix([255, 157, 176], f, .55) : f, alpha));
+      for (const [x, f] of farbweg(t)) g.addColorStop(grenze((x + 1.1) / 2.2), css(t.teilt ? mix(ac, f, t.teilt * (.35 + .65 * grenze(.5 - x))) : t.marke ? mix(rgb(nf('#FF9DB0')), f, .55) : f, alpha));
       return g;
     }
     const grundweg = (t, mx, Wd) => { const a = stil(tage[t.nr + 1] || t).bg, z = stil(t).bg; if (a === z) return z; const g = c.createLinearGradient(mx - Wd, 0, mx + Wd, 0); g.addColorStop(0, a); g.addColorStop(1, z); return g; };
@@ -233,7 +234,7 @@ globalThis.Fahrt = (() => {
         if (s.zu[1] - s.y > 24) { c.globalAlpha = a * .3; c.strokeStyle = s.farbe; c.lineWidth = 1; c.beginPath(); c.moveTo(s.zu[0], s.zu[1]); c.lineTo(Math.max(x + 12, Math.min(s.x + s.halb - 12, s.zu[0])), s.y + 13); c.stroke(); }
         c.globalAlpha = a * .26; c.drawImage(schatten(s.bg), x - 18, s.y - 16, s.halb * 2 + 36, 32);
         c.font = SCHRIFT(13); c.textAlign = 'left'; c.lineJoin = 'round'; c.strokeStyle = s.bg; for (const [staerke, dick] of [[.3, 6], [.7, 3]]) { c.globalAlpha = a * staerke; c.lineWidth = dick; c.strokeText(text, x, y); }
-        c.globalAlpha = a * .92; c.fillStyle = s.farbe; c.fillText(s.text, x, y); if (s.mehr) { const w = c.measureText(s.text).width; c.fillStyle = MUTE; c.fillText(s.mehr, x + w, y); }
+        c.globalAlpha = a * .92; c.fillStyle = s.farbe; c.fillText(s.text, x, y); if (s.mehr) { const w = c.measureText(s.text).width; c.fillStyle = nf(MUTE); c.fillText(s.mehr, x + w, y); }
         if (s.gesicht) { c.save(); c.translate(s.x, s.y - 33); c.scale(.9, .9); c.drawImage(schein(s.farbe), -34, -34, 68, 68); c.translate(-20, -21); c.strokeStyle = s.farbe; c.lineWidth = 1.9; c.stroke(s.gesicht.augen); c.stroke(s.gesicht.mund); c.restore(); }
       }
       schilder = []; c.globalAlpha = 1;
@@ -256,7 +257,7 @@ globalThis.Fahrt = (() => {
     // Zwei Wassertöne: links kühl und hell, rechts in der Farbe der Phase
     function wasser(t, d, a, mx, Wd) {
       const st = t.teilt * grenze((6 - d) / 3) * .42; if (st < .02) return;
-      const g = c.createLinearGradient(mx - Wd, 0, mx + Wd, 0), r = rgb(stil(t).ac), l = [205, 222, 255];
+      const g = c.createLinearGradient(mx - Wd, 0, mx + Wd, 0), r = rgb(stil(t).ac), l = rgb(nf('#CDDEFF'));
       g.addColorStop(0, css(l, .17)); g.addColorStop(.42, css(l, .1)); g.addColorStop(.5, css(l, 0)); g.addColorStop(.501, css(r, 0)); g.addColorStop(.58, css(r, .14)); g.addColorStop(1, css(r, .22));
       c.globalAlpha = a * st; c.fillStyle = g; c.fill();
     }
@@ -267,13 +268,13 @@ globalThis.Fahrt = (() => {
       const zug = () => { c.beginPath(); for (let i = 0; i < kamm.length; i += 2) c.lineTo(kamm[i], kamm[i + 1]); };
       // Der Körper der Welle deckt alles dahinter zu, der Kamm leuchtet in der Stimmung des Tages
       c.globalAlpha = Math.min(1, a * 1.6); zug(); c.lineTo(b + schritt, unten); c.lineTo(-4, unten); c.closePath(); c.fillStyle = grundweg(t, mx, Wd); c.fill();
-      if (d < 3) { c.globalAlpha = a; c.fillStyle = verlauf(t, mx, Wd, .2 * (.4 + .6 * fern(d))); c.fill(); }
+      if (d < 3) { c.globalAlpha = a; c.fillStyle = verlauf(t, mx, Wd, (nacht() ? .09 : .2) * (.4 + .6 * fern(d))); c.fill(); }
       if (d < 6) wasser(t, d, a, mx, Wd);
       c.globalAlpha = a;
       if (d < 3.4) {
         // Licht von oben: der Hang unter dem Kamm ist hell, zum Tal hin fällt er in den Schatten der nächsten Welle
         const oben = y0 - (t.gipfel + .05) * m, tal = Math.min(unten, y0 + .5 * m), lauf = c.createLinearGradient(0, oben, 0, tal), k = (y0 - oben) / (tal - oben), licht = .35 + .65 * fern(d);
-        lauf.addColorStop(0, css([255, 255, 255], .1 * licht)); lauf.addColorStop(Math.max(0, Math.min(.98, (k || 0) + .12)), css([255, 255, 255], .02 * licht)); lauf.addColorStop(1, 'rgba(3,2,14,.42)'); c.fillStyle = lauf; c.fill();
+        lauf.addColorStop(0, css(rgb(nf('#ffffff')), .1 * licht)); lauf.addColorStop(Math.max(0, Math.min(.98, (k || 0) + .12)), css(rgb(nf('#ffffff')), .02 * licht)); lauf.addColorStop(1, 'rgba(3,2,14,.42)'); c.fillStyle = lauf; c.fill();
         // Netz über die Fläche: Linien laufen vom Kamm nach vorn zur nächsten Welle
         if (vt && d < 2.4) {
           const Wv = breit(vd), mv = mitte(vd), yv = hor + BODEN * F / vd, mh = F / Math.max(vd, .62), netz = Math.max(1.8, .2 * Math.ceil((b / 2 + 40) / Math.min(Wd, Wv) / .2)); // bis an den Rand des Fensters
@@ -282,14 +283,14 @@ globalThis.Fahrt = (() => {
         if (d < 1.9) { zug(); c.strokeStyle = verlauf(t, mx, Wd, .24 * fern(d)); c.lineWidth = Math.min(9, 5 / d); c.lineJoin = 'round'; c.stroke(); }
         // Raue See trägt Gischt auf den Kämmen
         if (t.r > .45 && d < 2.6) {
-          c.fillStyle = '#fff'; c.globalAlpha = a * (t.r - .45) * .8; const g = Math.max(.7, 1.1 / d); c.beginPath();
+          c.fillStyle = nf('#ffffff'); c.globalAlpha = a * (t.r - .45) * .8; const g = Math.max(.7, 1.1 / d); c.beginPath();
           for (let i = -14; i <= 14; i++) { const x = (i + .5 * Math.sin(i * 7.1 + t.nr)) / 11, px = mx + x * Wd; if (px < -5 || px > b + 5) continue; const y = Y(x) - 3 * g - (i * i * 7 + t.nr * 3) % 5 * g; c.moveTo(px + g, y); c.arc(px, y, g, 0, 7); c.moveTo(px + 6 * g, y - 3 * g); c.arc(px + 5 * g, y - 3 * g, g * .7, 0, 7); }
           c.fill();
         }
       }
       zug(); c.globalAlpha = a * fern(d); c.strokeStyle = d < 3 ? verlauf(t, mx, Wd, 1) : s.laune; c.lineWidth = Math.max(.8, Math.min(2.6, 2.2 / d)); c.lineJoin = 'round'; c.stroke();
       if (t.krank && t.ka > .02 && d < 5) {
-        const g = c.createLinearGradient(mx - 1.15 * Wd, 0, mx - .62 * Wd, 0); g.addColorStop(0, css([255, 255, 255], .95)); g.addColorStop(1, css([255, 255, 255], 0));
+        const g = c.createLinearGradient(mx - 1.15 * Wd, 0, mx - .62 * Wd, 0); g.addColorStop(0, css(rgb(nf('#ffffff')), .95)); g.addColorStop(1, css(rgb(nf('#ffffff')), 0));
         c.globalAlpha = a * t.ka * .9 * fern(d); c.strokeStyle = g; c.lineWidth = Math.max(1, Math.min(3, 2.4 / d)); c.beginPath(); for (let i = 0; i < kamm.length && kamm[i] < mx - .6 * Wd; i += 2) c.lineTo(kamm[i], kamm[i + 1]); c.stroke();
       }
       if (d < 2) fertig(t);
@@ -298,24 +299,24 @@ globalThis.Fahrt = (() => {
       const zeigen = vorn * a * grenze(t.p * 2.5 - 1.5);
       for (const l of t.lichter) {
         if (l.a < .02) continue;
-        const x = mx + l.x * Wd, y = Y(l.x) - Math.min(7, 4 / d), lv = l.e.kind === 'symptom' && l.e.level || 2, klein = l.ort === 'u', farbe = l.s > .5 ? l.x < 0 ? '#ffffff' : s.ac : l.ort === 'g' ? s.ac : klein ? MUTE : '#ffffff';
+        const x = mx + l.x * Wd, y = Y(l.x) - Math.min(7, 4 / d), lv = l.e.kind === 'symptom' && l.e.level || 2, klein = l.ort === 'u', farbe = l.s > .5 ? l.x < 0 ? nf('#ffffff') : s.ac : l.ort === 'g' ? s.ac : klein ? nf(MUTE) : nf('#ffffff');
         const r0 = klein ? Math.max(1, Math.min(3.2, 1.9 / d)) : Math.max(1.2, Math.min(7, (1.6 + lv) / d)), r = (r0 + (Math.max(r0, Math.min(6.5, 3.6 / d)) - r0) * l.s) * (.45 + .55 * l.a), al = a * l.a * (!klein && lv === 1 ? .6 : 1) * fern(d), an = wahl === l;
         if (an || lv === 3 && !klein && l.a > .6 || l.s > .5) { const R = Math.min(34, 24 / d); c.globalAlpha = an ? al : al * t.hell * fern(d) ** 2; c.drawImage(schein(farbe), x - R, y - R, R * 2, R * 2); }
         c.globalAlpha = al; c.fillStyle = farbe; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-        if (an) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 5, 0, 7); c.stroke(); }
+        if (an) { c.strokeStyle = nf('#ffffff'); c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 5, 0, 7); c.stroke(); }
         if (!nah) continue;
-        if (l.wort && zeigen > .02) schilder.push({ text: l.name, mehr: l.mehr, x: x + l.sx, y: y + l.sy, halb: l.nb, farbe: '#fff', a: zeigen, bg: s.bg, zu: [x, y - r - 3] });
+        if (l.wort && zeigen > .02) schilder.push({ text: l.name, mehr: l.mehr, x: x + l.sx, y: y + l.sy, halb: l.nb, farbe: nf('#ffffff'), a: zeigen, bg: s.bg, zu: [x, y - r - 3] });
         l.tag = t; if (l.a > .1) treffer.push({ d: l, x: x - 22, y: y - 36, b: 44, h: 58 });
       }
       if (t.stimmung && d < 6) laune(t, d, a, { s, mx, Wd, m, Y, gr, vorn });
-      if (t.krank && t.ka > .3 && vorn > .02) schilder.push({ text: t.krank.name, mehr: '', x: 0, y: Y(-.86) - 18, halb: t.krank.halb ||= breite(t.krank.name), farbe: '#fff', a: vorn * a * t.ka, bg: s.bg, zu: [20, -1e4] });
+      if (t.krank && t.ka > .3 && vorn > .02) schilder.push({ text: t.krank.name, mehr: '', x: 0, y: Y(-.86) - 18, halb: t.krank.halb ||= breite(t.krank.name), farbe: nf('#ffffff'), a: vorn * a * t.ka, bg: s.bg, zu: [20, -1e4] });
       if (vorn) zeitweg(t, vorn * a, mx, Wd, y0, Y, gr);
       if (!nah) return;
       // Im Körper der Welle: links der Tag
-      schreib(t.text, 16, Math.min(y0 + 20 * gr, knOben - 16), 12, '#fff', vorn * a * .9 * grenze(1.6 - (y0 + 20 * gr - knOben + 16) / 30), 'left');
-      if (t.ptext && y0 + 37 * gr < knOben - 8) schreib(t.ptext, 16, y0 + 37 * gr, 11, MUTE, vorn * a * .8, 'left');
-      if (t.marke && (!fokus || !fokus.id || fokus.l === 'per' || fokus.r === 'per')) schreib(t.marke, mx, y0 + 46 * gr, 12, '#FF9DB0', nah * a * .9);
-      if (t === tage[tage.length - 1]) schreib(T`Hier beginnt, was du eingetragen hast.`, cx, Math.max(124, hor - 40), 13, MUTE, nah * a);
+      schreib(t.text, 16, Math.min(y0 + 20 * gr, knOben - 16), 12, nf('#ffffff'), vorn * a * .9 * grenze(1.6 - (y0 + 20 * gr - knOben + 16) / 30), 'left');
+      if (t.ptext && y0 + 37 * gr < knOben - 8) schreib(t.ptext, 16, y0 + 37 * gr, 11, nf(MUTE), vorn * a * .8, 'left');
+      if (t.marke && (!fokus || !fokus.id || fokus.l === 'per' || fokus.r === 'per')) schreib(t.marke, mx, y0 + 46 * gr, 12, nf('#FF9DB0'), nah * a * .9);
+      if (t === tage[tage.length - 1]) schreib(T`Hier beginnt, was du eingetragen hast.`, cx, Math.max(124, hor - 40), 13, nf(MUTE), nah * a);
     }
     // Die Stimmung ist ein Lichtschein auf dem Kamm. Gut ist breit und ruhig, schlecht schmal und in Splitter zerrissen. So hängt es nie nur an der Farbe, und das Wort steht dabei
     function laune(t, d, a, w) {
@@ -323,7 +324,7 @@ globalThis.Fahrt = (() => {
       const br = (.2 + .34 * gut) * w.Wd, ho = Math.max(5, (.1 + .1 * gut) * w.m), steil = Math.abs(w.Y(t.mx + .12) - w.Y(t.mx - .12)) / w.m, nah = grenze((1.7 - d) / .9), spiegel = grenze((2.6 - d) / 1.4) * grenze(1.6 - steil * 5), hell = .22 + .78 * nah;
       c.save(); c.lineCap = c.lineJoin = 'round';
       c.globalAlpha = al * .8 * hell; c.drawImage(schein(f), x - br * 1.5, y - ho * 1.5, br * 3, ho * 3); c.globalAlpha = al * .6 * hell; c.drawImage(schein(f), x - br * .8, y - ho * .7, br * 1.6, ho * 1.4);
-      const lg = c.createLinearGradient(x - br, 0, x + br, 0); lg.addColorStop(0, css(q, 0)); lg.addColorStop(.3, css(q)); lg.addColorStop(.5, css(mix([255, 255, 255], q, .75 * nah))); lg.addColorStop(.7, css(q)); lg.addColorStop(1, css(q, 0));
+      const lg = c.createLinearGradient(x - br, 0, x + br, 0); lg.addColorStop(0, css(q, 0)); lg.addColorStop(.3, css(q)); lg.addColorStop(.5, css(mix(rgb(nf('#ffffff')), q, .75 * nah))); lg.addColorStop(.7, css(q)); lg.addColorStop(1, css(q, 0));
       const rand = (von, bis, dy) => { c.beginPath(); for (let i = 0; i <= 28; i++) { const px = x + (von + (bis - von) * i / 28) * br; c.lineTo(px, w.Y((px - w.mx) / w.Wd) + dy); } c.stroke(); };
       c.strokeStyle = lg; c.lineWidth = Math.max(1.4, 4.5 * g) + (an ? 1.5 : 0); c.globalAlpha = al * (.45 + .55 * hell);
       if (L > 2) rand(-1, 1, 0); else for (let i = 0, n = L === 2 ? 3 : 5; i < n; i++) { const p = -1 + 2 * i / n; rand(p + .04, p + 2 / n - .16, (i % 2 ? -1 : 1) * (L === 2 ? 1.5 : 3.5) * g); }
@@ -345,13 +346,13 @@ globalThis.Fahrt = (() => {
     function zeitweg(t, a, mx, Wd, y0, Y, gr) {
       const st = (1 - Math.max(t.teilt, zeigt?.id === 'mind' ? t.p : 0)) * lesbar; if (st < .02) return;
       const tief = y0 + 21 * gr, py = Math.min(tief, knOben - 15), da = a * st * grenze(1.6 - (tief - knOben + 15) / 30);
-      for (const uhr of [14, 18, 22]) { const px = mx + stundeX(uhr) * Wd; c.globalAlpha = da * .3; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.moveTo(px, py - 11); c.lineTo(px, py - 17); c.stroke(); schreib(T`${uhr} Uhr`, px, py, 12, '#fff', da * .85); }
+      for (const uhr of [14, 18, 22]) { const px = mx + stundeX(uhr) * Wd; c.globalAlpha = da * .3; c.strokeStyle = nf('#ffffff'); c.lineWidth = 1; c.beginPath(); c.moveTo(px, py - 11); c.lineTo(px, py - 17); c.stroke(); schreib(T`${uhr} Uhr`, px, py, 12, nf('#ffffff'), da * .85); }
       if (t !== tag || ruhig || fokus || wegPause > 0 || fahrten >= 2) return;
-      const kopf = -1.05 + 2.1 * weg, sicht = a * st * Math.sin(Math.PI * grenze(weg)) ** .5, px = mx + kopf * Wd, hy = Y(kopf), R = 24 * gr; c.save(); c.lineCap = 'round'; c.strokeStyle = '#fff';
+      const kopf = -1.05 + 2.1 * weg, sicht = a * st * Math.sin(Math.PI * grenze(weg)) ** .5, px = mx + kopf * Wd, hy = Y(kopf), R = 24 * gr; c.save(); c.lineCap = 'round'; c.strokeStyle = nf('#ffffff');
       for (let i = 0; i < 14; i++) { const u = kopf - i * .026, w = u - .03; if (w < -1.05) break; c.globalAlpha = sicht * .75 * (1 - i / 14) ** 1.6; c.lineWidth = Math.max(1, 4 * gr * (1 - i / 16)); c.beginPath(); c.moveTo(mx + u * Wd, Y(u)); c.lineTo(mx + w * Wd, Y(w)); c.stroke(); }
-      c.globalAlpha = sicht; c.drawImage(schein('#ffffff'), px - R, hy - R, R * 2, R * 2); c.fillStyle = '#fff'; c.beginPath(); c.arc(px, hy, 3 * gr, 0, 7); c.fill();
+      c.globalAlpha = sicht; c.drawImage(schein(nf('#ffffff')), px - R, hy - R, R * 2, R * 2); c.fillStyle = nf('#ffffff'); c.beginPath(); c.arc(px, hy, 3 * gr, 0, 7); c.fill();
       // Woran es vorbeikommt, das leuchtet kurz auf
-      for (const l of t.lichter) { const n = 1 - Math.abs(l.x - kopf + .03) / .12; if (n <= 0 || l.a < .1) continue; const x = mx + l.x * Wd, y = Y(l.x), r = 26 * gr; c.globalAlpha = sicht * n; c.drawImage(schein('#ffffff'), x - r, y - r, r * 2, r * 2); }
+      for (const l of t.lichter) { const n = 1 - Math.abs(l.x - kopf + .03) / .12; if (n <= 0 || l.a < .1) continue; const x = mx + l.x * Wd, y = Y(l.x), r = 26 * gr; c.globalAlpha = sicht * n; c.drawImage(schein(nf('#ffffff')), x - r, y - r, r * 2, r * 2); }
       c.restore();
     }
     // Notizen: Außerhalb von Mind steht je Tag nur ein Stern, die neueste Notiz
@@ -359,10 +360,10 @@ globalThis.Fahrt = (() => {
     function sternbild(t, d, klar) {
       const mind = zeigt?.id === 'mind', a = klar * grenze((d - .5) / .12) * t.sh * (namenAn && !mind ? .12 : 1); if (a <= 0 || !t.sterne.length) return;
       let naechste = null; for (let j = t.nr + 1; j < Math.min(tage.length, t.nr + 9) && !naechste; j++) naechste = tage[j].sterne.at(mind ? 0 : -1);
-      if (naechste) { const [x, y] = sternOrt(t.sterne.at(-1), d), [x2, y2] = sternOrt(naechste, naechste.tag.s - cam + .5); c.globalAlpha = a * .32; c.strokeStyle = STERN; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); }
+      if (naechste) { const [x, y] = sternOrt(t.sterne.at(-1), d), [x2, y2] = sternOrt(naechste, naechste.tag.s - cam + .5); c.globalAlpha = a * .32; c.strokeStyle = nf(STERN); c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.stroke(); }
       for (const n of mind ? t.sterne : t.sterne.slice(-1)) {
-        const [x, y] = sternOrt(n, d), r = Math.max(1.8, Math.min(10, 6.5 / d)), R = r * (wahl === n ? 5 : 3.4); c.globalAlpha = a; c.drawImage(schein(STERN), x - R, y - R, R * 2, R * 2);
-        c.fillStyle = '#FFF6DF'; c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill();
+        const [x, y] = sternOrt(n, d), r = Math.max(1.8, Math.min(10, 6.5 / d)), R = r * (wahl === n ? 5 : 3.4); c.globalAlpha = a; c.drawImage(schein(nf(STERN)), x - R, y - R, R * 2, R * 2);
+        c.fillStyle = nf('#FFF6DF'); c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill();
         if (d < STERNNAH) treffer.push({ d: n, x: x - 22, y: y - 22, b: 44, h: 44 });
       }
     }
@@ -385,9 +386,9 @@ globalThis.Fahrt = (() => {
       // Der Himmel wird hier gemalt und wechselt weich von Phase zu Phase. Die Seite dahinter bleibt in Ruhe, das hält die Fahrt flüssig
       grund = zieh(grund, rgb(stil(da).bg)); himmel = zieh(himmel, rgb(stil(da).ac));
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1; c.fillStyle = css(grund.map(Math.round)); c.fillRect(0, 0, b, h);
-      const g = c.createLinearGradient(0, 0, 0, hor + 90), hz = hor / (hor + 90); for (const [x, y] of [[.3 * hz, 0], [.65 * hz, .09], [hz, .28], [1, 0]]) g.addColorStop(x, css(himmel.map(Math.round), y)); c.fillStyle = g; c.fillRect(0, 0, b, hor + 90);
+      const g = c.createLinearGradient(0, 0, 0, hor + 90), hz = hor / (hor + 90); for (const [x, y] of [[.3 * hz, 0], [.65 * hz, .09], [hz, nacht() ? .15 : .28], [1, 0]]) g.addColorStop(x, css(himmel.map(Math.round), y)); c.fillStyle = g; c.fillRect(0, 0, b, hor + 90);
       // Sterne ziehen vorbei, bei schneller Fahrt als Striche
-      c.strokeStyle = c.fillStyle = '#fff'; c.lineCap = 'round';
+      c.strokeStyle = c.fillStyle = nf('#ffffff'); c.lineCap = 'round';
       for (const st of sterne) {
         const d = ((st.z - cam * 4) % 24 + 24) % 24 + .25, x = cx + st.x * F / d, y = hor + st.y * F / d;
         if (x < -20 || x > b + 20 || y < -20 || y > h + 20) continue;
@@ -440,7 +441,7 @@ globalThis.Fahrt = (() => {
       rahmen = 0; const dt = Math.min(.05, (jetzt - zuletzt) / 1000 || .016); zuletzt = jetzt;
       if (sprung !== null) { cam += (sprung - cam) * (1 - Math.exp(-dt * 11)); if (Math.abs(sprung - cam) < .002) { cam = sprung; if (!leiste) sprung = null; } }
       else if (!zieht || zieht.art === 'quer') {
-        if (laeuft && Math.abs(v) < TREIBEN * tempo * 1.6) v += (TREIBEN * tempo * kurs - v) * Math.min(1, dt * 2); else v *= Math.exp(-dt * (Math.abs(v) > 1 ? .8 : 1.6));
+        if (laeuft && Math.abs(v) < TREIBEN * ruhe() * tempo * 1.6) v += (TREIBEN * ruhe() * tempo * kurs - v) * Math.min(1, dt * 2); else v *= Math.exp(-dt * (Math.abs(v) > 1 ? .8 : 1.6));
         cam += v * dt; if (cam <= 0 || cam >= max) { cam = Math.min(max, Math.max(0, cam)); v = 0; if (laeuft) treibe(false); }
       }
       if (!zieht) neig *= Math.exp(-dt * 3);
@@ -468,8 +469,10 @@ globalThis.Fahrt = (() => {
       hol('#fliste').setAttribute('aria-expanded', !!d?.ganz); if (drin && !d) hol('#fliste').focus({ preventScroll: true });
       if (d) { v = 0; if (laeuft) treibe(false); } los();
     }
+    // Der Nachtmodus geht abends auch mitten in der Fahrt an: Gemerkte Farben verfallen, alles andere bleibt stehen
+    function umfaerben() { for (const t of tage) t.stil = t.weg = undefined; for (const l of [scheine, schattenJe]) for (const k in l) delete l[k]; gefaerbt = tag = grund = himmel = null; stand(true); bild(); }
     function zu() {
-      if (!offen) return; offen = null;
+      if (!offen) return; offen = null; removeEventListener('nachtwechsel', umfaerben);
       cancelAnimationFrame(rahmen); clearTimeout(namenUhr); removeEventListener('resize', mass); waechter?.destroy?.(); el.remove(); document.body.classList.remove('faehrt');
       o.zu((tag || start).t, start.t);
     }
@@ -548,7 +551,7 @@ globalThis.Fahrt = (() => {
       else if ('frueck' in d) { v = 0; if (cam > .02) treibe(!(laeuft && kurs < 0), -1); }
       else if ('flauf' in d) { const an = !laeuft || kurs < 0; if (laeuft) v = kurs < 0 ? 0 : Math.min(v, .3); treibe(an); }
     });
-    offen = { zu }; addEventListener('resize', mass); ziele(); mische(); knoepfe(); stand(false); mass(); hinweis(4200); hol('[data-fzu]').focus({ preventScroll: true });
+    offen = { zu }; addEventListener('nachtwechsel', umfaerben); addEventListener('resize', mass); ziele(); mische(); knoepfe(); stand(false); mass(); hinweis(4200); hol('[data-fzu]').focus({ preventScroll: true });
   }
   return { baue, ordne, hoehe, getroffen, zeitX, tagBei, auf, zu: () => offen?.zu(), offen: () => !!offen };
 })();
