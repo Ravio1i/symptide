@@ -57,7 +57,7 @@ async function buche(db, ich, was, z, g) {
 }
 // Führt f aus, wenn noch etwas übrig ist. Schlägt es fehl oder kommt nichts heraus (leer), zählt es nicht.
 // was: 'tipps', 'erzaehlen', 'ausfuellen' oder 'mahlzeit'. Die Antwort und jede Absage enthalten den neuen Stand als ki
-export async function begrenzt(env, ich, was, f, leer = () => false, jetzt = Date.now()) {
+export async function begrenzt(env, ich, was, f, leer = () => false, jetzt = Date.now(), ton = false) {
   if (!an(env)) return f();
   const db = env.DB, g = grenzen(env), z = zeitraum(was, jetzt), nein = async (status, fehler) => Object.assign(new Fehler(status, fehler), { mehr: { ki: await stand(env, ich, jetzt) } });
   const basis = (await stufe(env, ich, jetzt)).stufe === 'basis', gebucht = basis ? await buche(db, ich, was, z, g) : [];
@@ -65,6 +65,8 @@ export async function begrenzt(env, ich, was, f, leer = () => false, jetzt = Dat
   const gib = async () => { for (const w of gebucht) await zurueck(db, ich, w, z); };
   // Zählt auch Versuche, die scheitern: Die kosten genauso Rechenzeit
   if (!await nimm(db, ich, 'alles', tagVon(jetzt), g.alles)) { await gib(); throw await nein(429, 'genug'); }
+  // Aufnahmen haben ihre eigene Obergrenze, auch mit Premium
+  if (ton && !await nimm(db, ich, 'ton', tagVon(jetzt), g.ton)) { await gib(); throw await nein(429, 'genug'); }
   let o; try { o = await f(); } catch (e) { await gib(); throw e; }
   if (leer(o)) await gib();
   return { ...o, ki: await stand(env, ich, jetzt) };

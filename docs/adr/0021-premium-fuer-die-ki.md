@@ -15,7 +15,7 @@ Die KI kostet je Aufruf Geld, alles andere fast nichts. Der Inhaber will sie des
 | mit Konto danach | 1 Rückblick mit Empfehlungen je Woche, 1-mal frei erzählen und 20 Mahlzeiten je Tag |
 | Premium | ohne diese Grenzen |
 
-Für alle gelten höchstens 200 Aufrufe am Tag gegen Missbrauch. Eintragen, Timeline, Kalender, der Rückblick selbst, Zusammenhänge, Warnhinweise und Download sind immer kostenlos, Werbung gibt es nicht. Verkauft werden über Mollie ein Monatsabo für 2,99 € und 12 Monate für einmal 24,99 €. Wer beim Einschalten von Premium schon ein Konto hat, behält die KI kostenlos ohne die Grenzen. Schenken geht mit Codes, die der Betreiber in der App erstellt.
+Für alle gelten höchstens 200 Aufrufe am Tag gegen Missbrauch, davon 30 Aufnahmen, denn die kosten am meisten. Eintragen, Timeline, Kalender, der Rückblick selbst, Zusammenhänge, Warnhinweise und Download sind immer kostenlos, Werbung gibt es nicht. Verkauft wird zum Start nur an Personen mit Wohnsitz in Deutschland, über Mollie: ein Monatsabo für 2,99 € und 12 Monate für einmal 24,99 €. Wer beim Einschalten von Premium schon ein Konto hat, behält die KI kostenlos ohne die Grenzen. Schenken geht mit Codes, die der Betreiber in der App erstellt.
 
 ## Konsequenzen
 
@@ -31,7 +31,11 @@ Für alle gelten höchstens 200 Aufrufe am Tag gegen Missbrauch. Eintragen, Time
 - Der Betreiber bekommt bei Kauf, Kündigung und Widerruf eine kurze Mail mit der Vertragsnummer, ohne Name und Adresse der Person. Alle Angaben bekommt er nur, wenn er selbst etwas prüfen muss.
 - Kündigen ([§ 312k BGB](https://www.gesetze-im-internet.de/bgb/__312k.html)) und widerrufen ([§ 356a BGB](https://www.gesetze-im-internet.de/bgb/__356a.html)) gehen auf `/kuendigen` ohne Anmeldung. Wer die Nummer oder Adresse einer anderen Person kennt, kann deren Vertrag beenden. Die Seite verrät nicht, ob es einen gibt.
 - Beim Widerruf geht immer der volle Betrag zurück, von selbst und ohne Abzug für die Nutzung.
-- Kontolöschung beendet auch das Abo. Fällt Mollie dabei aus, bleibt eine Zeile ohne Bezug zur Person, bis es geklappt hat.
+- Der Wohnsitz ist eine Angabe der Person und steht als Land beim Vertrag. Andere Länder brauchen vorher eine Klärung der Umsatzsteuer.
+- Zurück geht eine Zahlung nur, wenn es dafür nie Premium gab. Eine Abbuchung, die bei der Kündigung schon unterwegs war, wird erstattet und verlängert nichts.
+- Ohne „Über Geräte hinweg speichern“ läuft der Vertrag weiter. Die App warnt vorher und zeigt ihn danach weiter an.
+- Findet das Kündigungsformular keinen Vertrag, wiederholt die Mail die Angaben nicht, sonst ließen sich darüber fremde Texte verschicken. Die ganze Erklärung gibt es auf der Seite als Datei.
+- Kontolöschung beendet auch das Abo. In der Widerrufsfrist geht der volle Betrag dabei von selbst zurück. Fällt Mollie dabei aus, bleibt eine Zeile ohne Bezug zur Person, bis es geklappt hat.
 - Eine zweite Kaufquelle legt eigene Zeilen in `kaeufe` an. Die Prüfung, wer Premium hat, ändert sich dafür nicht.
 - Nicht sicher, vor dem Verkauf fachlich klären: Bedingungen und Widerrufsbelehrung, ob die Kleinunternehmerregelung für Käufe aus dem EU-Ausland reicht, ob ein Preis etwas an der Einordnung als Medizinprodukt ändert (#6) und ob Mollie eine App mit diesem Zweck annimmt.
 

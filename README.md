@@ -85,14 +85,14 @@ Set per environment on the Worker, never in the repository. A way only appears i
 | account, after that | per week 1 review with suggestions, per day 1 time speaking freely and 20 meals |
 | Premium | without these limits |
 
-Everyone is limited to 200 requests a day against abuse. Off until every value below is set on the Worker, until then the AI has no limits and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
+Everyone is limited to 200 requests a day against abuse, 30 of them recordings. Premium is only sold to people who live in Germany (`LAENDER` in `src/premium.js`). Off until every value below is set on the Worker, until then the AI has no limits and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
 
-- `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit or credit card has to be active in the Mollie profile, [subscriptions](https://docs.mollie.com/docs/recurring-payments) are charged through one of them after the first payment
+- `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit or credit card has to be active in the Mollie profile, [subscriptions](https://docs.mollie.com/docs/recurring-payments) are charged through one of them after the first payment. The app names cards, Apple Pay and Google Pay before the order (`zahlen` in `public/bedingungen.js`), so exactly these have to be active in the profile
 - `ANBIETER`: exactly four lines like `IMPRESSUM`: name, street with number, postcode with town, email address. It is part of the terms and the confirmation, and this address gets a short note about every purchase, cancellation and withdrawal, with the person's details only if somebody has to check it
 - `PREMIUM_MONAT` and `PREMIUM_JAHR`: total prices like `2.99` and `24.99`. Running contracts keep their price
-- `KI_GRENZEN`, optional: other amounts as JSON, only the ones that differ. The defaults are `{"tage":14,"tipps":1,"erzaehlen":1,"mahlzeit":20,"alles":200}`: days of the trial, suggestions per week, speaking and meals per day, requests per day for everyone. The number for everyone is part of the terms, so do not lower it for running contracts
-- `KONTEN_OFFEN=1`: without it nobody new can create an account, see issue #4
-- `PREMIUM=1`: set this last. The moment it takes effect, everyone who has an account keeps the AI for free and without limits
+- `KI_GRENZEN`, optional: other amounts as JSON, only the ones that differ. The defaults are `{"tage":14,"tipps":1,"erzaehlen":1,"mahlzeit":20,"alles":200,"ton":30}`: days of the trial, suggestions per week, speaking and meals per day, requests and recordings per day for everyone. The numbers for everyone are part of the terms, so do not lower them for running contracts
+- `PREMIUM=1`: set this after everything above, then open the app once while signed in. At that moment everyone who has an account keeps the AI for free and without limits
+- `KONTEN_OFFEN=1`: only after that, otherwise accounts created in between also stay free forever. Without it nobody new can create an account, see issue #4
 
 Gift codes: whoever is in the table `betreiber` can create them in the app under Settings > Premium. This right does nothing else, it shows neither people nor whether a code was redeemed. Set it once in the Cloudflare dashboard under D1 > database > Console: `INSERT INTO betreiber SELECT id FROM personen WHERE id='<your id>'`. The id is `person` in the file from Settings > Data and privacy > Download data. A code works once and expires after 30 days, only its hash is stored.
 

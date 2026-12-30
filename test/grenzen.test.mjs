@@ -119,3 +119,10 @@ test('Wer gerade ein Monatsabo zahlt, muss es erst kündigen. Der Code bleibt da
   const r = await a.ein(code); assert.deepEqual([r.st, r.o.fehler], [409, 'abo']); a.env.DB.roh.exec("UPDATE kaeufe SET stand='gekuendigt'"); assert.equal((await a.ein(code)).st, 200);
   await raeumeKauf(a.env); assert.equal(await voll(a.env, 'NEU', bis + TAG), true);
 });
+
+test('Aufnahmen haben ihre eigene Obergrenze, auch mit Premium, alles andere geht weiter', async () => {
+  const a = await aufbau({ KI_GRENZEN: '{"ton":2}' }); a.env.DB.roh.exec("INSERT INTO premium_frei(nutzer) VALUES('NEU')");
+  const ton = () => fehler(begrenzt(a.env, 'NEU', 'erzaehlen', nichts, () => true, t0, true)); // auch Stille zählt, sie kostet genauso
+  assert.deepEqual([await ton(), await ton(), await ton()], ['geht', 'geht', '429 genug']);
+  assert.equal(await fehler(begrenzt(a.env, 'NEU', 'erzaehlen', nichts, undefined, t0)), 'geht'); assert.equal(await fehler(begrenzt(a.env, 'NEU', 'erzaehlen', nichts, undefined, t0 + TAG, true)), 'geht');
+});
