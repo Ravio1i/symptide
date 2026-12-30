@@ -1,7 +1,7 @@
 // Was am Himmel mitläuft: Zyklus, Mondphasen, Jahreszeit, Stimmung oder nichts
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 process.env.TZ = 'Europe/Berlin';
-for (const f of ['zyklus', 'daten', 'start', 'mond', 'himmel']) await import(`../public/${f}.js`);
+for (const f of ['zyklus', 'daten', 'start', 'mond', 'nacht', 'himmel']) await import(`../public/${f}.js`);
 const H = globalThis.Himmel, D = globalThis.DATEN, lies = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
 const hell = h => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
 const jahr = Array.from({ length: 366 }, (_, i) => globalThis.Zyklus.plus('2028-01-01', i));
@@ -40,4 +40,17 @@ test('Zurück aus Zyklus und Schwangerschaft führt auf die Seite, von der man k
   const app = lies('app.js'), v = (kSeite, profil) => { let wo = null; const k = (s = '') => { wo = s; }; new Function('kSeite', 'profil', 'kontoBlatt', `${app.match(/const vomHimmel = .*/)[0]} return vomHimmel();`)(kSeite, profil, k)(); return wo; };
   assert.deepEqual([v('himmel', true), v('', true), v('himmel', false)], ['himmel', '', '']);
   for (const n of ['zyklusBlatt', 'schwangerBlatt']) assert.match(app.slice(app.indexOf(`function ${n}()`)).slice(0, 260), /stufe = vomHimmel\(\)/, n);
+});
+test('Im Nachtmodus wird jede Art dunkel und warm, bleibt lesbar, und am Tag ist alles wie vorher', () => {
+  const N = globalThis.Nacht, alle = () => [...jahr.flatMap(t => [H.tag('mond', t), H.tag('jahr', t)]), ...[1, 2, 3, 4, 5, 0].map(n => H.tag('stimmung', '2028-01-01', n)), H.tag('ruhig', '2028-01-01')].map(x => x.f);
+  const vorher = alle(), blau = h => parseInt(h.slice(5), 16);
+  for (const [s, f] of Object.entries(N.FARBEN)) {
+    N.setze(s);
+    for (const [bg, ac] of alle()) {
+      for (const v of [f.hell, ac]) assert.ok((hell(v) + .05) / (hell(bg) + .05) >= 4.5, `${s} ${bg} ${v}`);
+      assert.ok(hell(bg) < .02 && blau(ac) <= Math.max(...[...Object.values(f.phasen), ...f.schwanger].map(x => blau(x[1])), ...f.stimmen.map(blau), blau(f.hell), blau(f.leise)), `${s} ${bg} ${ac}`);
+    }
+    assert.notDeepEqual(H.tag('jahr', '2028-07-14').f, H.tag('jahr', '2028-10-14').f);
+  }
+  N.setze(''); assert.deepEqual(alle(), vorher);
 });
