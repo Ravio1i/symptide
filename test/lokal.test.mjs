@@ -186,3 +186,13 @@ test('Nur Einstellungen oder schon Gelöschtes schalten ein Konto nicht auf loka
   await neu.rein('a'); neu.db.ergaenze('meta/sprache', { wert: 'de' }); await neu.db.sync(); await neu.db.sync();
   assert.deepEqual([neu.db.lokal(), server()], [false, []]);
 });
+test('Dimensionen zurück auf den Vorschlag und dann eine umschalten: Das Alte kommt nach dem Neuladen nicht wieder', async () => {
+  for (const f of ['zyklus', 'daten']) await import(`../public/${f}.js`);
+  const { dimLeer, dim } = globalThis.DATEN, eigen = { an: true, l: 'g', nr: 5, r: 'essen' };
+  const { b: g } = await widerrufen({ 'meta/krank': INHALT['meta/krank'], 'meta/seiten': { dim: { mittel: { nr: 0, r: 'g' }, neu: eigen } } }); assert.equal(g.db.lokal(), true);
+  const lies = () => JSON.parse(JSON.stringify(g.db.stand()['meta/seiten']));
+  assert.ok(dim(lies()).some(x => x.id === 'neu'));
+  g.db.ergaenze('meta/seiten', { dim: dimLeer(lies()) }); g.db.ergaenze('meta/seiten', { dim: { mittel: { an: false } } });
+  const soll = dim({ dim: { mittel: { an: false } } });
+  assert.deepEqual(dim(lies()), soll); g.oeffne(); assert.deepEqual(dim(lies()), soll);
+});

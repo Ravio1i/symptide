@@ -38,10 +38,20 @@ globalThis.Fahrt = (() => {
       gruppen('u').forEach((es, j, g) => lichter.push(licht(es, 'u', j, (j - (g.length - 1) / 2) * .07)));
       tage.push({ t, s, nr: tage.length, pause, l, r, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, sterne: [], gipfel: .1 * r + .05 * r * r + Math.max(0, ...lichter.map(x => x.hoch)) });
       // Der Platz hängt am Datum, nicht an der Zählung: Ein neuer Tag verschiebt die alten Sterne nicht
-      const tag = tage.at(-1), z = Z.datum(t).getTime() / 864e5; tag.sterne = l.filter(e => e.note).map((e, i) => ({ e, es: [e], tag, stern: true, x: sternX(z, i), y: .14 * streu(z * 7.7 + i * 2.3) }));
+      const tag = tage.at(-1), z = Z.datum(t).getTime() / 864e5;
+      // Zwei Sterne eines Tages halten Abstand, sonst sähen sie aus wie einer. Bei sehr vielen Notizen gewinnt der weiteste Platz
+      l.filter(e => e.note).forEach((e, i) => {
+        let x = 0, frei = -1; for (let k = 0; k < 12 && frei < .14; k++) { const n = sternX(z, i + k * 31), f = Math.min(9, ...tag.sterne.map(s => Math.abs(s.x - n))); if (f > frei) { frei = f; x = n; } }
+        tag.sterne.push({ e, es: [e], tag, stern: true, x, y: .14 * streu(z * 7.7 + i * 2.3) });
+      });
       vor = t;
     }
     return { tage, ende: s };
+  }
+  // Was der Finger trifft: das zuletzt Gemalte. Liegen dort mehrere Sterne, der nächste
+  function getroffen(l, x, y) {
+    const da = l.filter(q => x >= q.x - 6 && x <= q.x + q.b + 6 && y >= q.y && y <= q.y + q.h), t = da.at(-1), weit = q => Math.hypot(x - q.x - q.b / 2, y - q.y - q.h / 2);
+    return t?.d.stern ? da.filter(q => q.d.stern).reduce((a, q) => weit(q) < weit(a) ? q : a) : t;
   }
   // Höhe der Welle an der Stelle x. Je mehr Aufruhr (tag.r), desto höher die See, desto stärker die Dünung
   // und desto spitzer die kleinen Kämme darauf. Dazu ein Berg unter jeder Beschwerde.
@@ -283,7 +293,7 @@ globalThis.Fahrt = (() => {
       const z = zieht; zieht = null;
       if (z.weg < 8) { // getippt
         v = 0; if (ev.type !== 'pointerup' || ev.timeStamp - z.t0 > 500) return;
-        const r = el.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, t = treffer.findLast(q => x >= q.x - 6 && x <= q.x + q.b + 6 && y >= q.y && y <= q.y + q.h);
+        const r = el.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, t = getroffen(treffer, x, y);
         return waehle(t && t.d !== wahl ? t.d : null);
       }
       if (ev.timeStamp - z.t > 90) v = 0; // erst angehalten, dann losgelassen
@@ -305,5 +315,5 @@ globalThis.Fahrt = (() => {
     addEventListener('resize', mass);
     offen = { zu }; mass(); stand(true); bild(); hol('[data-fzu]').focus({ preventScroll: true }); if (v) los();
   }
-  return { baue, hoehe, tagBei, auf, zu: () => offen?.zu(), offen: () => !!offen };
+  return { baue, hoehe, getroffen, tagBei, auf, zu: () => offen?.zu(), offen: () => !!offen };
 })();

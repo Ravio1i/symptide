@@ -1940,7 +1940,7 @@ function dimSeite(zurueck) {
   <div class="dimliste"><div class="card dimz fest">${dimPaar(D.vorn)}<span class="name">${dimName(D.vorn)}<span class="cap">${T`Immer vorn, mit allem auf der Linie`}</span></span></div>
   ${l.map(x => `<div class="card dimz ${x.an ? '' : 'aus'}" data-dz="${E(x.id)}"><button type="button" class="griffel" data-dimgriff aria-label="${T`${dimName(x)} verschieben, mit den Pfeiltasten hoch und runter`}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button><button type="button" class="dimauf" data-dimauf="${E(x.id)}" aria-label="${T`${dimName(x)} bearbeiten`}">${dimPaar(x)}<span class="name">${dimName(x)}</span></button><button type="button" class="schalter" role="switch" data-diman="${E(x.id)}" aria-checked="${x.an}" aria-label="${dimName(x)}"></button></div>`).join('')}
   <button type="button" class="card dimz neue" data-dimauf="">${icon('plus')}<span class="name">${T`Eigene Seite`}</span></button></div>
-  ${meta('seiten').dim ? `<button type="button" class="link" data-dimvor>${T`Vorschlag wiederherstellen`}</button>` : ''}`, '', zurueck);
+  ${D.dimGeaendert(meta('seiten')) ? `<button type="button" class="link" data-dimvor>${T`Vorschlag wiederherstellen`}</button>` : ''}`, '', zurueck);
 }
 // Bearbeiten: oben, wie die Seite mit den letzten eigenen Einträgen aussieht, darunter die Wahl für links und rechts
 function dimForm() {
@@ -1956,7 +1956,7 @@ const setzeDim = dim => { db.ergaenze('meta/seiten', { dim }); if ($('#strahl'))
 // Die ganze Reihenfolge neu merken, damit sie auf jedem Gerät dieselbe ist
 const ordneDim = ids => setzeDim(Object.fromEntries(ids.map((id, nr) => [id, { nr }])));
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
-const dimZurueck = alt => { setzeDim(null); if (alt.dim) setzeDim(alt.dim); if (blatt.querySelector('.dimliste')) kontoBlatt('seiten'); };
+const dimZurueck = alt => { setzeDim(D.dimLeer(meta('seiten'))); if (alt.dim) setzeDim(alt.dim); if (blatt.querySelector('.dimliste')) kontoBlatt('seiten'); };
 function dimKlick(d, k) {
   if ('dimgriff' in d) return true;
   const alt = meta('seiten'), l = D.dim(alt);
@@ -1965,7 +1965,7 @@ function dimKlick(d, k) {
   else if (d.dimw) { const [s, b] = d.dimw.split(' '), a = s === 'l' ? 'r' : 'l'; if (Q[a] === b) Q[a] = Q[s]; Q[s] = b; dimForm(); blatt.querySelector(`[data-dimw="${d.dimw}"]`)?.focus({ preventScroll: true }); } // dieselbe Wahl auf beiden Seiten tauscht
   else if ('dimok' in d) { const neu = !Q.id; setzeDim({ [Q.id || 'd' + neueId()]: { l: Q.l, r: Q.r, ...(neu && { an: true, nr: Math.max(-1, ...l.map(x => x.nr)) + 1 }) } }); kontoBlatt('seiten'); $('#titel').focus(); toast(neu ? T`Hinzugefügt` : T`Gespeichert`, T`Rückgängig`, () => dimZurueck(alt)); }
   else if ('dimweg' in d) { setzeDim({ [Q.id]: D.vorschlag().some(x => x.id === Q.id) ? { weg: true } : null }); kontoBlatt('seiten'); $('#titel').focus(); toast(T`Gelöscht`, T`Rückgängig`, () => dimZurueck(alt)); }
-  else if ('dimvor' in d) { setzeDim(null); kontoBlatt('seiten'); $('#titel').focus(); toast(T`Wiederhergestellt`, T`Rückgängig`, () => dimZurueck(alt)); }
+  else if ('dimvor' in d) { setzeDim(D.dimLeer(alt)); kontoBlatt('seiten'); $('#titel').focus(); toast(T`Wiederhergestellt`, T`Rückgängig`, () => dimZurueck(alt)); }
   else return false;
   return true;
 }
@@ -2073,7 +2073,7 @@ blatt.addEventListener('input', ev => {
   o.disabled = !merkGeht();
 });
 // Zurück-Geste oder Escape führt aus einer Unterseite erst nach vorn
-blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return heim(); rueckwaerts = true; if ($('[data-stufe]')) return stufe(); kontoBlatt(kSeite === 'merk' ? 'erinnern' : kSeite === 'vorlage' ? 'vorlagen' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
+blatt.addEventListener('cancel', ev => { if (ev.target === blatt && $('.zurueck')) { ev.preventDefault(); if (B) return heim(); rueckwaerts = true; if ($('[data-stufe]')) return stufe(); kontoBlatt($('[data-dimok]') ? 'seiten' : kSeite === 'merk' ? 'erinnern' : kSeite === 'vorlage' ? 'vorlagen' : kSeite === 'mail' ? 'zugang' : ['bestellen', 'geschenke'].includes(kSeite) ? 'premium' : ''); $('#titel').focus(); } });
 
 /* ---------- Tippen ---------- */
 const versuch = async (k, f, fehler) => { k.disabled = true; try { await f(); } catch (e) { if (e.name !== 'NotAllowedError') toast(e.status ? fehler : navigator.onLine ? fehler : T`Dafür brauchst du Netz.`); } finally { k.disabled = false; } };

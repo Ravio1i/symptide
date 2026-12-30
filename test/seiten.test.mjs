@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 for (const f of ['sprache', 'englisch', 'zyklus', 'daten']) await import(`../public/${f}.js`);
 const { DATEN: D, ENGLISCH: EN } = globalThis;
 
@@ -39,6 +40,21 @@ test('Periodentage stehen auf ihrer Seite, je Tag einer, nie in der Zukunft', ()
   assert.deepEqual(D.perTage(p, '2026-01-01', '2026-12-31').map(x => [x.id, x.nr]), [['periode-2026-03-02', 1], ['periode-2026-03-03', 2], ['periode-2026-03-04', 3], ['periode-2026-03-05', 4], ['periode-2026-03-30', 1]]);
   assert.deepEqual(D.perTage(p, '2026-03-04', '2026-03-04').map(x => x.nr), [3]);
   assert.deepEqual(D.perTage({}, '2026-01-01', '2026-12-31'), []);
+  // Überschneiden sich zwei Zeiträume, steht trotzdem jeder Tag nur einmal da
+  const zwei = D.perTage({ '2026-03-02': { ende: '2026-03-16' }, '2026-03-12': { ende: '2026-03-14' } }, '2026-01-01', '2026-12-31');
+  assert.equal(new Set(zwei.map(x => x.id)).size, zwei.length);
+  assert.deepEqual(zwei.slice(-4).map(x => [x.id, x.nr]), [['periode-2026-03-11', 10], ['periode-2026-03-12', 1], ['periode-2026-03-13', 2], ['periode-2026-03-14', 3]]);
+});
+test('Zurück auf den Vorschlag lässt nichts übrig, auch keine eigene Seite', () => {
+  const m = { essen: false, dim: { bauch: { nr: 2, an: true }, neu: { l: 'essen', r: 'g', an: true, nr: 3 } } }, leer = D.dimLeer(m);
+  assert.deepEqual(leer, { bauch: { nr: null, an: null }, neu: { l: null, r: null, an: null, nr: null } });
+  const danach = { essen: false, dim: { bauch: {}, neu: {} } }; // so bleibt es nach dem Löschen der Felder stehen
+  assert.deepEqual(D.dim(danach), D.dim({ essen: false }));
+  assert.deepEqual([D.dimGeaendert(m), D.dimGeaendert(danach), D.dimGeaendert({})], [true, false, false]);
+});
+test('In der Seite, die man gerade ändert, führt Zurück zu den Dimensionen', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), k = app.split('\n').find(z => z.startsWith("blatt.addEventListener('cancel'"));
+  assert.match(k, /kontoBlatt\(\$\('\[data-dimok\]'\) \? 'seiten' :/);
 });
 test('Langes Halten öffnet Einträge, nur nicht die Stimmung', () => {
   for (const kind of ['symptom', 'stuhl', 'essen', 'med', 'sex', 'unslip', 'erledigt']) assert.equal(D.haltbar({ kind }), true, kind);

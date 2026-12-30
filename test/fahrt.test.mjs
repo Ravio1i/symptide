@@ -92,6 +92,15 @@ test('Notizen stehen als Sterne über ihrem Tag, auch die an anderen Einträgen,
   const spaeter = Fahrt.baue([...n, { id: 'x', t: um('2026-04-08', '09:00'), kind: 'essen', name: 'Brot' }]).tage[1];
   assert.deepEqual(spaeter.sterne.map(s => [s.x, s.y]), t.sterne.map(s => [s.x, s.y]));
 });
+test('Mehrere Notizen an einem Tag sind einzeln zu sehen und zu treffen', () => {
+  for (let d = 1; d < 29; d++) {
+    const tag = '2026-04-' + String(d).padStart(2, '0'), n = [9, 12, 13, 20].map(h => ({ id: 'n' + h, t: um(tag, String(h).padStart(2, '0') + ':00'), kind: 'notiz', note: 'Test' })), x = Fahrt.baue(n).tage[0].sterne.map(s => s.x).sort((a, b) => a - b);
+    for (let i = 1; i < x.length; i++) assert.ok(x[i] - x[i - 1] >= .1, tag);
+  }
+  const stern = (id, x) => ({ d: { id, stern: true }, x, y: 100, b: 32, h: 44 }), l = [stern('a', 100), stern('b', 110)];
+  assert.equal(Fahrt.getroffen(l, 116, 122).d.id, 'a'); assert.equal(Fahrt.getroffen(l, 126, 122).d.id, 'b');
+  assert.equal(Fahrt.getroffen([...l, { d: { id: 'licht' }, x: 100, y: 100, b: 44, h: 58 }], 116, 122).d.id, 'licht'); assert.equal(Fahrt.getroffen(l, 300, 122), undefined);
+});
 test('Ohne Einträge gibt es keine Welle', () => assert.deepEqual(Fahrt.baue([]).tage, []));
 test('Gleiches steht am Tag nur einmal da, und Wörter bekommen je Seite nur die zwei schwersten', () => {
   const s = (id, zeit, name, level, side = 'k') => ({ id, t: um('2026-04-05', zeit), kind: 'symptom', side, name, level });

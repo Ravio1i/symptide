@@ -35,6 +35,9 @@ globalThis.DATEN = {
     const gibt = k => Object.hasOwn(DATEN.bereiche, k);
     return [...o.values()].filter(x => !x.weg && x.l !== x.r && gibt(x.l) && gibt(x.r)).sort((a, b) => a.nr - b.nr || (a.id < b.id ? -1 : 1));
   },
+  // Zurück auf den Vorschlag: löscht jedes Feld einzeln. Ein null für alles ginge verloren, wenn der Speicher auf dem Gerät zwei Änderungen zu einer fasst
+  dimLeer: m => Object.fromEntries(Object.entries(m?.dim || {}).map(([id, x]) => [id, Object.fromEntries(Object.keys(x || {}).map(k => [k, null]))])),
+  dimGeaendert: m => Object.values(m?.dim || {}).some(x => x && Object.keys(x).length),
   // Was beim Drehen vorkommt, die vordere zuerst
   an: m => [DATEN.vorn, ...DATEN.dim(m).filter(x => x.an)],
   // Im Kalender: links und rechts ein Tag, hoch und runter eine Woche
@@ -54,7 +57,8 @@ globalThis.DATEN = {
   // Periodentage liegen nicht im Log. Auf einer Seite mit der Periode stehen sie trotzdem da, je Tag einer, morgens. ab und bis: Tage
   perTage(p, ab, bis) {
     const Z = globalThis.Zyklus, l = [];
-    for (const s of Z.starts(p)) for (let t = s, nr = 1; t <= bis && nr <= 31 && t <= (p[s].ende || s); t = Z.plus(t, 1), nr++) if (t >= ab) l.push({ id: 'periode-' + t, kind: 'periode', nr, t: new Date(Z.datum(t).setHours(7, 0)).toISOString() });
+    // Überschneiden sich zwei Zeiträume, zählt ab dem Beginn der neuen Periode nur noch sie
+    Z.starts(p).forEach((s, i, alle) => { for (let t = s, nr = 1; t <= bis && nr <= 31 && t <= (p[s].ende || s) && !(t >= alle[i + 1]); t = Z.plus(t, 1), nr++) if (t >= ab) l.push({ id: 'periode-' + t, kind: 'periode', nr, t: new Date(Z.datum(t).setHours(7, 0)).toISOString() }); });
     return l;
   },
   // Welche Einträge der Timeline langes Halten öffnet. Die Stimmung ist das Gesamtgefühl und steht für sich
