@@ -143,3 +143,24 @@ test('Supplement umbenennen: Es bleibt ein Supplement, bis man es umstellt', () 
   const jetzt = B => new Function('B', 'log', 'mittelArt', zeile + 'return mittelJetzt();')(B, () => [{ id: '1', name: 'Alt' }, { id: '2', name: 'Pille' }], n => n === 'Alt' ? 'supp' : 'med');
   assert.equal(jetzt({ id: '1', name: 'Neu' }), 'supp'); assert.equal(jetzt({ id: '1', name: 'Neu', mart: 'med' }), 'med'); assert.equal(jetzt({ id: '2', name: 'Neu' }), 'med');
 });
+
+// Essen und Trinken sind ein Bereich
+const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), stueck = r => js.match(r)[0], artVon = new Function('Gesagt', stueck(/const artVon = [\s\S]*?\n\};/) + 'return artVon;')(globalThis.Gesagt);
+const um = h => new Date(2026, 11, 28, h).toISOString();
+const deute = (text, ...eintraege) => new Function('db', 'Sprachen', 'Gesagt', 'eigene', stueck(/async function deute\([\s\S]*?\n\}/) + 'return deute;')({ offen: () => false, verstehe: async () => ({ eintraege }) }, { ist: () => 'de' }, globalThis.Gesagt, () => [])(text, um(9));
+test('Erzähltes: Getränke bleiben in der Mahlzeit, Milch im Müsli wird kein eigener Eintrag', async () => {
+  for (const [text, ...teile] of [['Müsli mit Milch', 'Müsli', 'Milch'], ['Müsli und etwas Milch', 'Müsli', 'Milch'], ['Milch im Müsli', 'Milch', 'Müsli'], ['Brot, Kaffee und Käse', 'Brot', 'Kaffee', 'Käse']])
+    assert.deepEqual((await deute(text, { kind: 'essen', teile })).liste.map(x => x.teile), [teile], text);
+  const l = (await deute('zum Frühstück Müsli und Milch', { kind: 'essen', teile: ['Müsli', 'Milch'] }, { kind: 'symptom', name: 'Übelkeit', side: 'k' })).liste;
+  assert.deepEqual(l.map(x => x.art), ['Frühstück', undefined]);
+});
+test('Selbst geschriebene Mahlzeit: ein Eintrag samt Getränk', () => {
+  const ausListe = new Function('freiDa', 'trenne', 'artVon', stueck(/const ausListe = [\s\S]*?\n\}\);/) + 'return ausListe;')(() => true, x => x.split(', '), artVon);
+  assert.deepEqual(ausListe([{ kind: 'essen', was: 'Müsli, Milch', teile: [] }], um(8)), [{ kind: 'essen', art: 'Frühstück', name: 'Müsli, Milch', teile: ['Müsli', 'Milch'], t: um(8) }]);
+});
+test('Die Art „Getränk“ wird nicht mehr vergeben, alte Einträge behalten sie zur Auswahl', () => {
+  assert.equal(artVon(['Kaffee'], um(14)), 'Snack'); assert.equal(artVon(['Kaffee'], um(8), 'Frühstück'), 'Frühstück'); assert.equal(artVon(['Müsli', 'Milch'], um(8)), 'Frühstück');
+  const wahl = art => new Function('B', stueck(/const ARTEN = .*\nconst artWahl = .*/) + '\nreturn artWahl();')({ art });
+  for (const art of [null, 'Snack']) assert.ok(!wahl(art).includes('Getränk'));
+  assert.equal(wahl('Getränk').at(-1), 'Getränk');
+});
