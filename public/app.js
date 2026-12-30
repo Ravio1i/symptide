@@ -1923,10 +1923,16 @@ function mondNeu() { if (!blatt.open || !$('.mheute')) return; const pos = $('.b
 const syncStand = app => app !== 'unslip' || db.lokal() ? null : db.ich().unslip ? mitUnslip() ? 'an' : 'aus' : mitUnslip() ? null : 'weg';
 const syncWort = s => ({ an: T`Verbunden`, aus: T`Ausgeschaltet`, weg: T`Nicht verbunden` })[s], syncHaken = s => s === 'an' ? `<span class="syncan">${icon('erledigt')}</span>` : '';
 const syncZeile = app => { const s = syncStand(app); return s ? `<button type="button" class="ez" data-konto="${app}"><span class="name">${APPS[app]}<span class="cap">${syncWort(s)}</span></span>${syncHaken(s)}${icon('re')}</button>` : ''; };
+function syncKarte(app) {
+  const s = syncStand(app), seit = db.ich().unslipSeit;
+  const t = db.sammlung('log').filter(e => e.id.startsWith(app + '-') && !isNaN(new Date(e.t))).reduce((a, e) => Math.max(a, +new Date(e.t)), 0);
+  return `<b class="syncstand">${syncHaken(s)}${s === 'an' && seit ? T`Verbunden seit ${premTag(seit)}` : syncWort(s)}</b>${s === 'aus' && seit ? `<span class="cap">${T`Verbunden seit ${premTag(seit)}`}</span>` : ''}<span class="cap">${t ? T`Neuester Eintrag: ${kurz(new Date(t))}, ${uhr(new Date(t))}` : T`Noch kein Eintrag angekommen`}</span>`;
+}
+// Kommt etwas an, während die Seite offen ist, ändert sich nur die Karte: Fokus und Blättern bleiben
+const syncNeu = () => { const k = $('#synckarte'); if (k && syncStand(k.dataset.app)) k.innerHTML = syncKarte(k.dataset.app); };
 function syncSeite(app, block, zurueck) {
   const s = syncStand(app), seit = db.ich().unslipSeit, name = APPS[app]; if (!s) return kontoBlatt();
-  const t = db.sammlung('log').filter(e => e.id.startsWith(app + '-') && !isNaN(new Date(e.t))).reduce((a, e) => Math.max(a, +new Date(e.t)), 0);
-  oeffne(name, '', `<div class="card infos"><b class="syncstand">${syncHaken(s)}${s === 'an' && seit ? T`Verbunden seit ${premTag(seit)}` : syncWort(s)}</b><span class="cap">${t ? T`Neuester Eintrag: ${kurz(new Date(t))}, ${uhr(new Date(t))}` : T`Noch kein Eintrag angekommen`}</span></div>
+  oeffne(name, '', `<div class="card infos" id="synckarte" data-app="${app}">${syncKarte(app)}</div>
   ${block(schalter('data-unslip', T`Einträge aus Unslip`, mitUnslip()))}<p class="cap">${T`Ausgeschaltet kommt nichts Neues an, und was schon da ist, wird ausgeblendet.`}</p>
   ${s === 'weg' ? '' : `<p class="body">${T`${name} trägt deine Rückenschmerzen und Übungseinheiten hier ein.`} ${T`Aus deinem Tagebuch lesen kann ${name} nichts. Es erfährt nur, dass du Symptide nutzt.`}</p>`}${seit ? block(ez(`data-trenneapp="${app}"`, T`${name} trennen`, T`Was schon da ist, bleibt.`, '', ' weg')) : ''}`, '', zurueck);
 }
@@ -1986,7 +1992,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;
 }
-db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); zeigeVoll(); if (db.voll() && !$('#vollwarn')) toast(T`Der Speicher ist voll. Das Neueste geht verloren, sobald du Symptide schließt.`); });
+db.beobachte(() => { const s = $('#kstand'); if (s && s.textContent !== kStand()) s.textContent = kStand(); syncNeu(); zeigeVoll(); if (db.voll() && !$('#vollwarn')) toast(T`Der Speicher ist voll. Das Neueste geht verloren, sobald du Symptide schließt.`); });
 // Beim Ändern bleibt die Antwort von heute nur stehen, wenn Zeit und Name gleich bleiben
 function merkeErinnerung() {
   if (!merkGeht()) return;

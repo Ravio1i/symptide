@@ -68,4 +68,6 @@ test('Verbindungen: je App eine Zeile mit Haken und Wort, Schalter und Trennen a
   assert.match(js.match(/const syncZeile = .*/)[0], /syncWort\(s\).*syncHaken\(s\)/); // nie nur die Farbe
   const seite = js.match(/function syncSeite\([\s\S]*?\n\}/)[0];
   for (const x of ['data-unslip', 'data-trenneapp', "'', zurueck)"]) assert.ok(seite.includes(x), x);
+  assert.match(js, /db\.beobachte\(\(\) => \{[^\n]*syncNeu\(\);/); // Neues erscheint auch bei offener Seite
+  assert.match(js, /s === 'aus' && seit \?/); // ausgeschaltet bleibt sichtbar, seit wann verbunden ist
 });
