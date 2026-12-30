@@ -103,8 +103,9 @@ let himmelJetzt = '';
 // Oder aus dem, was die Person mitlaufen lässt (himmel.js)
 const himmelArt = () => Himmel.art(meta('start').himmel, mitZyklus() || !!lauf());
 let laStand = null, laJe = {};
+const stimmungJe = l => Object.fromEntries(l.filter(e => e.kind === 'stimmung').map(e => [Z.tag(e.t), e.level]));
 // In der Fahrt gilt auch hier der Stand vom Start, sonst passten Himmel und Einträge nicht zusammen, wenn ein anderes Gerät etwas ändert
-const letzteStimmung = t => { if (metaFest?.laune) return metaFest.laune[t]; if (laStand !== db.stand()) { laStand = db.stand(); laJe = {}; for (const e of log()) if (e.kind === 'stimmung') laJe[Z.tag(e.t)] = e.level; } return laJe[t]; };
+const letzteStimmung = t => { if (metaFest?.laune) return metaFest.laune[t]; if (laStand !== db.stand()) { laStand = db.stand(); laJe = stimmungJe(log()); } return laJe[t]; };
 const mitlauf = (t, art = himmelArt()) => Himmel.tag(art, t, art === 'stimmung' ? letzteStimmung(t) : 0);
 const grund = (t, p = phase(t), art) => mitlauf(t, art)?.f || zyklusGrund(t, p);
 const zyklusGrund = (t, p) => p?.art === 's' ? D.schwanger[p.drittel - 1] : D.phasen[p?.art] || (imLauf(t) ? D.schwanger[2] : D.phasen.l);
@@ -550,7 +551,7 @@ function drift() {
   // Periodentage fahren nur mit, wenn eine Seite sie zeigt. Sie haben keine Uhrzeit, nur ihren Tag, und zählen darum auch morgens um sechs schon für heute
   if (mitZyklus() && seiten.some(x => x.l === 'per' || x.r === 'per')) l = [...l, ...D.perTage(p, '', heute()).map(e => ({ ...e, name: T`Periode`, dose: T`Tag ${e.nr}` }))].sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0);
   for (const s of Z.starts(p)) { if (s <= heute()) marken[s] = T`Periode beginnt`; const e = p[s].ende; if (e && e !== s && e <= heute()) marken[e] = T`Periode endet`; }
-  if (rede) redeFertig(); S.wahl = null; app.inert = true; letzteStimmung(''); metaFest = { laune: laJe };
+  if (rede) redeFertig(); S.wahl = null; app.inert = true; metaFest = { laune: stimmungJe(l) };
   Fahrt.auf({
     log: l, marken, start: sicht || heute(), seiten, bereich: e => D.bereich(e, istSupp), bild: b => b === 'notiz' ? `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500c.8 5.500 3 7.700 8.500 8.500-5.500.8-7.700 3-8.500 8.500-.8-5.500-3-7.700-8.500-8.500 5.500-.8 7.700-3 8.500-8.500z"/></svg>` : dimBild(b), name: b => T(D.bereiche[b][1]), mond: meta('start').driftmond !== false,
     krank: t => { const x = Krank.staerkste(meta('krank'), t, heute()), v = x && Krank.stufen(meta('krank')[x.id], x.von, t); return x && { v: x.v, name: nenne(x.name), text: krankWort(x) + (v.length ? ', ' + T(D.stark[Math.max(...v) - 1]) : '') }; },

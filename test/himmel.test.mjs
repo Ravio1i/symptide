@@ -30,11 +30,12 @@ test('Die Wahl gilt in Timeline, Kalender und Drift und wird nur als Einstellung
   assert.match(app, /const grund = .*mitlauf\(t, art\)\?\.f \|\| zyklusGrund\(t, p\);/); assert.match(app, /farben: \(t, tl\) => \{ const f = grund\(t\)/); assert.match(app, /db\.ergaenze\('meta\/start', \{ himmel: ev\.target\.value \}\)/);
   assert.doesNotMatch(lies('himmel.js'), /fetch|https?:|geolocation/); assert.match(lies('sw.js'), /'\/himmel\.js'/); assert.match(lies('index.html'), /src="\/himmel\.js"/);
 });
-test('In der Fahrt bleiben die Stimmungen vom Start, danach gilt wieder der neue Stand', () => {
-  const app = lies('app.js'), bau = new Function('stand', 'liste', `const db = { stand: () => stand.n }, log = () => liste.l, Z = { tag: t => t }; let laStand = null, laJe = {}, metaFest = null; ${app.match(/const letzteStimmung = .*/)[0]}
-    return { frage: letzteStimmung, los() { ${app.match(/letzteStimmung\(''\); metaFest = \{ laune: laJe \};/)[0]} }, aus() { metaFest = null; } };`);
-  const stand = { n: 1 }, liste = { l: [{ kind: 'stimmung', t: 'a', level: 1 }] }, f = bau(stand, liste);
-  f.los(); stand.n = 2; liste.l = [{ kind: 'stimmung', t: 'a', level: 5 }]; assert.equal(f.frage('a'), 1); f.aus(); assert.equal(f.frage('a'), 5);
+test('In der Fahrt bleiben die Stimmungen vom Start, danach gilt wieder der neue Stand. Was noch nicht war, zählt in der Fahrt nicht', () => {
+  const app = lies('app.js'), hole = r => app.match(r)[0], bau = new Function('stand', 'liste', `const db = { stand: () => stand.n }, log = () => liste.l, Z = { tag: t => t.slice(0, 10) }; let laStand = null, laJe = {}, metaFest = null; ${hole(/const stimmungJe = .*/)} ${hole(/const letzteStimmung = .*/)}
+    return { frage: letzteStimmung, los() { ${hole(/let l = log\(\)\.filter\(.*?<= Date\.now\(\)\);/)} ${hole(/metaFest = \{ laune: stimmungJe\(l\) \};/)} }, aus() { metaFest = null; } };`);
+  const am = (ms, level) => ({ kind: 'stimmung', t: new Date(ms).toISOString(), level }), mittag = new Date().setUTCHours(0, 0, 0, 0) - 432e5, tag = new Date(mittag).toISOString().slice(0, 10), morgen = Date.now() + 864e5;
+  const stand = { n: 1 }, liste = { l: [am(mittag, 1), am(morgen, 5)] }, f = bau(stand, liste);
+  f.los(); stand.n = 2; liste.l = [am(mittag, 4)]; assert.equal(f.frage(tag), 1); assert.equal(f.frage(new Date(morgen).toISOString().slice(0, 10)), undefined); f.aus(); assert.equal(f.frage(tag), 4);
 });
 test('Zurück aus Zyklus und Schwangerschaft führt auf die Seite, von der man kam', () => {
   const app = lies('app.js'), v = (kSeite, profil) => { let wo = null; const k = (s = '') => { wo = s; }; new Function('kSeite', 'profil', 'kontoBlatt', `${app.match(/const vomHimmel = .*/)[0]} return vomHimmel();`)(kSeite, profil, k)(); return wo; };
