@@ -17,7 +17,7 @@ const PFAD = /^(log|meta)\/[\w-]{1,60}$/;
 const bereit = new WeakSet();
 async function schema(db) {
   if (bereit.has(db)) return;
-  await tabellen(db); bereit.add(db);
+  await tabellen(db); await Premium.ergaenze(db); bereit.add(db);
 }
 const tabellen = db => db.batch([
   // Wer die App nutzt. unslip = 1 heißt: Was mit dem gemeinsamen Schlüssel UNSLIP_KEY kommt, landet in diesem Konto. Neue Verbindungen
@@ -380,6 +380,13 @@ async function verstehe(key, roh, P) {
 // Aufnahme in Text, direkt bei Mistral über den EU-Zugang. Mitgeschickt werden nur typische Wörter und ein fester Beispielsatz, nie eigene Einträge
 const OHR = 'https://api.eu.mistral.ai/v1/audio/transcriptions', OHR_MODELL = 'voxtral-mini-transcribe-3', OHR_MAX = 5.3e6; // Base64, reicht für zwei Minuten WAV
 const OHR_HILFE = ['Jemand erzählt für ein Symptomtagebuch, was wann war, zum Beispiel: Um 8 Uhr gegessen, um 9 Uhr Kopfschmerzen, gestern um 20 Uhr einen Espresso getrunken.', ...FREI_KOERPER, ...FREI_GEFUEHL, 'Ibuprofen', 'Espresso', 'Stuhlgang'];
+// Nur, was die App selbst aufnimmt (public/app.js): WAV, mono, 16 kHz, 16 Bit. Damit begrenzt OHR_MAX auch die Dauer, komprimiert passten Stunden hinein
+function istWav(ton) {
+  let d; try { d = new DataView(Uint8Array.from(atob(ton.slice(0, 60)), z => z.charCodeAt(0)).buffer); } catch (_) { return false; }
+  const wort = i => String.fromCharCode(...[0, 1, 2, 3].map(n => d.getUint8(i + n)));
+  return d.byteLength >= 44 && wort(0) === 'RIFF' && wort(8) === 'WAVE' && wort(12) === 'fmt ' && d.getUint32(16, true) === 16 && d.getUint16(20, true) === 1 && d.getUint16(22, true) === 1
+    && d.getUint32(24, true) === 16000 && d.getUint16(34, true) === 16 && wort(36) === 'data';
+}
 async function hoere(key, ton, en) {
   const bytes = Uint8Array.from(atob(ton), z => z.charCodeAt(0)), form = new FormData();
   form.append('model', OHR_MODELL); form.append('language', en ? 'en' : 'de');
@@ -412,12 +419,15 @@ async function empfiehl(key, zeilen, en) {
     .filter(x => zeilen[x.zu] && !da.has(x.zu) && da.add(x.zu) && x.text.length <= 240 && !/\d/.test(x.text) && !TIPP_NIE.test(x.text) && !(en && EN.TIPP_NIE.test(x.text))).slice(0, 3);
 }
 
+// Bei IPv6 hat ein Anschluss ein ganzes Netz (/64). Gezählt wird darum das Netz, nicht die einzelne Adresse
+const netz = ip => { if (!ip.includes(':')) return ip; const [a, b] = ip.split('::'), l = a.split(':').filter(Boolean), r = b === undefined ? [] : b.split(':').filter(Boolean); return [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r].slice(0, 4).map(x => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':'); };
+
 const eingewilligt = async (db, ich) => !!await db.prepare('SELECT 1 da FROM einwilligungen WHERE nutzer=? AND fassung=?').bind(ich, FASSUNG).first('da');
 // Was Gesundheitsdaten speichert oder weitergibt, geht nur mit Einwilligung. Lesen, Herunterladen und Löschen gehen immer
 const NUR_MIT = ['PUT /doc', 'POST /docs', 'POST /mahlzeit', 'POST /ton', 'POST /frei', 'POST /empfehlungen', 'POST /push', 'POST /push/test', 'POST /oauth/antwort'];
 
 // Fragt die KI, soweit die Person noch etwas übrig hat (src/grenzen.js). Kein Text ins Protokoll
-const frageKi = async (env, ich, was, f, leer) => json(await Grenzen.begrenzt(env, ich, was, () => f().catch(() => { throw new Fehler(503, 'ki'); }), leer));
+const frageKi = async (env, ich, was, f, leer, ton) => json(await Grenzen.begrenzt(env, ich, was, () => f().catch(() => { throw new Fehler(503, 'ki'); }), leer, Date.now(), ton));
 
 async function api(req, env) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
@@ -438,7 +448,7 @@ async function api(req, env) {
     await schema(db); await Premium.verbuche(env, new URLSearchParams(await req.text()).get('id') || '', url.origin);
     return json({ ok: true });
   }
-  const ip = req.headers.get('cf-connecting-ip') || '-', oidc = url.pathname.match(/^\/api\/auth\/(google|apple)\/(start|callback)$/);
+  const ip = netz(req.headers.get('cf-connecting-ip') || '-'), oidc = url.pathname.match(/^\/api\/auth\/(google|apple)\/(start|callback)$/);
   // Hin zu Google oder Apple und zurück. Der Rückruf von Apple ist ein POST von dessen Seite, ihn schützt der Keks mit dem Zustand
   if (oidc && req.method === (oidc[2] === 'callback' && oidc[1] === 'apple' ? 'POST' : 'GET')) {
     await schema(db);
@@ -511,12 +521,12 @@ async function api(req, env) {
     }
     case 'POST /ton': {
       const ton = body.ton;
-      if (typeof ton !== 'string' || !ton || ton.length > OHR_MAX || !/^[\w+/]+=*$/.test(ton)) return json({ fehler: 'daten' }, 400);
+      if (typeof ton !== 'string' || !ton || ton.length > OHR_MAX || !/^[\w+/]+=*$/.test(ton) || !istWav(ton)) return json({ fehler: 'daten' }, 400);
       // Die eigene Stimme geht nur nach eigenem Einschalten an Mistral
       if (!await db.prepare("SELECT 1 da FROM eintraege WHERE nutzer=? AND path='meta/ki' AND json_extract(data,'$.ton')=1").bind(ich).first('da')) return json({ fehler: 'aus' }, 403);
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
       if (!env.MISTRAL_KEY) return json({ fehler: 'schluessel' }, 503);
-      return frageKi(env, ich, 'erzaehlen', async () => ({ text: await hoere(env.MISTRAL_KEY, ton, en) }), o => !o.text);
+      return frageKi(env, ich, 'erzaehlen', async () => ({ text: await hoere(env.MISTRAL_KEY, ton, en) }), o => !o.text, true);
     }
     case 'POST /frei': {
       const text = typeof body.text === 'string' ? body.text.trim() : '';

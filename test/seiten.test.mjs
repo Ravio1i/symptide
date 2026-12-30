@@ -56,6 +56,11 @@ test('In der Seite, die man gerade ändert, führt Zurück zu den Dimensionen', 
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), k = app.split('\n').find(z => z.startsWith("blatt.addEventListener('cancel'"));
   assert.match(k, /kontoBlatt\(\$\('\[data-dimok\]'\) \? 'seiten' :/);
 });
+test('Eine spätere Änderung nimmt das alte Rückgängig weg, und der Weg zum Vorschlag erscheint schon beim ersten Umschalten', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /const setzeDim = dim => \{ \$\('#toast'\)\.classList\.remove\('da'\); db\.ergaenze/);
+  assert.match(app, /data-dimvor\$\{D\.dimGeaendert\(meta\('seiten'\)\) \? '' : ' hidden'\}/); assert.match(app, /\$\('\[data-dimvor\]'\)\.hidden = false/);
+});
 test('Langes Halten öffnet Einträge, nur nicht die Stimmung', () => {
   for (const kind of ['symptom', 'stuhl', 'essen', 'med', 'sex', 'unslip', 'erledigt']) assert.equal(D.haltbar({ kind }), true, kind);
   assert.equal(D.haltbar({ kind: 'stimmung', level: 4 }), false);

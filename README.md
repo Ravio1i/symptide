@@ -37,7 +37,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - `website/` the public site get.sympti.de with legal notice and privacy policy: plain HTML and CSS plus the app's start picture, no cookies. Its own Worker (`src/webseite.js`, `wrangler.website.jsonc`) counts views anonymously, see "Website"
 - Health data and codes do not belong in this repository
 
-Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`.
+Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German characters and the weights 500 to 600. Icons: `node werkzeug/icons.mjs`. Link preview of the website (`website/assets/vorschau.png`): drawn by `werkzeug/vorschau.html`, the command is at the top of that file.
 
 ## Versions and deployments
 
@@ -56,7 +56,8 @@ Font: Inter, SIL Open Font License (`licenses/Inter-OFL.txt`), reduced to German
 - `website/` goes to https://get.sympti.de with every merge to `main`, in the same run as the app on dev. There is no dev version, look at changes locally with the preview below
 - So the website is ahead of the app on prod until the next release. Every statement has to be true for the app on prod and for the one on `main`. If the app stores something new or uses another service, change `website/datenschutz/` in the same pull request and word it so that it fits both. Announce a new feature on the website only once it is released
 - The privacy policy never lags behind the app: before the app goes to prod, `deploy/webseite-stand.sh` checks that the running website is at least as new. Rolling back the app leaves the website as it is
-- Name, address and contact are only placeholders here (`{{NAME}}`, `{{STRASSE}}`, `{{ORT}}`, `{{MAIL}}`). `deploy/webseite.mjs` fills them in during the deployment from the repository secret `IMPRESSUM` and stops if anything is missing. Never deploy the site by hand
+- Name, address and contact are only placeholders here (`{{NAME}}`, `{{STRASSE}}`, `{{ORT}}`, `{{MAIL}}`, `{{TELEFON}}`). `deploy/webseite.mjs` fills them in during the deployment from the repository secret `IMPRESSUM` and stops if anything is missing. Never deploy the site by hand
+- The page with the prices takes its terms from `public/bedingungen.js` and its prices from `deploy/webseite.mjs`. It says that Premium is not on sale yet, change that sentence when the sale starts
 - No statements about diagnosis, treatment or medical effect while #6 is open, and no planned feature as if it existed
 - The top shows the same picture as the app before signing in. `public/start.js` exists only once, `deploy/webseite.mjs` copies it into `website/` during the deployment, `website/seite.js` lets the moon follow the scrolling
 - `website/seite.js` also colours the page like the sky in the app: the slider, the left and right arrow keys or a sideways swipe go through a sample cycle of 28 days. The colours are copied from `public/daten.js` into `website/farben.js`, a test compares them
@@ -85,14 +86,14 @@ Set per environment on the Worker, never in the repository. A way only appears i
 | account, after that | per week 1 review with suggestions, per day 1 time speaking freely and 20 meals |
 | Premium | without these limits |
 
-Everyone is limited to 200 requests a day against abuse. Off until every value below is set on the Worker, until then the AI has no limits and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
+Everyone is limited to 200 requests a day against abuse, 30 of them recordings. Premium is only sold to people who live in Germany (`LAENDER` in `src/premium.js`). Off until every value below is set on the Worker, until then the AI has no limits and nothing can be bought. Set them like the sign-in secrets, prices too, so a deployment does not overwrite them. Email has to be set up first.
 
-- `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit or credit card has to be active in the Mollie profile, [subscriptions](https://docs.mollie.com/docs/recurring-payments) are charged through one of them after the first payment
-- `ANBIETER`: exactly four lines like `IMPRESSUM`: name, street with number, postcode with town, email address. It is part of the terms and the confirmation, and this address gets a short note about every purchase, cancellation and withdrawal, with the person's details only if somebody has to check it
+- `MOLLIE_KEY`: on dev the test key (`test_…`), on prod the live key. SEPA Direct Debit or credit card has to be active in the Mollie profile, [subscriptions](https://docs.mollie.com/docs/recurring-payments) are charged through one of them after the first payment. The app names cards, Apple Pay and Google Pay before the order (`zahlen` in `public/bedingungen.js`), so exactly these have to be active in the profile
+- `ANBIETER`: like `IMPRESSUM`: name, street with number, postcode with town, email address, one per line, and the phone number in a fifth. Without a number nothing breaks, but set it before selling. It is part of the terms and the confirmation, and this address gets a short note about every purchase, cancellation and withdrawal, with the person's details only if somebody has to check it
 - `PREMIUM_MONAT` and `PREMIUM_JAHR`: total prices like `2.99` and `24.99`. Running contracts keep their price
-- `KI_GRENZEN`, optional: other amounts as JSON, only the ones that differ. The defaults are `{"tage":14,"tipps":1,"erzaehlen":1,"mahlzeit":20,"alles":200}`: days of the trial, suggestions per week, speaking and meals per day, requests per day for everyone. The number for everyone is part of the terms, so do not lower it for running contracts
-- `KONTEN_OFFEN=1`: without it nobody new can create an account, see issue #4
-- `PREMIUM=1`: set this last. The moment it takes effect, everyone who has an account keeps the AI for free and without limits
+- `KI_GRENZEN`, optional: other amounts as JSON, only the ones that differ. The defaults are `{"tage":14,"tipps":1,"erzaehlen":1,"mahlzeit":20,"alles":200,"ton":30}`: days of the trial, suggestions per week, speaking and meals per day, requests and recordings per day for everyone. The numbers for everyone are part of the terms, so do not lower them for running contracts
+- `PREMIUM=1`: set this after everything above, then open the page Premium in the app once while signed in, and check that the table `schluessel` has a row `premium`. Just opening the app is not enough if "Save across devices" is off. At that moment everyone who has an account keeps the AI for free and without limits
+- `KONTEN_OFFEN=1`: only after that, otherwise accounts created in between also stay free forever. Without it nobody new can create an account, see issue #4
 
 Gift codes: whoever is in the table `betreiber` can create them in the app under Settings > Premium. This right does nothing else, it shows neither people nor whether a code was redeemed. Set it once in the Cloudflare dashboard under D1 > database > Console: `INSERT INTO betreiber SELECT id FROM personen WHERE id='<your id>'`. The id is `person` in the file from Settings > Data and privacy > Download data. A code works once and expires after 30 days, only its hash is stored.
 
@@ -105,7 +106,7 @@ Already done, listed here in case it has to be set up again:
 1. Databases and the Workers `dev`, `app` and `website`, created empty because the token below may only change Workers, without a repository connected under Settings > Builds. Only the workflows deploy
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write
 3. Custom domains `app.sympti.de` on the Worker `app`, `dev.sympti.de` on the Worker `dev` and `get.sympti.de` on the Worker `website`: Settings > Domains & Routes > Add > Custom domain. They are not in `wrangler.jsonc`, so the token needs no access to the domain, and deployments leave them alone
-4. Repository secret `IMPRESSUM`, exactly four lines: name, street with number, postcode with town, email address. `gh secret set IMPRESSUM --repo trashures/symptide` reads them from the input
+4. Repository secret `IMPRESSUM`, four lines: name, street with number, postcode with town, email address, and optionally a phone number in a fifth. `gh secret set IMPRESSUM --repo trashures/symptide` reads them from the input
 
 ## Contributing
 

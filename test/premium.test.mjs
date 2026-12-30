@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
-import { plus, verbuche, raeume, kuendige, status, voll, WIDERRUF } from '../src/premium.js';
+import { ergaenze, plus, verbuche, raeume, kuendige, status, voll, WIDERRUF } from '../src/premium.js';
 import { FASSUNG } from '../src/fassung.js';
 import { d1 } from './hilfe/d1.mjs';
 import { anmelden } from './hilfe/sitzung.mjs';
@@ -50,7 +51,7 @@ async function aufbau(mehr = {}) {
   };
   await ruf('GET /all'); const alt = await person('alt');
   await voll(env, 'alt'); // Premium geht an, alt war schon da
-  const neu = await person('neu'), kaufe = (plan, s = neu, x = {}) => ruf('POST /premium/kaufen', { plan, email: MAIL, alter: true, preis: { monat: '2.99', jahr: '24.99' }[plan], ...x }, s);
+  const neu = await person('neu'), kaufe = (plan, s = neu, x = {}) => ruf('POST /premium/kaufen', { plan, email: MAIL, alter: true, land: 'DE', preis: { monat: '2.99', jahr: '24.99' }[plan], ...x }, s);
   // Bestellt, bezahlt und meldet. Liefert die Zeile
   const fertig = async (plan, s) => { assert.equal((await kaufe(plan, s)).st, 200); const k = sql('SELECT * FROM kaeufe ORDER BY rowid DESC')[0]; m.zahle(k.zahlung); assert.equal(await meldung(k.zahlung), 200); return sql('SELECT * FROM kaeufe WHERE id=?', k.id)[0]; };
   return { env, m, mails, z, sql, ruf, meldung, alt, neu, kaufe, fertig, ki: async s => (await ruf('POST /mahlzeit', { text: 'Pasta' }, s)).st };
@@ -73,7 +74,7 @@ test('Wer schon da war, behält die KI ohne Grenzen. Neue haben sie, und ohne Re
 test('Bestellen: nur mit Einwilligung, Alter und dem gezeigten Preis', async () => {
   const a = await aufbau();
   assert.equal((await a.kaufe('monat', null)).st, 401);
-  for (const [x, st] of [[{ alter: false }, 400], [{ preis: '1.99' }, 409], [{ email: 'quatsch' }, 400], [{ plan: 'toString' }, 400]]) assert.equal((await a.kaufe('monat', a.neu, x)).st, st, JSON.stringify(x));
+  for (const [x, st] of [[{ alter: false }, 400], [{ preis: '1.99' }, 409], [{ email: 'quatsch' }, 400], [{ plan: 'toString' }, 400], [{ land: 'AT' }, 400], [{ land: undefined }, 400]]) assert.equal((await a.kaufe('monat', a.neu, x)).st, st, JSON.stringify(x));
   a.env.DB.roh.exec("DELETE FROM einwilligungen WHERE nutzer='neu'"); assert.equal((await a.kaufe('monat')).st, 403);
   assert.deepEqual([a.sql('SELECT * FROM kaeufe'), a.m.rufe], [[], []]);
 });
@@ -159,7 +160,7 @@ test('Kündigen zu einem späteren Tag: Das Abo läuft bis zum Ende des Monats, 
   const a = await aufbau(), k = await a.fertig('monat'), zum = plus(k.bis, 1) - 5 * TAG;
   await kuendige(a.env, { art: 'ordentlich', email: MAIL, zum: new Date(zum).toISOString().slice(0, 10) }, '1');
   await raeume(a.env); const [abo] = Object.values(a.m.abos); assert.equal(abo.status, 'active');
-  assert.deepEqual((await status(a.env, 'neu')).vertrag, { nummer: k.id, plan: 'monat', stand: 'gekuendigt', bis: plus(k.bis, 1) });
+  assert.deepEqual((await status(a.env, 'neu')).vertrag, { nummer: k.id, plan: 'monat', stand: 'gekuendigt', bis: plus(k.bis, 1), widerrufbar: true });
   const id = a.m.bucht(abo, k.bis); a.m.zahle(id); await verbuche(a.env, id, O); await raeume(a.env);
   assert.equal(abo.status, 'canceled'); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'gekuendigt');
 });
@@ -173,7 +174,7 @@ test('Widerruf: in der Frist volles Geld zurück und Schluss, danach zählt er a
   assert.match(b.mails.findLast(m => m.to[0].email === MAIL).text, /Widerrufsfrist von 14 Tagen ist vorbei/); await raeume(b.env); assert.equal(b.m.zahlungen[l.zahlung].amountRefunded, undefined); assert.equal(await b.ki(b.neu), 200);
 });
 test('Konto löschen beendet das Abo auch dann, wenn Mollie gerade nicht antwortet, und eine späte Zahlung geht zurück', async () => {
-  const a = await aufbau(), k = await a.fertig('monat'), [abo] = Object.values(a.m.abos); a.m.kaputt = true;
+  const a = await aufbau(), k = await a.fertig('monat'), [abo] = Object.values(a.m.abos); a.sql('UPDATE kaeufe SET t=t-?', 16 * TAG); a.m.kaputt = true;
   assert.equal((await a.ruf('POST /konto/loeschen', { sicher: 'ja' }, a.neu)).st, 200);
   assert.deepEqual(a.sql('SELECT nutzer, adresse, mail, stand FROM kaeufe').map(x => ({ ...x })), [{ nutzer: '', adresse: null, mail: null, stand: 'beendet' }]);
   await raeume(a.env); assert.equal(abo.status, 'active'); a.m.kaputt = false; await raeume(a.env); assert.equal(abo.status, 'canceled');
@@ -211,4 +212,139 @@ test('Zurück von Mollie: Scheitert die Zahlung, sagt der Server das, sonst nich
 test('Monate rechnen: den 31. gibt es nicht überall', () => {
   const p = (d, n) => new Date(plus(Date.parse(d + 'T10:00:00Z'), n)).toISOString().slice(0, 10);
   assert.deepEqual([p('2027-01-31', 1), p('2026-12-31', 2), p('2028-02-29', 12), p('2026-12-15', 1)], ['2027-02-28', '2027-02-28', '2029-02-28', '2027-01-15']);
+});
+
+// Bis hierher ist alles bezahlt. Ab hier geht es um Geld, das zurückmuss oder gerade nicht
+const loesche = a => a.ruf('POST /konto/loeschen', { sicher: 'ja' }, a.neu), zurueck = (a, id) => a.m.zahlungen[id].amountRefunded?.value;
+test('Konto löschen in der Widerrufsfrist gibt das Geld zurück, danach nicht mehr', async () => {
+  for (const plan of ['jahr', 'monat']) {
+    const a = await aufbau(), k = await a.fertig(plan); assert.equal((await a.ruf('GET /premium', null, a.neu)).o.vertrag.widerrufbar, true);
+    await loesche(a); await raeume(a.env); await raeume(a.env); await a.meldung(k.zahlung);
+    assert.equal(zurueck(a, k.zahlung), k.betrag); assert.equal(a.m.rufe.filter(r => r[1].endsWith('/refunds')).length, 1); assert.deepEqual(a.m.kunden, {});
+    assert.deepEqual(a.sql('SELECT nutzer, adresse, mail FROM kaeufe').map(x => ({ ...x })), [{ nutzer: '', adresse: null, mail: null }]);
+    const b = await aufbau(), l = await b.fertig(plan); b.sql('UPDATE kaeufe SET t=t-?', WIDERRUF); assert.equal((await b.ruf('GET /premium', null, b.neu)).o.vertrag.widerrufbar, false);
+    await loesche(b); await raeume(b.env); assert.equal(zurueck(b, l.zahlung), undefined);
+  }
+});
+test('Was schon genutzt ist, geht nach dem Ende nicht zurück, egal wie oft Mollie es meldet', async () => {
+  const a = await aufbau(), k = await a.fertig('jahr'); a.sql('UPDATE kaeufe SET t=t-?1, bis=bis-?1', 330 * TAG); await loesche(a);
+  await a.meldung(k.zahlung); assert.equal(zurueck(a, k.zahlung), undefined);
+  // Dasselbe mit einer Verlängerung, während die unverbuchte danach zurückgeht
+  const b = await aufbau(), l = await b.fertig('monat'), [abo] = Object.values(b.m.abos), id = b.m.bucht(abo, l.bis); b.m.zahle(id); await b.meldung(id); b.sql('UPDATE kaeufe SET t=t-?', 40 * TAG);
+  await loesche(b); await b.meldung(id); await b.meldung(l.zahlung); assert.deepEqual([zurueck(b, id), zurueck(b, l.zahlung)], [undefined, undefined]);
+  const neu = b.m.bucht(abo, plus(l.bis, 1)); b.m.zahle(neu); await b.meldung(neu); assert.equal(zurueck(b, neu), '2.99');
+});
+test('Gekündigt, während die Abbuchung schon läuft: Sie geht zurück und verlängert nichts', async () => {
+  for (const wann of [-36e5, 2 * TAG]) { // kurz vor dem Ende und in der Kulanz danach
+    const a = await aufbau(), k = await a.fertig('monat'), id = a.m.bucht(Object.values(a.m.abos)[0], k.bis - 6 * 36e5), t = k.bis + wann;
+    await kuendige(a.env, { art: 'ordentlich', email: MAIL }, '1', t); await raeume(a.env, t);
+    const text = a.mails.findLast(m => m.to[0].email === MAIL).text, tag = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'long' }).format(Math.max(k.bis, t));
+    assert.ok(text.includes(`endet am ${tag}`)); assert.match(text, /schon unterwegs, geht sie vollständig zurück/);
+    a.m.zahle(id); await verbuche(a.env, id, O, t + 3 * TAG);
+    assert.equal(zurueck(a, id), '2.99'); assert.equal(a.sql('SELECT bis FROM kaeufe')[0].bis, Math.max(k.bis, t)); assert.equal(await voll(a.env, 'neu', t + 3 * TAG), false);
+  }
+});
+test('Widerruf, bevor die Zahlung da ist: Kommt sie noch, geht sie zurück', async () => {
+  const a = await aufbau(); await a.kaufe('monat'); const k = a.sql('SELECT * FROM kaeufe')[0];
+  await a.ruf('POST /kuendigen', { art: 'widerruf', email: MAIL }); assert.match(a.mails.find(m => m.to[0].email === MAIL).text, /Kommt deine Zahlung noch an, geht sie vollständig zurück/);
+  a.m.zahle(k.zahlung); await a.meldung(k.zahlung); assert.equal(zurueck(a, k.zahlung), '2.99'); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'widerrufen'); assert.equal(await a.ki(a.neu), 402);
+});
+test('Ohne Einwilligung kennt die App den Vertrag weiter, damit sie darauf hinweisen kann', async () => {
+  const a = await aufbau(), k = await a.fertig('monat'); await a.ruf('DELETE /einwilligung', { sicher: 'ja' }, a.neu);
+  const { vertrag } = (await a.ruf('GET /premium', null, a.neu)).o; assert.deepEqual([vertrag.nummer, vertrag.stand], [k.id, 'aktiv']);
+});
+test('Das Formular schickt niemandem fremde Texte, und seine Mails haben eine Tagesgrenze', async () => {
+  const a = await aufbau(); await a.fertig('monat'); a.mails.length = 0;
+  const an = (email, i) => kuendige(a.env, { art: 'wichtig', name: 'Fremder Name', nummer: 'fremde Nummer', grund: 'fremder Text https://example.com/x', email }, 'ip' + i);
+  await an('andere@example.com', 0); const mail = a.mails.find(m => m.to[0].email === 'andere@example.com');
+  for (const x of ['remder', 'fremde', 'example.com/x']) assert.ok(!mail.text.includes(x) && !mail.html.includes(x), x);
+  assert.match(a.mails.find(m => m.to[0].email === 'laden@example.com').text, /fremder Text/); // der Betreiber sieht alles
+  for (let i = 1; i < 110; i++) await an(`andere${i}@example.com`, i);
+  assert.equal(a.mails.filter(m => m.to[0].email.startsWith('andere')).length, 100);
+  // Wer einen Vertrag hat, bekommt seine Mail trotzdem. Die Antwort ist für alle dieselbe
+  const fremd = await an('noch@example.com', 200), echt = await an(MAIL, 201); assert.deepEqual([fremd.mail, echt.mail], [false, false]);
+  assert.match(a.mails.find(m => m.to[0].email === MAIL).text, /ist gekündigt/); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'gekuendigt');
+});
+test('Angeforderte Anmeldecodes und viele Versuche halten keine Kündigung auf', async () => {
+  const a = await aufbau(), k = await a.fertig('monat');
+  for (let i = 0; i < 5; i++) await a.ruf('POST /auth/email/start', { email: MAIL });
+  assert.equal((await a.ruf('POST /auth/email/start', { email: MAIL })).st, 429);
+  for (let i = 0; i < 6; i++) await kuendige(a.env, { art: 'ordentlich', email: MAIL, nummer: 'P-AAAAAAAAAA', zum: new Date(k.bis + 20 * TAG).toISOString().slice(0, 10) }, 'ip' + i);
+  await kuendige(a.env, { art: 'ordentlich', email: MAIL }, 'x'); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'gekuendigt');
+  // Eine IPv6-Leitung zählt als eine, auch mit wechselnder Adresse
+  const st = []; for (let i = 0; i < 21; i++) st.push((await worker.fetch(new Request(O + '/api/kuendigen', { method: 'POST', headers: { origin: O, 'cf-connecting-ip': `2001:db8::${i + 1}` }, body: JSON.stringify({ art: 'ordentlich', email: `v${i}@example.com` }) }), a.env)).status);
+  assert.deepEqual([st[0], st.at(-1)], [200, 429]);
+});
+test('Kündigen über die Adresse trifft den Vertrag, der noch läuft', async () => {
+  const a = await aufbau(), k = await a.fertig('monat'); a.sql("INSERT INTO kaeufe(id, nutzer, quelle, plan, betrag, stand, t, bis, adresse) SELECT 'P-NEUERNEUER', 'x', quelle, plan, betrag, 'gekuendigt', t+1000, bis, adresse FROM kaeufe");
+  await a.ruf('POST /kuendigen', { art: 'ordentlich', email: MAIL }); assert.equal(a.sql('SELECT stand FROM kaeufe WHERE id=?', k.id)[0].stand, 'gekuendigt');
+});
+test('Eine Tabelle von vor dem Land bekommt die Spalte, alte Verträge bleiben', async () => {
+  const db = d1(); db.roh.exec("CREATE TABLE kaeufe(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL)"); db.roh.exec("INSERT INTO kaeufe VALUES('P-ALT','x')");
+  await ergaenze(db); await ergaenze(db); assert.deepEqual({ ...db.roh.prepare('SELECT * FROM kaeufe').get() }, { id: 'P-ALT', nutzer: 'x', land: null });
+});
+test('Bestellseite: Preis und Laufzeit stehen fest direkt vor dem Knopf, die Zahlungsmittel davor', () => {
+  const lies = f => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'), js = lies('app.js'), css = lies('app.css');
+  const seite = js.match(/function bestellSeite\([\s\S]*?\n\}/)[0], fuss = seite.slice(seite.indexOf('<div class="bestellung">'));
+  assert.match(fuss, /^<div class="bestellung">.*P2\.preis\(W\.plan.*P2\.kurz\(W\.plan, en\).*<\/div><button type="button" class="btn" data-kaufen/);
+  assert.match(seite, /P2\.zahlen\(en\)/); assert.match(seite, /name="kaufland"/);
+  assert.match(js.match(/function premiumSeite\([\s\S]*?\n\}/)[0], /P2\.zahlen\(enJetzt\(\)\).*nur mit Wohnsitz in Deutschland/); // schon vor der Bestellung
+  assert.match(css, /\.btn\{min-height:46px/); // wächst mit großer Schrift
+});
+test('Über Geräte hinweg speichern ausschalten: Vorher steht da, dass das Abo weiterläuft', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(js, /if \(seite === 'lokal'\) return oeffne\([^`]*`Nur auf diesem Gerät`, '', `\$\{vertragWarnung\(\)\}/);
+  const w = js.match(/function vertragWarnung\(\) \{[\s\S]*?\n\}/)[0]; assert.match(w, /Abgebucht wird trotzdem, bis du kündigst/); assert.match(w, /kuendLink\(v\)/);
+  assert.match(js, /'lokalan' in d\) versuch\(k, async \(\) => \{ const vorher = kVertrag \|\| kUnklar; await ladeVertrag\(true\); if \(\(kVertrag \|\| kUnklar\) && !vorher\) return;/);
+});
+
+test('Mit Telefonnummer steht sie in Bedingungen und Bestätigung, ohne geht alles weiter', async () => {
+  const a = await aufbau({ ANBIETER: ANBIETER + '\n+49 30 23125 000' }); await a.fertig('jahr');
+  assert.match(a.mails.find(m => m.to[0].email === MAIL).text, /laden@example\.com, Telefon: \+49 30 23125 000/);
+  for (const falsch of ['\nkeine Nummer', '\n+49 30 23125 000\nnoch etwas']) assert.equal((await (await aufbau({ ANBIETER: ANBIETER + falsch })).ruf('GET /premium')).o.kaufbar ?? false, false);
+  const b = await aufbau(); await b.fertig('jahr'); assert.doesNotMatch(b.mails.find(m => m.to[0].email === MAIL).text, /Telefon|undefined/);
+});
+
+// Schiebt etwas genau vor den Befehl, auf den sql passt, so wie es bei zwei gleichzeitigen Aufrufen vorkommt
+function dazwischen(env, sql, f) { const vor = env.DB.prepare; let an = true; env.DB.prepare = q => { if (an && sql.test(q)) { an = false; f(); } return vor.call(env.DB, q); }; }
+test('Widerruf genau während die Zahlung verbucht wird: Mollie meldet es nochmal, dann geht das Geld zurück', async () => {
+  const a = await aufbau(); await a.kaufe('monat'); const k = a.sql('SELECT * FROM kaeufe')[0]; a.m.zahle(k.zahlung);
+  dazwischen(a.env, /SET stand='aktiv'/, () => a.env.DB.roh.exec("UPDATE kaeufe SET stand='widerrufen'"));
+  assert.notEqual(await a.meldung(k.zahlung), 200); assert.equal(await a.meldung(k.zahlung), 200); assert.equal(zurueck(a, k.zahlung), '2.99');
+});
+test('Kündigung genau während eine Verlängerung verbucht wird: Der bezahlte Monat bleibt', async () => {
+  const a = await aufbau(), k = await a.fertig('monat'), t = k.bis + 36e5, neu = plus(k.bis, 1);
+  dazwischen(a.env, /SET zum=\?2, stand=\?3/, () => a.sql('UPDATE kaeufe SET bis=?', neu));
+  await kuendige(a.env, { art: 'ordentlich', email: MAIL }, '1', t); assert.deepEqual(a.sql('SELECT stand, bis FROM kaeufe').map(x => ({ ...x })), [{ stand: 'gekuendigt', bis: neu }]);
+});
+test('Widerruf nur mit Adresse: erst der Vertrag in der Frist, dann die offene Bestellung, dann ein alter Vertrag', async () => {
+  const staende = async tage => {
+    const a = await aufbau(), k = await a.fertig('jahr'); a.sql('UPDATE kaeufe SET t=t-?', tage * TAG);
+    a.sql("INSERT INTO kaeufe(id, nutzer, quelle, plan, betrag, stand, t, adresse) SELECT 'P-NEUERNEUER', nutzer, quelle, plan, betrag, 'offen', t+1000, adresse FROM kaeufe");
+    await a.ruf('POST /kuendigen', { art: 'widerruf', email: MAIL }); return [k.id, 'P-NEUERNEUER'].map(id => a.sql('SELECT stand FROM kaeufe WHERE id=?', id)[0].stand);
+  };
+  assert.deepEqual(await staende(3), ['widerrufen', 'offen']); assert.deepEqual(await staende(340), ['aktiv', 'widerrufen']);
+});
+test('Der Tageszähler des Formulars verrät nicht, zu wem es einen Vertrag gibt', async () => {
+  for (const ziel of [MAIL, 'ohne@example.com']) {
+    const a = await aufbau(); await a.fertig('monat'); const an = (email, i) => kuendige(a.env, { art: 'ordentlich', email }, 'ip' + i);
+    for (let i = 0; i < 99; i++) await an(`x${i}@example.com`, i);
+    assert.deepEqual([(await an(ziel, 100)).mail, (await an('noch@example.com', 101)).mail], [true, false], ziel);
+  }
+});
+
+test('Dieselbe erste Zahlung kommt doppelt und gleichzeitig: Der Vertrag bleibt, nichts geht zurück', async () => {
+  const a = await aufbau(); await a.kaufe('jahr'); const k = a.sql('SELECT * FROM kaeufe')[0]; a.m.zahle(k.zahlung);
+  dazwischen(a.env, /FROM kaeufe WHERE nutzer=/, () => a.sql("UPDATE kaeufe SET stand='aktiv', bis=?", plus(Date.now(), 12)));
+  assert.equal(await a.meldung(k.zahlung), 200); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'aktiv'); assert.equal(zurueck(a, k.zahlung), undefined);
+});
+test('Widerruf, während die Zahlung ankommt und schon gekündigt wird: Das Geld geht zurück', async () => {
+  const a = await aufbau(); await a.kaufe('monat'); const k = a.sql('SELECT * FROM kaeufe')[0]; a.m.zahle(k.zahlung);
+  dazwischen(a.env, /stand='widerrufen', mail=NULL/, () => a.sql("UPDATE kaeufe SET stand='gekuendigt', bis=?", plus(Date.now(), 1)));
+  await a.ruf('POST /kuendigen', { art: 'widerruf', email: MAIL }); await raeume(a.env); assert.equal(a.sql('SELECT stand FROM kaeufe')[0].stand, 'widerrufen'); assert.equal(zurueck(a, k.zahlung), '2.99');
+});
+test('Zwei Kündigungen gleichzeitig: Die spätere hebt die sofortige nicht auf', async () => {
+  const a = await aufbau(), k = await a.fertig('monat'), zum = new Date(k.bis + 20 * TAG).toISOString().slice(0, 10);
+  dazwischen(a.env, /SET zum=\?2, stand=\?3/, () => a.sql("UPDATE kaeufe SET stand='gekuendigt'"));
+  await kuendige(a.env, { art: 'ordentlich', email: MAIL, zum }, '1'); assert.deepEqual({ ...a.sql('SELECT stand, zum, bis FROM kaeufe')[0] }, { stand: 'gekuendigt', zum: null, bis: k.bis });
 });

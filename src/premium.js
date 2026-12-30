@@ -9,6 +9,8 @@ const TAG = 864e5, STUNDE = 36e5, B = globalThis.Bedingungen, te = new TextEncod
 export const MONATE = { monat: 1, jahr: 12 };
 // Eine Lastschrift braucht einige Tage, und Mollie versucht es bei einem Fehlschlag bis zu fünfmal. So lange bleibt das Monatsabo an
 const KULANZ = 10 * TAG;
+// So lange vor dem Ende kann die nächste Abbuchung schon unterwegs sein
+const UNTERWEGS = 3 * TAG;
 // Vierzehn Tage, der Tag des Vertrags zählt nicht mit. Ein Tag mehr, damit die Uhrzeit niemandem schadet
 export const WIDERRUF = 15 * TAG;
 // So kurz vor dem Ende lassen sich die nächsten 12 Monate schon kaufen, sie hängen sich an
@@ -19,26 +21,35 @@ export const TABELLEN = [
   // kunde ist die Kennung bei Mollie und steht nur da, solange dort etwas aufzuräumen ist. erstatten: Zahlung, die zurückgeht.
   // adresse ist ein HMAC, damit man auch nur mit der E-Mail kündigen kann. mail ist die verschlüsselte Adresse, bis die Bestätigung verschickt ist.
   // nutzer '' heißt: Das Konto ist gelöscht, die Zeile verschwindet bald (raeume)
-  "CREATE TABLE IF NOT EXISTS kaeufe(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, quelle TEXT NOT NULL, plan TEXT NOT NULL, betrag TEXT NOT NULL, stand TEXT NOT NULL, t INTEGER NOT NULL, bis INTEGER NOT NULL DEFAULT 0, zum INTEGER, kunde TEXT, zahlung TEXT, abo TEXT, erstatten TEXT, adresse TEXT, mail TEXT, sprache TEXT NOT NULL DEFAULT 'de')",
+  "CREATE TABLE IF NOT EXISTS kaeufe(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, quelle TEXT NOT NULL, plan TEXT NOT NULL, betrag TEXT NOT NULL, stand TEXT NOT NULL, t INTEGER NOT NULL, bis INTEGER NOT NULL DEFAULT 0, zum INTEGER, kunde TEXT, zahlung TEXT, abo TEXT, erstatten TEXT, adresse TEXT, mail TEXT, sprache TEXT NOT NULL DEFAULT 'de', land TEXT)",
   'CREATE INDEX IF NOT EXISTS kaeufe_nutzer ON kaeufe(nutzer)',
   'CREATE INDEX IF NOT EXISTS kaeufe_adresse ON kaeufe(adresse)',
   // Wer Premium ohne Kauf hat: von Anfang an dabei oder geschenkt (src/geschenk.js). Ohne bis gilt es dauerhaft
   'CREATE TABLE IF NOT EXISTS premium_frei(nutzer TEXT PRIMARY KEY, bis INTEGER, geschenk INTEGER NOT NULL DEFAULT 0)',
 ];
 
+// land kam später dazu, darum bekommt eine Tabelle von vorher die Spalte hier. Steht sie schon da, passiert nichts
+export async function ergaenze(db) {
+  try { await db.prepare('SELECT land FROM kaeufe LIMIT 0').all(); }
+  catch (_) { await db.prepare('ALTER TABLE kaeufe ADD COLUMN land TEXT').run().catch(e => { if (!/duplicate/i.test(e?.message)) throw e; }); }
+}
+
 /* ---------- Einstellung ---------- */
+// Verkauft wird nur an Personen, die hier wohnen: Woanders gelten andere Steuern und Regeln (ADR-0021)
+export const LAENDER = ['DE'];
 const geldOk = x => /^\d{1,3}\.\d\d$/.test(x || '') && +x > 0;
 export const preise = env => geldOk(env.PREMIUM_MONAT) && geldOk(env.PREMIUM_JAHR) ? { monat: env.PREMIUM_MONAT, jahr: env.PREMIUM_JAHR } : null;
-// Name, Straße, Ort und E-Mail in vier Zeilen, wie das Secret IMPRESSUM der Webseite
+// Name, Straße, Ort und E-Mail in vier Zeilen, wie das Secret IMPRESSUM der Webseite. In der fünften kann eine Telefonnummer stehen, zum Verkauf gehört sie dazu (Art. 246a § 1 EGBGB)
+const TELEFON = /^\+?[\d ()/-]{6,}$/;
 export function anbieter(env) {
-  const [name, strasse, ort, mail, ...rest] = (env.ANBIETER || '').split('\n').map(z => z.trim()).filter(Boolean);
-  return mail?.includes('@') && !rest.length ? { name, strasse, ort, mail } : null;
+  const [name, strasse, ort, mail, telefon, ...rest] = (env.ANBIETER || '').split('\n').map(z => z.trim()).filter(Boolean);
+  return mail?.includes('@') && !rest.length && (!telefon || TELEFON.test(telefon)) ? { name, strasse, ort, mail, ...(telefon && { telefon }) } : null;
 }
 // Erst wenn wirklich alles da ist, gibt es Grenzen. Sonst käme man an welche, ohne Premium kaufen zu können
 export const an = env => env.PREMIUM === '1' && !!env.MOLLIE_KEY && !!preise(env) && !!anbieter(env) && mailDa(env);
 // Wie viel KI es gibt, gezählt wird in src/grenzen.js. tage: Testphase. tipps: Rückblicke mit Empfehlungen je Woche. erzaehlen und mahlzeit: je Tag. Diese drei gelten nur in 'basis'.
-// alles: Aufrufe je Tag in jeder Stufe, auch mit Premium, gegen Missbrauch
-export const STANDARD = { tage: 14, tipps: 1, erzaehlen: 1, mahlzeit: 20, alles: 200 };
+// alles: Aufrufe je Tag in jeder Stufe, auch mit Premium, gegen Missbrauch. ton: wie viele davon Aufnahmen sein dürfen, denn die kosten am meisten
+export const STANDARD = { tage: 14, tipps: 1, erzaehlen: 1, mahlzeit: 20, alles: 200, ton: 30 };
 // Das Secret KI_GRENZEN ändert einzelne Zahlen, etwa {"erzaehlen":2}. Was keine brauchbare Zahl ist, bleibt beim Standard
 export function grenzen(env) {
   let x; try { x = JSON.parse(env.KI_GRENZEN || '{}'); } catch (_) { console.error('KI_GRENZEN ist kein JSON'); }
@@ -96,7 +107,7 @@ export async function status(env, ich, jetzt = Date.now()) {
     wartet: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' AND zahlung IS NOT NULL AND t>?").bind(ich, jetzt - STUNDE).first('da'),
     // Auch nach der Stunde, in der die App auf die Zahlung wartet, kann eine Bestellung noch bezahlt werden
     offen: !!await env.DB.prepare("SELECT 1 da FROM kaeufe WHERE nutzer=? AND stand='offen' LIMIT 1").bind(ich).first('da'),
-    vertrag: k ? { nummer: k.id, plan: k.plan, stand: k.zum ? 'gekuendigt' : k.stand, bis: ende(k) } : null,
+    vertrag: k ? { nummer: k.id, plan: k.plan, stand: k.zum ? 'gekuendigt' : k.stand, bis: ende(k), widerrufbar: jetzt < k.t + WIDERRUF } : null,
   };
 }
 
@@ -115,6 +126,7 @@ export async function kaufe(env, ich, body, origin, en, jetzt = Date.now()) {
   const db = env.DB, p = preise(env);
   if (!an(env)) throw new Fehler(503, 'aus');
   if (!Object.hasOwn(MONATE, body.plan) || body.alter !== true) throw new Fehler(400, 'daten');
+  if (!LAENDER.includes(body.land)) throw new Fehler(400, 'land');
   if (body.preis !== p[body.plan]) throw new Fehler(409, 'preis'); // Bestellt wird nur, was die Person gesehen hat
   const email = adresse(body.email);
   await starte(db);
@@ -122,7 +134,7 @@ export async function kaufe(env, ich, body, origin, en, jetzt = Date.now()) {
   // Ein altes Monatsabo, bei dem die Zahlung ausblieb: bei Mollie beenden, sonst bucht es neben dem neuen weiter
   await db.prepare("UPDATE kaeufe SET stand='beendet' WHERE nutzer=? AND stand='aktiv' AND plan='monat'").bind(ich).run();
   const k = { id: nummer(), plan: body.plan, betrag: p[body.plan] };
-  await db.prepare("INSERT INTO kaeufe(id, nutzer, quelle, plan, betrag, stand, t, adresse, mail, sprache) VALUES(?,?,'mollie',?,?,'offen',?,?,?,?)").bind(k.id, ich, k.plan, k.betrag, jetzt, await adressHash(env, email), await verschliesse(env, email), en ? 'en' : 'de').run();
+  await db.prepare("INSERT INTO kaeufe(id, nutzer, quelle, plan, betrag, stand, t, adresse, mail, sprache, land) VALUES(?,?,'mollie',?,?,'offen',?,?,?,?,?)").bind(k.id, ich, k.plan, k.betrag, jetzt, await adressHash(env, email), await verschliesse(env, email), en ? 'en' : 'de', body.land).run();
   try {
     // Nur das Monatsabo braucht einen Kunden bei Mollie, daran hängt die Erlaubnis zum Abbuchen
     let kunde = null;
@@ -154,14 +166,25 @@ export async function verbuche(env, id, origin, jetzt = Date.now()) {
   if (+(p.amountChargedBack?.value || 0) > 0 || p.status === 'paid' && erste && k.stand !== 'offen' && !rest(p)) return zu();
   if (['failed', 'expired', 'canceled'].includes(p.status)) return erste ? beende(db, k.id) : undefined;
   if (p.status !== 'paid') return;
-  if (['widerrufen', 'beendet'].includes(k.stand)) return erstatte(env, p); // Geld für etwas, das es nicht mehr gibt
-  if (!erste) return void await db.prepare('UPDATE kaeufe SET bis=max(bis, ?) WHERE id=?').bind(plus(p.createdAt, 1), k.id).run();
+  // Zurück geht nur, wofür es nie Premium gab. Was schon verbucht war, ist genutzt: Die erste Zahlung setzt bis, jede weitere schiebt es bis ans Ende ihres Monats.
+  // Ein Widerruf gibt auch Verbuchtes zurück, aber über erstatten (raeume). Eine Abbuchung, die bei der Kündigung schon unterwegs war, verlängert nichts mehr
+  const verbucht = erste ? k.bis > 0 : k.bis >= plus(p.createdAt, 1);
+  if (['widerrufen', 'beendet'].includes(k.stand) || k.stand === 'gekuendigt' && !erste) return verbucht ? undefined : erstatte(env, p);
+  if (!erste) {
+    // Wurde genau jetzt gekündigt, meldet Mollie es nochmal, und dann geht das Geld zurück
+    if (!(await db.prepare("UPDATE kaeufe SET bis=max(bis, ?) WHERE id=? AND stand='aktiv'").bind(plus(p.createdAt, 1), k.id).run()).meta.changes) throw new Fehler(503, 'nochmal');
+    return;
+  }
   if (k.stand === 'offen') {
-    const l = await gueltige(db, k.nutzer, jetzt), fb = await freiBis(db, k.nutzer);
+    // Ohne diesen Kauf selbst: Kommt die Meldung doppelt, kann er inzwischen aktiv sein
+    const l = (await gueltige(db, k.nutzer, jetzt)).filter(x => x.id !== k.id), fb = await freiBis(db, k.nutzer);
     if (genug(l, fb, jetzt)) { await zu(); return erstatte(env, p); } // zwei Bestellungen zugleich bezahlt, oder inzwischen geschenkt bekommen
     const bis = plus(Math.max(jetzt, fb, ...l.map(x => x.bis)), MONATE[k.plan]);
     // Nur einer gewinnt, wenn die Meldung doppelt kommt
-    if ((await db.prepare("UPDATE kaeufe SET stand='aktiv', t=?, bis=? WHERE id=? AND stand='offen'").bind(jetzt, bis, k.id).run()).meta.changes !== 1) return;
+    if ((await db.prepare("UPDATE kaeufe SET stand='aktiv', t=?, bis=? WHERE id=? AND stand='offen'").bind(jetzt, bis, k.id).run()).meta.changes !== 1) {
+      // Oder jemand hat genau jetzt widerrufen oder das Konto gelöscht: Dann meldet Mollie es nochmal, und das Geld geht zurück
+      if (['widerrufen', 'beendet'].includes((await lies(db, k.id))?.stand)) throw new Fehler(503, 'nochmal'); return;
+    }
     await bestaetige(env, await lies(db, k.id)).catch(() => {}); // sonst holt raeume es nach
     await melde(env, 'Neuer Kauf', `Vertrag ${k.id}: ${k.plan === 'monat' ? 'Monatsabo' : '12 Monate'} für ${geld(k)}, bezahlt bis ${datum(bis)}.`);
   }
@@ -201,7 +224,7 @@ async function bestaetige(env, k) {
       [k.plan === 'monat' ? X('Nächste Zahlung', 'Next payment') : X('Läuft bis', 'Runs until'), bis]] },
     B.kurz(k.plan, en),
     { satz: X('Heb diese Mail auf. Mit der Vertragsnummer oder dieser E-Mail-Adresse kannst du ohne Anmeldung kündigen oder widerrufen', 'Keep this email. With the contract number or this email address you can cancel or withdraw without signing in'), link: SEITE },
-    { abschnitte: B.text(a, p, en, grenzen(env).alles) },
+    { abschnitte: B.text(a, p, en, grenzen(env)) },
   ]));
   await env.DB.prepare('UPDATE kaeufe SET mail=NULL WHERE id=?').bind(k.id).run();
 }
@@ -212,6 +235,8 @@ function ende(k) { let b = k.bis; if (k.plan === 'monat' && k.zum) for (let n = 
 const ARTEN = { ordentlich: ['Ordentliche Kündigung', 'Ordinary cancellation'], wichtig: ['Kündigung aus wichtigem Grund', 'Cancellation for good cause'], widerruf: ['Widerruf', 'Withdrawal'] };
 // Wer die Nummer mit dem Wort davor kopiert („Vertrag P-…“), meint trotzdem die Nummer
 const NUMMER = new RegExp(`\\bP-[${ZEICHEN}]{10}\\b`);
+// Eigene Zähler, damit angeforderte Anmeldecodes niemanden am Kündigen hindern. Ab so vielen Erklärungen am Tag gehen Mails nur noch an Adressen mit Vertrag. PRUEFEN_TAG begrenzt die Mails an den Betreiber
+const FREMD_TAG = 100, PRUEFEN_TAG = 500;
 // Die Antwort ist immer gleich, ob es den Vertrag gibt oder nicht. Was daraus wird, steht nur in der Mail an die angegebene Adresse:
 // Sonst könnte jeder ausprobieren, wer Symptide nutzt. Name und Grund werden nicht gespeichert
 export async function kuendige(env, body, ip, jetzt = Date.now()) {
@@ -220,36 +245,58 @@ export async function kuendige(env, body, ip, jetzt = Date.now()) {
   if (!Object.hasOwn(ARTEN, art)) throw new Fehler(400, 'daten');
   const email = adresse(body.email), wer = await adressHash(env, email), ipHash = await hmac(env, 'ip|' + ip), roh = text(body.nummer, 40).toUpperCase(), nr = roh.match(NUMMER)?.[0] || roh, name = text(body.name, 100), grund = art === 'wichtig' ? text(body.grund, 1000) : '';
   const wunsch = art === 'ordentlich' && /^\d{4}-\d\d-\d\d$/.test(body.zum || '') ? Date.parse(body.zum) || 0 : 0, zum = wunsch < plus(jetzt, 60) ? wunsch : 0;
-  if (await zahl(db, 'e|' + wer, jetzt - STUNDE) >= JE_ADRESSE_STUNDE || await zahl(db, 'i|' + ipHash, jetzt - STUNDE) >= JE_IP_STUNDE) throw new Fehler(429, 'zu oft');
-  await db.batch(['e|' + wer, 'i|' + ipHash].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt)));
-  const LAEUFT = "stand IN ('aktiv','gekuendigt')", k = nr && await db.prepare(`SELECT * FROM kaeufe WHERE id=? AND ${LAEUFT}`).bind(nr).first() || await db.prepare(`SELECT * FROM kaeufe WHERE adresse=? AND ${LAEUFT} ORDER BY t DESC LIMIT 1`).bind(wer).first();
+  // Von einer IP-Adresse kommen nicht beliebig viele. Dieselbe E-Mail-Adresse dagegen darf immer kündigen, nur Mails bekommt sie irgendwann keine mehr
+  if (await zahl(db, 'ki|' + ipHash, jetzt - STUNDE) >= JE_IP_STUNDE) throw new Fehler(429, 'zu oft');
+  const still = await zahl(db, 'ke|' + wer, jetzt - STUNDE) >= JE_ADRESSE_STUNDE;
+  await db.batch([db.prepare('DELETE FROM zaehler WHERE t<?').bind(jetzt - TAG), ...['ke|' + wer, 'ki|' + ipHash].map(w => db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt))]);
+  // Widerrufen lässt sich auch, was noch nicht bezahlt ist: zuerst ein Vertrag in der Frist, dann eine offene Bestellung, dann ein älterer Vertrag. Über die Adresse trifft eine Kündigung zuerst den Vertrag, der noch läuft
+  const LAEUFT = `stand IN ('aktiv','gekuendigt'${art === 'widerruf' ? ",'offen'" : ''})`, k = nr && await db.prepare(`SELECT * FROM kaeufe WHERE id=? AND ${LAEUFT}`).bind(nr).first()
+    || await db.prepare(`SELECT * FROM kaeufe WHERE adresse=?1 AND ${LAEUFT} ORDER BY ${art === 'widerruf' ? "CASE WHEN stand='offen' THEN 1 WHEN t>?2 THEN 0 ELSE 2 END" : "stand<>'aktiv'"}, t DESC LIMIT 1`).bind(...(art === 'widerruf' ? [wer, jetzt - WIDERRUF] : [wer])).first();
   let was, info; // info: für den Betreiber, nur wenn sich etwas geändert hat. Rückzahlung und Ende bei Mollie erledigt raeume innerhalb einer Minute
   if (!k) was = en ? 'We did not find a running contract with these details. We will check it and get back to you.' : 'Mit diesen Angaben haben wir keinen laufenden Vertrag gefunden. Wir prüfen das und melden uns.';
-  else if (art === 'widerruf' && jetzt < k.t + WIDERRUF) {
+  else if (k.stand === 'offen') {
+    await db.prepare("UPDATE kaeufe SET stand='widerrufen', mail=NULL WHERE id=? AND stand='offen'").bind(k.id).run();
+    // Kam die Zahlung genau jetzt an, ist der Vertrag schon aktiv: dann wie jeder andere Widerruf
+    await db.prepare("UPDATE kaeufe SET stand='widerrufen', erstatten=zahlung WHERE id=? AND stand IN ('aktiv','gekuendigt')").bind(k.id).run();
+    info = ['Widerruf', `Bestellung ${k.id} ist widerrufen, bevor die Zahlung da war. Kommt sie noch, geht sie von selbst zurück.`];
+    was = en ? `Order ${k.id} is withdrawn. If your payment still arrives, we pay it back in full.` : `Die Bestellung ${k.id} ist widerrufen. Kommt deine Zahlung noch an, geht sie vollständig zurück.`;
+  } else if (art === 'widerruf' && jetzt < k.t + WIDERRUF) {
     await db.prepare(`UPDATE kaeufe SET stand='widerrufen', erstatten=zahlung WHERE id=? AND ${LAEUFT}`).bind(k.id).run();
     info = ['Widerruf', `Vertrag ${k.id} ist widerrufen. ${geld(k)} gehen von selbst zurück.`];
     was = en ? `Contract ${k.id} is withdrawn, Premium has ended. We pay back the full amount the way you paid.` : `Der Vertrag ${k.id} ist widerrufen, Premium ist beendet. Du bekommst den vollen Betrag auf dem Weg zurück, auf dem du gezahlt hast.`;
   } else {
     const spaeter = k.plan === 'monat' && k.stand === 'aktiv' && zum > k.bis;
-    await db.prepare(`UPDATE kaeufe SET ${spaeter ? 'zum=?2' : "stand='gekuendigt', zum=NULL"} WHERE id=?1 AND ${LAEUFT}`).bind(...(spaeter ? [k.id, zum] : [k.id])).run();
-    const bis = ende({ ...k, zum: spaeter ? zum : 0 }), tag = datum(bis, en);
+    // Ist der bezahlte Monat schon um und die nächste Zahlung noch nicht da, endet der Vertrag jetzt, nie rückwirkend
+    const um = k.stand === 'aktiv' && k.plan === 'monat' && !spaeter && k.bis < jetzt;
+    const neu = await db.prepare(`UPDATE kaeufe SET zum=?2, stand=?3, bis=?4 WHERE id=?1 AND bis=?5 AND stand=?6`).bind(k.id, spaeter ? zum : null, spaeter ? k.stand : 'gekuendigt', um ? jetzt : k.bis, k.bis, k.stand).run();
+    if (!neu.meta.changes) return kuendige(env, body, ip, jetzt); // genau jetzt kam eine Zahlung oder eine andere Kündigung dazu, also nochmal mit dem neuen Stand
+    const bis = um ? jetzt : ende({ ...k, zum: spaeter ? zum : 0 }), tag = datum(bis, en), unterwegs = k.plan === 'monat' && !spaeter && bis < jetzt + UNTERWEGS;
     if (spaeter ? zum !== k.zum : k.stand === 'aktiv') info = ['Kündigung', `Vertrag ${k.id} ist gekündigt und endet am ${datum(bis)}.`];
     was = (art === 'widerruf' ? en ? 'The withdrawal period of 14 days is over, so we treat this as a cancellation. ' : 'Die Widerrufsfrist von 14 Tagen ist vorbei, darum behandeln wir das als Kündigung. ' : '')
-      + (en ? `Contract ${k.id} is cancelled and ends on ${tag}. Premium stays on until then.` : `Der Vertrag ${k.id} ist gekündigt und endet am ${tag}. Bis dahin bleibt Premium an.`)
+      + (en ? `Contract ${k.id} is cancelled and ends on ${tag}.${um ? '' : ' Premium stays on until then.'}` : `Der Vertrag ${k.id} ist gekündigt und endet am ${tag}.${um ? '' : ' Bis dahin bleibt Premium an.'}`)
+      + (unterwegs ? en ? ' If a payment for the time after that was already on its way, we pay it back in full.' : ' War eine Abbuchung für die Zeit danach schon unterwegs, geht sie vollständig zurück.' : '')
       + (art === 'wichtig' ? en ? ' We will check your reason and get back to you.' : ' Deinen Grund prüfen wir und melden uns.' : '');
   }
   const titel = ARTEN[art][+en], betreff = en ? `Confirmation: ${titel}` : `Bestätigung: ${titel}`;
   const zeilen = [[en ? 'Received on' : 'Eingegangen am', datum(jetzt, en, true)], [en ? 'Type' : 'Art', titel], ['Name', name], [en ? 'Contract number' : 'Vertragsnummer', nr], [en ? 'End requested' : 'Gewünschtes Ende', zum && datum(zum, en)], [en ? 'Reason' : 'Grund', grund]].filter(z => z[1]);
-  let mail = true;
-  try { await sende(env, email, betreff, ...brief(en ? 'en' : 'de', betreff, [was, { titel: en ? 'Your statement' : 'Deine Erklärung', zeilen }])); } catch (_) { mail = false; }
+  // Zu wem es keinen Vertrag gibt, der bekommt nur die Antwort und nicht seine eigenen Worte: Sonst ließe sich über dieses Formular jedem ein beliebiger Text schicken.
+  // Ebenso, wenn jemand mit einer fremden Adresse an einem Vertrag nichts mehr ändert. Die vollständige Erklärung zeigt die Seite selbst, auch als Datei
+  const eigen = !!k && (!!info || k.adresse === wer), jeTag = async (w, n) => await zahl(db, w, jetzt - TAG) < n && !!await db.prepare('INSERT INTO zaehler VALUES(?,?)').bind(w, jetzt).run();
+  // Gezählt wird jede Erklärung, auch die mit Vertrag, sonst verriete der Zähler, zu wem es einen gibt
+  const frei = await jeTag('kfremd', FREMD_TAG); let mail = !still && (eigen || frei);
+  if (mail) try { await sende(env, email, betreff, ...brief(en ? 'en' : 'de', betreff, [was, { titel: en ? 'Your statement' : 'Deine Erklärung', zeilen: eigen ? zeilen : zeilen.slice(0, 2) },
+    ...(eigen ? [] : [en ? 'For your protection this email does not repeat your other details.' : 'Deine übrigen Angaben wiederholt diese Mail zu deinem Schutz nicht.'])])); } catch (_) { mail = false; }
+  if (!frei) mail = false; // Für alle gleich, sonst verriete die Antwort, zu wem es einen Vertrag gibt
   // Was ein Mensch ansehen muss, geht mit allen Angaben an den Betreiber, sonst nur, dass sich etwas geändert hat
-  if (!k || art === 'wichtig') await melde(env, ARTEN[art][0], was, { zeilen: [...zeilen, ['E-Mail', email]] }); else if (info) await melde(env, ...info);
+  if (!k || art === 'wichtig') { if (await jeTag('kpruef', PRUEFEN_TAG)) await melde(env, ARTEN[art][0], was, { zeilen: [...zeilen, ['E-Mail', email]] }); } else if (info) await melde(env, ...info);
   return { eingang: new Date(jetzt).toISOString(), mail };
 }
 
 /* ---------- Aufräumen ---------- */
 // Beim Löschen des Kontos: Die Zeile verliert sofort jeden Bezug zur Person und bleibt nur, bis bei Mollie alles beendet ist
 export const kontoWeg = (db, ich, jetzt = Date.now()) => [
+  // In der Widerrufsfrist geht das Geld dabei von selbst zurück. Danach gäbe es niemanden mehr, der widerrufen könnte
+  db.prepare("UPDATE kaeufe SET stand='widerrufen', erstatten=zahlung WHERE nutzer=? AND stand IN ('aktiv','gekuendigt') AND t>?").bind(ich, jetzt - WIDERRUF),
   db.prepare("UPDATE kaeufe SET nutzer='', adresse=NULL, mail=NULL, stand=CASE WHEN stand='widerrufen' THEN stand ELSE 'beendet' END, t=? WHERE nutzer=?").bind(jetzt, ich),
   db.prepare('DELETE FROM premium_frei WHERE nutzer=?').bind(ich),
 ];

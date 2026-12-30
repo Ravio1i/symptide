@@ -4,7 +4,8 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { angaben, fertig } from '../deploy/webseite.mjs';
+import { angaben, fertig, GRENZEN, PREISE } from '../deploy/webseite.mjs';
+import { STANDARD } from '../src/premium.js';
 
 const wurzel = join(import.meta.dirname, '..'), ordner = join(wurzel, 'website');
 const lies = (...n) => readFileSync(join(...n), 'utf8');
@@ -57,7 +58,7 @@ test('Der Regler geht durch dieselben Phasen und Namen wie die App', async () =>
 });
 
 test('Jede Seite gibt es auf Deutsch und Englisch, gleich aufgebaut und miteinander verlinkt', () => {
-  const paare = [['', 'en/'], ['impressum/', 'en/legal-notice/'], ['datenschutz/', 'en/privacy/']];
+  const paare = [['', 'en/'], ['impressum/', 'en/legal-notice/'], ['datenschutz/', 'en/privacy/'], ['preise/', 'en/prices/']];
   assert.deepEqual(seiten.toSorted(), paare.flat().map(p => p + 'index.html').toSorted());
   // Verglichen werden die Elemente in ihrer Reihenfolge und die Links nach draußen. So fällt auf, wenn ein Absatz nur in einer Sprache dazukommt
   const bau = t => [...t.matchAll(/<(\w+)|href="(https:\/\/(?!get\.sympti)[^"]+|mailto:[^"]+|\/los)"/g)].map(x => x[1] || x[2]);
@@ -83,7 +84,7 @@ test('Die Webseite geht mit jedem Merge auf main online, nur unter sympti.de, do
 });
 
 test('Ohne vollständige Angaben bricht der Deploy ab und verrät keinen Wert', () => {
-  for (const roh of [undefined, '', 'Test Person\nTestweg 1\n12345 Teststadt']) assert.throws(() => angaben(roh), /vier Zeilen/);
+  for (const roh of [undefined, '', 'Test Person\nTestweg 1\n12345 Teststadt']) assert.throws(() => angaben(roh), /vier oder fünf Zeilen/);
   const falsch = TEST.replace('12345 ', '');
   assert.throws(() => angaben(falsch), /Zeile 3/);
   const r = spawnSync(process.execPath, [join(wurzel, 'deploy/webseite.mjs'), '1.2.3', kopie()], { env: { ...process.env, IMPRESSUM: falsch }, encoding: 'utf8' });
@@ -155,4 +156,20 @@ test('Zuerst kommt das Sprechen, und dort steht, was man dafür braucht', () => 
     assert.ok(erster.includes(bild) && erster.includes('<blockquote>'), n); assert.match(erster, konto, n); assert.match(erster, ki, n);
     assert.ok(existsSync(join(ordner, 'assets', bild)), bild);
   }
+});
+
+test('Preisseite: dieselben Bedingungen und Preise wie in der App, mit Anbieter', async () => {
+  const z = kopie(); fertig(z, '1.2.3', TEST + '+49 30 23125 000'); await import('../public/bedingungen.js');
+  assert.deepEqual(GRENZEN, { alles: STANDARD.alles, ton: STANDARD.ton });
+  for (const [n, en, preis] of [['preise', false, '2,99 € im Monat'], ['en/prices', true, '€24.99 once for 12 months']]) {
+    const t = lies(z, n, 'index.html').replaceAll('&#34;', '"'); assert.ok(t.includes(`<dt>${preis}</dt>`));
+    for (const [titel] of Bedingungen.text({ telefon: 'x' }, PREISE, en, GRENZEN)) assert.ok(t.includes(`<h3>${titel}</h3>`), titel);
+    assert.match(t, /Test Person, Testweg 1, 12345 Teststadt, .*test@example\.com, (Telefon|phone): \+49 30 23125 000/); assert.doesNotMatch(t, /undefined|\{\{/);
+    assert.match(t, en ? /not on sale yet/ : /noch nicht kaufen/);
+  }
+});
+test('Die Telefonnummer steht im Impressum, wenn es eine gibt, sonst fehlt nur ihre Zeile', () => {
+  const mit = kopie(), ohne = kopie(); fertig(mit, '1.2.3', TEST + '+49 30 23125 000'); fertig(ohne, '1.2.3', TEST);
+  for (const n of ['impressum', 'en/legal-notice']) { assert.match(lies(mit, n, 'index.html'), /<a href="tel:\+49 30 23125 000">/); assert.doesNotMatch(lies(ohne, n, 'index.html'), /tel:|Telefon|Phone|\{\{/); }
+  assert.throws(() => angaben(TEST + 'keine Nummer'), /Zeile 5/);
 });

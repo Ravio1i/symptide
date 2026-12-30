@@ -147,7 +147,7 @@ test('Adresse der Bestellung: nur auf dem Gerät, beim Kündigen eingesetzt, nac
 });
 test('Seite Premium löscht die gemerkte Adresse nur ohne Vertrag und offene Bestellung oder ohne Anmeldung', async () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), f = app.match(/async function ladePremium\([\s\S]*?\n}/)[0];
-  const nach = async antwort => { let weg = false; await vm.runInNewContext(`let kPrem = null, B = null, kSeite = ''; ${f}; ladePremium(antwort)`, { antwort, db: { merkeKaufmail: x => { weg = x === null; } }, blatt: { open: false } }); return weg; };
+  const nach = async antwort => { let weg = false; await vm.runInNewContext(`let kPrem = null, kVertrag = null, kUnklar = false, vertragLauf = 0, B = null, kSeite = ''; ${f}; ladePremium(antwort)`, { antwort, db: { merkeKaufmail: x => { weg = x === null; } }, blatt: { open: false } }); return weg; };
   const wirf = status => async () => { throw Object.assign(new Error('x'), { status }); };
   assert.deepEqual(await Promise.all([async () => ({ vertrag: null, offen: false }), async () => ({ vertrag: null, wartet: false, offen: true }), async () => ({ vertrag: { nummer: 'P-TEST' }, offen: false }), wirf(401), wirf(503), wirf()].map(nach)), [true, false, false, true, false, false]);
 });
@@ -195,4 +195,15 @@ test('Dimensionen zurück auf den Vorschlag und dann eine umschalten: Das Alte k
   g.db.ergaenze('meta/seiten', { dim: dimLeer(lies()) }); g.db.ergaenze('meta/seiten', { dim: { mittel: { an: false } } });
   const soll = dim({ dim: { mittel: { an: false } } });
   assert.deepEqual(dim(lies()), soll); g.oeffne(); assert.deepEqual(dim(lies()), soll);
+});
+test('Vertrag nachsehen: Klappt es nicht, weiß die App das, und nach dem Abmelden zählt eine späte Antwort nicht mehr', async () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), f = app.match(/async function ladeVertrag\([\s\S]*?\n}/)[0], v = { nummer: 'P-TEST' };
+  const nach = (premium, w = { kuendbar: true }, davor = '') => vm.runInNewContext(`let kVertrag = null, kUnklar = false, vertragLauf = 0, vertragT = 0, B = null, kSeite = ''; ${f}; (async () => { const p = ladeVertrag(true); ${davor}; await p; return JSON.stringify([kVertrag, kUnklar]); })()`, { db: { ich: () => ({ id: 'a' }), premium }, Anmelden: { anbieter: async () => w }, blatt: { open: false } });
+  const kaputt = async () => { throw new Error('x'); }, da = async () => ({ vertrag: v });
+  assert.deepEqual((await Promise.all([nach(da), nach(kaputt), nach(kaputt, null), nach(kaputt, { kuendbar: false }), nach(da, undefined, 'vertragLauf++')])).map(x => JSON.parse(x)), [[v, false], [null, true], [null, true], [null, false], [null, false]]);
+});
+test('Abmelden vergisst den Vertrag, auch wenn die Einträge auf dem Gerät bleiben', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /await db\.abmelden\(\); vergissMuster\(\); vertragWeg\(\); if \(!db\.lokal\(\)\) return tuer\(\);/); assert.match(app, /kWege = null; vertragWeg\(\);/);
+  assert.match(app, /function vertragWeg\(\) \{ kVertrag = kPrem = null; kUnklar = false; vertragT = 0; vertragLauf\+\+; \}/);
 });

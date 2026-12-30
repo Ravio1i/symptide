@@ -677,7 +677,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
-  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; vertragWeg(); blatt.close(); if (netz) Schloss.oeffne(); himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
@@ -837,7 +837,7 @@ function oeffne(titel, rechts, innen, fuss, vorn = '') {
   if ($('#kstand')) kRoll = $('.binnen').scrollTop;
   if (seite && !vorn) vorn = `<button type="button" class="rund zurueck" data-stufe aria-label="${T`Zurück`}">${icon('li')}</button>`;
   if (rede) redeFertig(); // wer etwas anderes öffnet, ist fertig mit Reden
-  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz', 'konto'); if (seite) blatt.classList.add('ganz', 'konto');
+  const auf = blatt.open, t = $('#toast'); blatt.classList.remove('neu', 'ganz', 'konto', 'rollt'); if (seite) blatt.classList.add('ganz', 'konto');
   blatt.innerHTML = `<div class="griff" aria-hidden="true"></div><form method="dialog" class="vh"></form><div class="bkopf">${vorn}<h2 class="h2" id="titel" tabindex="-1">${titel}</h2>${rechts || ''}<button type="button" class="rund" data-zu aria-label="${T`Schließen`}">${icon('zu')}</button></div><div class="binnen">${innen}</div>${fuss ? `<div class="bfuss">${fuss}</div>` : '<div class="bfuss"></div>'}`;
   stile(blatt); blatt.append(t); // sonst ginge die Meldung mit dem alten Inhalt verloren
   if (!auf) { const a = document.activeElement?.dataset || {}; nachher = a.e ? `[data-e="${CSS.escape(a.e)}"]` : a.wissen ? `[data-wissen="${CSS.escape(a.wissen)}"]` : null; blatt.showModal(); blattRein(); $('#titel').focus(); }
@@ -1840,7 +1840,8 @@ const wegeBlock = block => {
   const l = kWege ? ['google', 'apple', 'email'].filter(n => kAnbieter[n] || kWege.wege.includes(n)) : [];
   return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
 };
-const kontoWeg = () => !ki() ? T`Widerruft deine Einwilligung und löscht alles` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`;
+// Nur wer einen Vertrag hat, liest hier etwas dazu. In der Widerrufsfrist erstattet der Server beim Löschen von selbst
+const kontoWeg = () => { const v = kVertrag; return kUnklar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort` : !v ? T`Widerruft deine Einwilligung und löscht alles` : v.widerrufbar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, du bekommst den vollen Betrag zurück` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`; };
 const wegeVersuch = async (k, f) => {
   k.disabled = true;
   try { await f(); } catch (e) { toast(e.message === 'letzter' ? T`Das ist dein letzter Weg ins Konto. Verbinde erst einen anderen.` : Anmelden.fehlerText(e)); if (blatt.open && kSeite === 'zugang') kontoBlatt('zugang'); } finally { k.disabled = false; }
@@ -1848,11 +1849,33 @@ const wegeVersuch = async (k, f) => {
 /* ---------- Premium ---------- */
 // kPrem: was der Server zu Premium sagt, null solange unbekannt. W: die Bestellung, die gerade entsteht
 // kNr: die Bestellung, von der die Person gerade zurückkommt. kGrund: was gerade nicht mehr ging und hierher geführt hat. gCode: ein neuer Geschenkcode, gTage seine Dauer
-let kPrem = null, W = null, kNr = '', kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
+// kVertrag: der laufende Vertrag. Er hängt am Konto und nicht an der Einwilligung, darum weiß die App auch dann davon, wenn alles nur auf dem Gerät liegt
+// kUnklar: Die letzte Nachfrage ging schief, dann verspricht die App nichts
+let kVertrag = null, kUnklar = false, vertragLauf = 0, vertragT = 0, kPrem = null, W = null, kNr = '', kGrund = '', kGeschenk = false, gCode = null, gTage = 365;
 const premTag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { day: 'numeric', month: 'long', year: 'numeric' }), enJetzt = () => Sprachen.ist() === 'en';
 async function ladePremium(f = db.premium) {
-  try { kPrem = await f(); if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
+  const lauf = ++vertragLauf; // wer sich inzwischen abmeldet, bekommt die Antwort nicht mehr zu sehen
+  try { const x = await f(); if (lauf !== vertragLauf) return; kPrem = x; kVertrag = x.vertrag; kUnklar = false; if (!kPrem.vertrag && !kPrem.offen) db.merkeKaufmail(null); } catch (e) { if (lauf !== vertragLauf) return; kPrem = { fehler: true }; if (e.status === 401) db.merkeKaufmail(null); } // ohne Vertrag, offene Bestellung oder Anmeldung bleibt die Adresse nicht liegen
   if (blatt.open && !B && kSeite === 'premium') { const f = document.activeElement?.id === 'titel'; kontoBlatt('premium'); if (f) $('#titel').focus(); }
+}
+// Für die Seiten, auf denen der Vertrag wichtig ist. Fragt nur, wo es Premium überhaupt gibt
+async function ladeVertrag(immer) {
+  if (!immer && Date.now() - vertragT < 6e4) return; vertragT = Date.now();
+  if (!db.ich().id) return;
+  const lauf = ++vertragLauf, stand = () => JSON.stringify([kVertrag, kUnklar]), alt = stand();
+  const w = await Anmelden.anbieter(), x = w ? w.kuendbar ? await db.premium().catch(() => null) : { vertrag: null } : null;
+  if (lauf !== vertragLauf) return; // inzwischen abgemeldet oder neu gefragt
+  kUnklar = !x; if (x) kVertrag = x.vertrag;
+  if (stand() !== alt && blatt.open && !B && ['', 'daten', 'lokal'].includes(kSeite)) { const f = document.activeElement?.id === 'titel'; kontoBlatt(kSeite); if (f) $('#titel').focus(); }
+}
+// Beim Abmelden gehört nichts davon mehr hierher, auch keine Antwort, die noch unterwegs ist
+function vertragWeg() { kVertrag = kPrem = null; kUnklar = false; vertragT = 0; vertragLauf++; }
+const kuendLink = v => `/kuendigen?nr=${encodeURIComponent(v.nummer)}`;
+// Ohne Einwilligung bekommt die KI nichts, das Abo liefe aber weiter
+function vertragWarnung() {
+  const v = kVertrag; if (!v) return kUnklar ? `<div class="card infos fehl"><b>${icon('achtung')}${T`Hast du Premium?`}</b><span class="cap">${T`Das ließ sich gerade nicht nachsehen. Ein Monatsabo läuft weiter, bis du kündigst, auch ohne „Über Geräte hinweg speichern“.`}</span></div>` : '';
+  const laeuft = v.plan === 'monat' && v.stand === 'aktiv';
+  return `<div class="card infos fehl"><b>${icon('achtung')}${laeuft ? T`Dein Premium-Abo läuft weiter` : T`Du hast noch Premium`}</b><span class="cap">${T`Ohne „Über Geräte hinweg speichern“ gehen die KI-Funktionen nicht, also auch nicht mit Premium.`} ${laeuft ? T`Abgebucht wird trotzdem, bis du kündigst.` : T`Es läuft bis ${premTag(v.bis)} und wird nicht verlängert.`}</span>${laeuft ? `<a class="link" href="${kuendLink(v)}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a>` : ''}${v.widerrufbar ? `<a class="link" href="${kuendLink(v)}&art=widerruf" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a>` : ''}</div>`;
 }
 function premiumBlatt(grund = '', f) { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); return ladePremium(f); }
 function premiumSeite(zurueck) {
@@ -1860,22 +1883,22 @@ function premiumSeite(zurueck) {
   const g = ki()?.grenzen;
   const was = (x?.gescheitert ? `<div class="card infos fehl" role="alert"><b>${icon('achtung')}${T`Die Zahlung hat nicht geklappt`}</b><span class="cap">${T`Es wurde nichts abgebucht. Du kannst es gleich nochmal versuchen, auch mit einer anderen Karte.`}</span></div>` : '')
     + (kGrund && uebrig(kGrund) < 1 ? `<div class="card infos"><b>${ausSatz(kGrund)}</b><span class="cap">${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>` : '')
-    + `<p class="body">${T`Mit Premium nutzt du die KI ohne die Grenzen je Tag und Woche: frei erzählen, Empfehlungen im Rückblick und Mahlzeiten trennen.`} ${T`Alles andere ist für alle kostenlos, auch der Rückblick selbst, Zusammenhänge und Warnhinweise.`}</p>${g ? `<p class="cap">${T`Gegen Missbrauch gelten für alle höchstens ${g.alles} Anfragen am Tag.`}</p>` : ''}`;
+    + `<p class="body">${T`Mit Premium nutzt du die KI ohne die Grenzen je Tag und Woche: frei erzählen, Empfehlungen im Rückblick und Mahlzeiten trennen.`} ${T`Alles andere ist für alle kostenlos, auch der Rückblick selbst, Zusammenhänge und Warnhinweise.`}</p>${g ? `<p class="cap">${T`Gegen Missbrauch gelten für alle höchstens ${g.alles} Anfragen am Tag, davon ${g.ton} Aufnahmen.`}</p>` : ''}`;
   const zeile = (name, k, wann) => `<li><b>${name}</b><span class="num">${T`noch ${uebrig(k)} von ${g[k]}`}</span><span class="cap">${wann}</span></li>`;
   const stufe = ki()?.stufe === 'test' ? `<div class="card infos"><b>${ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`}</b><span class="cap">${T`Bis dahin sind alle KI-Funktionen frei. Danach geht es mit kleinen Mengen weiter. Du musst nichts kündigen und zahlst nichts.`}</span></div>`
     : basis() ? `<div class="card infos"><b>${T`Was du kostenlos noch hast`}</b><ul class="reste">${zeile(T`Frei erzählen`, 'erzaehlen', T`heute`)}${zeile(T`Empfehlungen`, 'tipps', T`bis ${wochentag(ki().neu.tipps - 1)}`)}${zeile(T`Mahlzeiten trennen`, 'mahlzeit', T`heute`)}</ul></div>` : '';
   const frei = f => `<div class="card infos"><b>${f.geschenk ? T`Premium ist geschenkt` : T`Für dich kostenlos`}</b><span class="cap">${!f.geschenk ? T`Du warst schon dabei, bevor es Premium gab. Du behältst alle KI-Funktionen, ohne zu zahlen.` : f.bis ? T`Läuft bis ${premTag(f.bis)} und endet dann von selbst.` : T`Es gilt dauerhaft, du musst nichts zahlen.`}</span></div>`;
   // Ein Geschenkcode braucht weder Zahlungsdaten noch E-Mail-Adresse
   const einloesen = ki() && !(x?.frei && !x.frei.bis) ? `<details class="card kian"${kGeschenk ? ' open' : ''}><summary>${T`Geschenkcode einlösen`}</summary><div class="gr"><input class="card feld" name="geschenk" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${T`Geschenkcode`}" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"><button type="button" class="btn2" data-einloesen>${T`Einlösen`}</button></div></details>` : '';
-  const wahl = () => `<fieldset class="gr"><legend class="vh">${T`Laufzeit`}</legend>${['jahr', 'monat'].map(p => `<label class="card plan"><input type="radio" name="plan" value="${p}"${(W?.plan || 'jahr') === p ? ' checked' : ''}><span><b>${E(P2.preis(p, x.preise, enJetzt()))}</b><span class="cap">${P2.kurz(p, enJetzt())}</span></span></label>`).join('')}</fieldset>`;
+  const wahl = () => `<fieldset class="gr"><legend class="vh">${T`Laufzeit`}</legend>${['jahr', 'monat'].map(p => `<label class="card plan"><input type="radio" name="plan" value="${p}"${(W?.plan || 'jahr') === p ? ' checked' : ''}><span><b>${E(P2.preis(p, x.preise, enJetzt()))}</b><span class="cap">${P2.kurz(p, enJetzt())}</span></span></label>`).join('')}<p class="cap">${P2.zahlen(enJetzt())} ${T`Premium gibt es zurzeit nur mit Wohnsitz in Deutschland.`}</p></fieldset>`;
   const innen = !x ? `<p class="cap" role="status">${T`Lade …`}</p>` : x.fehler ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Versuch es gleich nochmal.`}</p>`
     : (x.frei ? frei(x.frei) : v ? '' : stufe)
     + (x.wartet && !v ? `<div class="card infos"><b>${T`Zahlung noch nicht bestätigt`}</b><span class="cap">${T`Hast du bezahlt, dauert es manchmal einen Moment. Hast du abgebrochen, wurde nichts abgebucht.`}</span><div class="reihe"><button type="button" class="c" data-nachsehen>${T`Nachsehen`}</button></div></div>` : '')
-    + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '')
-    + (x.kaufbar ? wahl() : '') + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
+    + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '') + (v && db.lokal() ? vertragWarnung() : '')
+    + (x.kaufbar && !db.lokal() ? wahl() : '') + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
   const links = kuendbar ? `<p class="cap recht"><a href="/kuendigen${v ? '?nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf${v ? '&nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a></p>` : '';
   pruefeKuendbar();
-  oeffne('Premium', '', was + innen + links, x?.kaufbar ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
+  oeffne('Premium', '', was + innen + links, x?.kaufbar && !db.lokal() ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
 }
 // Nur für den Betreiber. Die Seite zeigt weder Personen noch, ob ein Code eingelöst ist
 function geschenkSeite(zurueck) {
@@ -1885,30 +1908,34 @@ function geschenkSeite(zurueck) {
   <div class="card block">${ez('data-gzurueck', T`Offene Codes zurückziehen`, T`Eingelöste gelten weiter`, '', ' weg')}</div>`, `<button type="button" class="btn" data-gneu>${gCode ? T`Noch einen erstellen` : T`Code erstellen`}</button>`, zurueck);
 }
 const codeFehler = e => ({ code: T`Dieser Code gilt nicht. Er ist falsch, abgelaufen oder schon eingelöst.`, 'schon da': T`Du hast Premium schon dauerhaft.`, abo: T`Du hast ein laufendes Monatsabo. Kündige es zuerst, sonst zahlst du neben dem Geschenk weiter.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Das hat nicht geklappt.` : T`Keine Verbindung.`);
-const kaufGeht = () => W?.alter && /^\S+@\S+\.\S+$/.test(W.email.trim());
+const kaufGeht = () => W?.alter && W.land && /^\S+@\S+\.\S+$/.test(W.email.trim());
 function bestellSeite(zurueck) {
   const P2 = globalThis.Bedingungen, x = kPrem, en = enJetzt();
-  // Was bestellt wird, steht direkt über dem Knopf (§ 312j Abs. 2 BGB)
+  // Was bestellt wird, steht direkt über dem Knopf und rollt nicht weg (§ 312j Abs. 2 BGB). Ist der Bildschirm dafür zu niedrig, rollt der Knopf mit (rolltMit)
   oeffne(T`Bestellen`, '', `<div class="gr"><label class="lab" for="kaufmail">${T`E-Mail-Adresse`}</label><input id="kaufmail" class="card feld" type="email" name="kaufmail" autocomplete="email" autocapitalize="none" spellcheck="false" value="${E(W.email)}"><p class="cap">${T`Dorthin geht die Bestätigung. Danach bleibt nur ein Prüfwert, damit du auch mit der Adresse kündigen kannst.`} ${T`Dieses Gerät merkt sie sich, damit sie beim Kündigen schon dasteht.`}</p></div>
   <label class="haken"><input type="checkbox" name="kaufalter"${W.alter ? ' checked' : ''}><span>${T`Ich bin mindestens 18 Jahre alt.`}</span></label>
-  <details class="card kian"><summary>${T`Bedingungen und Widerrufsrecht`}</summary><div class="gr">${P2.text(x.anbieter, x.preise, en, ki()?.grenzen.alles).map(([t, y]) => `<div><b>${E(t)}</b><p class="cap zeilen">${E(y)}</p></div>`).join('')}</div></details>
-  <p class="cap">${T`Gezahlt wird bei Mollie, einem Zahlungsdienst aus den Niederlanden. Er erfährt deine Zahlungsdaten, aber nichts aus deinem Tagebuch.`}</p>
-  <div class="card infos"><b>Symptide Premium · ${E(P2.preis(W.plan, x.preise, en))}</b><span class="cap">${T`Frei erzählen, Empfehlungen und Mahlzeiten trennen ohne die Grenzen je Tag und Woche.`} ${T`Gegen Missbrauch gelten für alle höchstens ${ki()?.grenzen.alles} Anfragen am Tag.`} ${P2.kurz(W.plan, en)}</span><span class="cap">${T`Gesamtpreis, ohne Umsatzsteuer nach § 19 UStG.`} ${T`Du kannst 14 Tage lang widerrufen und bekommst alles zurück.`}</span></div>`,
-  `<button type="button" class="btn" data-kaufen${kaufGeht() ? '' : ' disabled'}>${T`Zahlungspflichtig bestellen`}</button>`, zurueck);
+  <label class="haken"><input type="checkbox" name="kaufland"${W.land ? ' checked' : ''}><span>${T`Ich wohne in Deutschland.`}</span></label>
+  <details class="card kian"><summary>${T`Bedingungen und Widerrufsrecht`}</summary><div class="gr">${P2.text(x.anbieter, x.preise, en, ki()?.grenzen || {}).map(([t, y]) => `<div><b>${E(t)}</b><p class="cap zeilen">${E(y)}</p></div>`).join('')}</div></details>
+  <p class="cap">${T`Gezahlt wird bei Mollie, einem Zahlungsdienst aus den Niederlanden. Er erfährt deine Zahlungsdaten, aber nichts aus deinem Tagebuch.`} ${P2.zahlen(en)}</p>`,
+  `<div class="bestellung"><b>Symptide Premium · ${E(P2.preis(W.plan, x.preise, en))}</b><span class="cap">${T`KI-Funktionen ohne die Grenzen je Tag und Woche.`} ${P2.kurz(W.plan, en)}</span><span class="cap">${T`Gesamtpreis, ohne Umsatzsteuer nach § 19 UStG.`} ${T`Du kannst 14 Tage lang widerrufen und bekommst alles zurück.`}</span></div><button type="button" class="btn" data-kaufen${kaufGeht() ? '' : ' disabled'}>${T`Zahlungspflichtig bestellen`}</button>`, zurueck);
+  rolltMit();
 }
+// Bleibt über der Zusammenfassung zu wenig Platz für die Felder, rollt die ganze Seite. Der Preis steht auch dann direkt vor dem Knopf
+function rolltMit() { blatt.classList.remove('rollt'); if (blatt.open && $('.bestellung')) blatt.classList.toggle('rollt', $('.binnen').clientHeight < 200); }
+addEventListener('resize', rolltMit);
 blatt.addEventListener('input', ev => {
   const { name, value, checked } = ev.target;
   if (name === 'gtage') { gTage = +value; return; }
   if (name === 'geschenk') { kGeschenk = true; return; }
-  if (name === 'plan') W = { email: '', alter: false, ...W, plan: value };
-  else if (name === 'kaufmail') W.email = value; else if (name === 'kaufalter') W.alter = checked; else return;
+  if (name === 'plan') W = { email: '', alter: false, land: false, ...W, plan: value };
+  else if (name === 'kaufmail') W.email = value; else if (name === 'kaufalter') W.alter = checked; else if (name === 'kaufland') W.land = checked; else return;
   const o = $('[data-kaufen]'); if (o) o.disabled = !kaufGeht();
 });
 async function bestelle() {
-  const email = W.email.trim(), { url } = await db.kaufe({ plan: W.plan, email, alter: W.alter, preis: kPrem.preise[W.plan], sprache: Sprachen.ist() });
+  const email = W.email.trim(), { url } = await db.kaufe({ plan: W.plan, email, alter: W.alter, land: W.land ? 'DE' : '', preis: kPrem.preise[W.plan], sprache: Sprachen.ist() });
   db.merkeKaufmail(email); Schloss.gleichWieder(); location.href = url;
 }
-const kaufFehler = e => ({ adresse: T`Das ist keine E-Mail-Adresse.`, preis: T`Der Preis hat sich geändert. Sieh ihn dir nochmal an.`, 'schon da': T`Du hast Premium schon.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Die Bestellung hat nicht geklappt. Es wurde nichts abgebucht.` : T`Keine Verbindung.`);
+const kaufFehler = e => ({ adresse: T`Das ist keine E-Mail-Adresse.`, preis: T`Der Preis hat sich geändert. Sieh ihn dir nochmal an.`, 'schon da': T`Du hast Premium schon.`, land: T`Premium gibt es zurzeit nur mit Wohnsitz in Deutschland.`, 'zu oft': T`Zu viele Versuche. Probier es später nochmal.` })[e.message] || (e.status ? T`Die Bestellung hat nicht geklappt. Es wurde nichts abgebucht.` : T`Keine Verbindung.`);
 // Zurück von Mollie: Ob bezahlt wurde, weiß nur der Server
 async function nachKauf(nr = kNr) {
   kNr = nr; await premiumBlatt('', () => db.pruefeKauf(nr));
@@ -1940,7 +1967,7 @@ function dimSeite(zurueck) {
   <div class="dimliste"><div class="card dimz fest">${dimPaar(D.vorn)}<span class="name">${dimName(D.vorn)}<span class="cap">${T`Immer vorn, mit allem auf der Linie`}</span></span></div>
   ${l.map(x => `<div class="card dimz ${x.an ? '' : 'aus'}" data-dz="${E(x.id)}"><button type="button" class="griffel" data-dimgriff aria-label="${T`${dimName(x)} verschieben, mit den Pfeiltasten hoch und runter`}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></button><button type="button" class="dimauf" data-dimauf="${E(x.id)}" aria-label="${T`${dimName(x)} bearbeiten`}">${dimPaar(x)}<span class="name">${dimName(x)}</span></button><button type="button" class="schalter" role="switch" data-diman="${E(x.id)}" aria-checked="${x.an}" aria-label="${dimName(x)}"></button></div>`).join('')}
   <button type="button" class="card dimz neue" data-dimauf="">${icon('plus')}<span class="name">${T`Eigene Seite`}</span></button></div>
-  ${D.dimGeaendert(meta('seiten')) ? `<button type="button" class="link" data-dimvor>${T`Vorschlag wiederherstellen`}</button>` : ''}`, '', zurueck);
+  <button type="button" class="link" data-dimvor${D.dimGeaendert(meta('seiten')) ? '' : ' hidden'}>${T`Vorschlag wiederherstellen`}</button>`, '', zurueck);
 }
 // Bearbeiten: oben, wie die Seite mit den letzten eigenen Einträgen aussieht, darunter die Wahl für links und rechts
 function dimForm() {
@@ -1952,7 +1979,8 @@ function dimForm() {
     `<button type="button" class="btn" data-dimok>${Q.id ? T`Speichern` : T`Hinzufügen`}</button>`, `<button type="button" class="rund zurueck" data-konto="seiten" aria-label="${T`Zurück`}">${icon('li')}</button>`);
   $('.binnen').scrollTop = rolle;
 }
-const setzeDim = dim => { db.ergaenze('meta/seiten', { dim }); if ($('#strahl')) zeitstrahl(); };
+// Eine neue Änderung nimmt ein altes „Rückgängig“ weg, sonst holte es den Stand davor über sie zurück
+const setzeDim = dim => { $('#toast').classList.remove('da'); db.ergaenze('meta/seiten', { dim }); if ($('#strahl')) zeitstrahl(); };
 // Die ganze Reihenfolge neu merken, damit sie auf jedem Gerät dieselbe ist
 const ordneDim = ids => setzeDim(Object.fromEntries(ids.map((id, nr) => [id, { nr }])));
 // Erst leeren, dann den alten Stand setzen, sonst blieben neue Felder stehen
@@ -1961,7 +1989,7 @@ function dimKlick(d, k) {
   if ('dimgriff' in d) return true;
   const alt = meta('seiten'), l = D.dim(alt);
   if ('dimauf' in d) { const x = l.find(x => x.id === d.dimauf); Q = x ? { id: x.id, l: x.l, r: x.r } : { id: '', l: 'essen', r: 'g' }; dimForm(); }
-  else if (d.diman) { const an = !l.find(x => x.id === d.diman)?.an; setzeDim({ [d.diman]: { an } }); k.setAttribute('aria-checked', an); k.closest('.dimz').classList.toggle('aus', !an); }
+  else if (d.diman) { const an = !l.find(x => x.id === d.diman)?.an; setzeDim({ [d.diman]: { an } }); k.setAttribute('aria-checked', an); k.closest('.dimz').classList.toggle('aus', !an); $('[data-dimvor]').hidden = false; }
   else if (d.dimw) { const [s, b] = d.dimw.split(' '), a = s === 'l' ? 'r' : 'l'; if (Q[a] === b) Q[a] = Q[s]; Q[s] = b; dimForm(); blatt.querySelector(`[data-dimw="${d.dimw}"]`)?.focus({ preventScroll: true }); } // dieselbe Wahl auf beiden Seiten tauscht
   else if ('dimok' in d) { const neu = !Q.id; setzeDim({ [Q.id || 'd' + neueId()]: { l: Q.l, r: Q.r, ...(neu && { an: true, nr: Math.max(-1, ...l.map(x => x.nr)) + 1 }) } }); kontoBlatt('seiten'); $('#titel').focus(); toast(neu ? T`Hinzugefügt` : T`Gespeichert`, T`Rückgängig`, () => dimZurueck(alt)); }
   else if ('dimweg' in d) { setzeDim({ [Q.id]: D.vorschlag().some(x => x.id === Q.id) ? { weg: true } : null }); kontoBlatt('seiten'); $('#titel').focus(); toast(T`Gelöscht`, T`Rückgängig`, () => dimZurueck(alt)); }
@@ -2011,6 +2039,7 @@ function syncSeite(app, block, zurueck) {
 }
 function kontoBlatt(seite = '', direkt = false) {
   B = null; if (seite !== 'auswahl' || kSeite !== seite) kNeu = ''; kSeite = seite; profil = true;
+  if (['', 'daten', 'lokal'].includes(seite)) ladeVertrag();
   const block = h => `<div class="card block">${h}</div>`, zurueck = `<button type="button" class="rund zurueck" data-konto aria-label="${T`Zurück`}">${icon('li')}</button>`, schliessen = `<button type="button" class="rund" data-zu aria-label="${T`Zurück`}">${icon('li')}</button>`;
   if (seite === 'mail') {
     oeffne(T`E-Mail verbinden`, '', `<p class="body">${T`Danach kannst du dich mit einem Code anmelden, den wir dir schicken. Gespeichert wird von der Adresse nur ein Prüfwert.`}</p><form class="gr"></form>`, '', zurueck.replace('data-konto', 'data-konto="zugang"'));
@@ -2024,7 +2053,7 @@ function kontoBlatt(seite = '', direkt = false) {
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
-  if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p>${db.ich().unslipSeit ? `<p class="body">${T`Die Verbindung zu Unslip wird dabei getrennt.`}</p>` : ''}<p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
+  if (seite === 'lokal') return oeffne(T`Nur auf diesem Gerät`, '', `${vertragWarnung()}${lokalText()}<p class="body">${T`Was auf dem Server liegt, holt Symptide zuerst hierher und löscht es dann dort. Dein Konto bleibt. Andere Geräte behalten, was sie schon haben, bekommen aber nichts Neues mehr.`}</p>${db.ich().unslipSeit ? `<p class="body">${T`Die Verbindung zu Unslip wird dabei getrennt.`}</p>` : ''}<p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`, `<button type="button" class="btn" data-lokalan>${T`Nur hier speichern`}</button>`, offen ? schliessen : zurueck);
   if (seite === 'anmelden') {
     oeffne(T`Anmelden`, '', `<p class="body">${T`Mit einem Konto kannst du deine Einträge über Geräte hinweg speichern. Beim Anmelden wird noch keiner übertragen, danach fragt Symptide dich erst.`}</p><p class="cap" id="kontenzu" hidden>${T`Neue Konten sind zurzeit noch nicht offen. Ohne Konto trägst du einfach weiter auf diesem Gerät ein.`}</p><form class="gr"></form>`, '', zurueck);
     Anmelden.anbieter().then(x => { const p = $('#kontenzu'); if (p) p.hidden = !x?.kontenZu; });
@@ -2056,7 +2085,7 @@ function kontoBlatt(seite = '', direkt = false) {
   <div class="priv"><h3 class="lab">${T`Datenschutz`}</h3>${rechtliches()}${db.lokal() ? `<p class="cap">${T`Deine Einträge liegen nur auf diesem Gerät, im Speicher deines Browsers. Lade sie ab und zu herunter, denn wiederherstellen kann sie niemand.`}</p>` : `<p class="cap">${T`Deine Einträge liegen in einer Datenbank in der EU und als Kopie auf diesem Gerät. Nur du kannst sie mit deiner Anmeldung abrufen.`}</p><p class="cap">${T`Mahlzeiten zerlegt eine KI von Mistral in Europa. Sie bekommt nur den Text der Mahlzeit. Mistral kann Texte für die KI bis zu 30 Tage aufbewahren, um Missbrauch zu erkennen.`}</p><p class="cap">${T`Beim freien Sprechen gehen Aufnahme und Text an Mistral, das beides bis zu 30 Tage aufbewahren kann. Das passiert nur, wenn du es einschaltest. Symptide speichert davon nur, was du bestätigst: die Einträge und als Notiz, was sich nicht eintragen lässt.`}</p><p class="cap">${T`Empfehlungen im Rückblick schreibt sie nur, wenn du sie dort einschaltest. In der Schwangerschaft sind sie aus, Woche und Termin bekommt sie nie.`}</p><p class="cap">${T`Mitteilungen zu Erinnerungen kommen nur, wenn du sie einschaltest. Der Anbieter deines Browsers stellt sie verschlüsselt zu.`}</p><p class="cap">${T`Gelöschtes ist sofort aus der Datenbank weg. In den Sicherungen von Cloudflare steht es noch höchstens 30 Tage.`}</p>`}</div>`, '', offen ? schliessen : zurueck);
   // Eine Kategorie ohne Zeilen fällt ganz weg, zum Beispiel Verbindungen ohne Unslip
   const kat = (titel, zeilen) => zeilen && `<section class="kat"><h3 class="lab">${titel}</h3>${block(zeilen)}</section>`, konto = !!db.ich().id, n = Erinnern.liste(meta('erinnern')).length, weg = Object.keys(meta('aus')).filter(versteckt).length, rolle = kRoll;
-  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${konto ? '' : block(ez('data-konto="anmelden"', T`Anmelden`, T`Um über Geräte hinweg zu speichern`, 're'))}${!ki() ? '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
+  oeffne(`${E(db.ich().name || T`Einstellungen`)}<span class="cap" id="kstand" role="status">${kStand()}</span>`, `<span class="ich" aria-hidden="true">${ichInnen()}</span>`, `${konto ? '' : block(ez('data-konto="anmelden"', T`Anmelden`, T`Um über Geräte hinweg zu speichern`, 're'))}${!ki() ? kVertrag ? block(ez('data-konto="premium"', 'Premium', kVertrag.plan === 'monat' && kVertrag.stand === 'aktiv' ? T`Abo läuft weiter, ohne KI` : T`Läuft bis ${premTag(kVertrag.bis)}`, 're')) : '' : block(ez('data-konto="premium"', 'Premium', { test: ki().bis ? T`Testphase bis ${premTag(ki().bis)}` : T`Testphase`, basis: T`KI ohne die Grenzen je Tag und Woche`, voll: T`Ist an` }[ki().stufe], 're'))}
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + schalter('data-schwanger-um', T`Schwangerschaft`, !!lauf()) + (lauf() ? ez('data-schwanger', T`Errechneter Termin`, wocheText(lauf()), 're') : ''))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
@@ -2279,7 +2308,7 @@ addEventListener('click', async ev => {
   else if ('gkopier' in d) navigator.clipboard.writeText(codeText(gCode)).then(() => toast(T`Kopiert`), () => toast(T`Bitte von Hand markieren`));
   else if ('gzurueck' in d) { erstFragen(T`Offene Codes zurückziehen?`, T`Sie lassen sich dann nicht mehr einlösen. Eingelöste gelten weiter.`, T`Zurückziehen`, () => versuch(k, async () => { await db.schenkeZurueck(); gCode = null; kontoBlatt('geschenke'); toast(T`Offene Codes gelten nicht mehr`); }, T`Das hat nicht geklappt.`)); }
   else if ('nachsehen' in d) { k.disabled = true; await nachKauf(); }
-  else if ('bestellen' in d) { W = { email: '', alter: false, ...W, plan: blatt.querySelector('[name=plan]:checked').value }; kontoBlatt('bestellen'); $('#titel').focus(); }
+  else if ('bestellen' in d) { W = { email: '', alter: false, land: false, ...W, plan: blatt.querySelector('[name=plan]:checked').value }; kontoBlatt('bestellen'); $('#titel').focus(); }
   else if ('kaufen' in d) { k.disabled = true; try { await bestelle(); } catch (e) { toast(kaufFehler(e)); if (['preis', 'schon da'].includes(e.message)) premiumBlatt(); else k.disabled = false; } }
   else if ('konto' in d) { gCode = null; kontoBlatt(d.konto); if (d.konto === 'zugang') ladeWege(); $('#titel').focus(); }
   else if ('passkey' in d) versuch(k, async () => { if (!db.ich().name) await db.sync(); const neu = await db.passkey().catch(e => { if (!e.ids) throw e; }); Anmelden.merkePasskey?.(); toast(neu ? T`Passkey eingerichtet` : T`Dieses Gerät hat schon einen Passkey`); }, T`Nicht eingerichtet. Deine anderen Wege gehen weiterhin.`);
@@ -2295,7 +2324,7 @@ addEventListener('click', async ev => {
   else if ('andere' in d) erstFragen(T`Andere Geräte abmelden?`, T`Du musst dich dort neu anmelden. Auch alle Passkeys werden entfernt.`, T`Andere Geräte abmelden`, () => versuch(k, async () => { await db.andereAbmelden(); toast(T`Andere Geräte sind abgemeldet`); }, T`Das hat nicht geklappt.`));
   else if ('sichern' in d) versuch(k, async () => { const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(await db.sicherung(), null, 1)); a.download = `symptide-${heute()}.json`; a.click(); }, T`Das hat nicht geklappt.`);
   else if ('alles' in d) erstFragen(T`Alle Einträge löschen?`, db.ich().id ? T`Alle Einträge gehen, hier und auf dem Server. Das lässt sich nicht zurückholen.` : T`Alle Einträge auf diesem Gerät gehen. Das lässt sich nicht zurückholen.`, T`Alle Einträge löschen`, () => versuch(k, async () => { const da = await db.allesLoeschen(); vergissMuster(); if (da) { zu(); await los(); } else tuer(); toast(T`Alles gelöscht`); }, T`Das hat nicht geklappt.`), true);
-  else if ('kontoweg' in d) erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); vergissMuster(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true);
+  else if ('kontoweg' in d) ladeVertrag(true).then(() => { erstFragen(T`Konto löschen?`, `${kontoWeg()}. ${T`Das lässt sich nicht zurückholen.`}`, T`Konto löschen`, () => versuch(k, async () => { await db.kontoLoeschen(); vergissMuster(); tuer(); toast(T`Dein Konto ist gelöscht`); }, T`Das hat nicht geklappt.`), true); });
   else if ('einwilligen' in d) versuch(k, async () => {
     // Lokal kann die Anmeldung inzwischen abgelaufen sein
     try { await db.einwilligen(FASSUNG); } catch (e) { if (!db.lokal() || e.status !== 401) { S.halb = db.lokal(); throw e; } S.will = false; male(); kontoBlatt('anmelden'); return $('#titel').focus(); }
@@ -2307,7 +2336,8 @@ addEventListener('click', async ev => {
   else if ('ohnekonto' in d) ohneKonto();
   else if ('zurtuer' in d) los();
   else if ('lokalstart' in d) versuch(k, async () => { db.ohneKonto(); await los(); if (S.sprache) { db.ergaenze('meta/sprache', { wert: S.sprache }); S.sprache = null; } }, T`Das hat nicht geklappt.`);
-  else if ('lokalan' in d) versuch(k, async () => { await db.nurLokal(); S.wahl = null; zu(); app.innerHTML = ''; male(); toast(T`Deine Einträge liegen nur noch auf diesem Gerät`); }, T`Das hat nicht geklappt. Deine Einträge sind noch da.`);
+  // Wusste die Seite noch nichts vom Vertrag, zeigt sie erst die Warnung, der zweite Tipp gilt dann
+  else if ('lokalan' in d) versuch(k, async () => { const vorher = kVertrag || kUnklar; await ladeVertrag(true); if ((kVertrag || kUnklar) && !vorher) return; await db.nurLokal(); S.wahl = null; zu(); app.innerHTML = ''; male(); toast(T`Deine Einträge liegen nur noch auf diesem Gerät`); }, T`Das hat nicht geklappt. Deine Einträge sind noch da.`);
   // Ausschalten führt über die Erklärung, was mit den Einträgen passiert. Einschalten über die Einwilligung. Den Schalter gibt es nur mit Konto
   else if ('abgleich' in d) { if (!db.lokal()) { kontoBlatt('lokal'); $('#titel').focus(); } else { S.will = true; zu(); male(); } }
   else if ('raus' in d) {
@@ -2316,7 +2346,7 @@ addEventListener('click', async ev => {
     nachfrage.close();
     if (db.offen()) await db.sync();
     if (db.offen()) return toast(T`Es gibt Einträge, die noch auf Netz warten.`);
-    versuch(k, async () => { await db.abmelden(); vergissMuster(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
+    versuch(k, async () => { await db.abmelden(); vergissMuster(); vertragWeg(); if (!db.lokal()) return tuer(); zu(); male(); toast(T`Abgemeldet. Deine Einträge bleiben auf diesem Gerät.`); }, T`Das hat nicht geklappt.`);
   }
 });
 addEventListener('submit', ev => ev.preventDefault());
