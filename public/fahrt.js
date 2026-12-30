@@ -38,10 +38,10 @@ globalThis.Fahrt = (() => {
       gruppen('u').forEach((es, j, g) => lichter.push(licht(es, 'u', j, (j - (g.length - 1) / 2) * .07)));
       tage.push({ t, s, nr: tage.length, pause, l, r, marke: marken[t] || '', lichter, mond: nach.o.at(-1) || null, sterne: [], gipfel: .1 * r + .05 * r * r + Math.max(0, ...lichter.map(x => x.hoch)) });
       // Der Platz hängt am Datum, nicht an der Zählung: Ein neuer Tag verschiebt die alten Sterne nicht
-      const tag = tage.at(-1), z = Z.datum(t).getTime() / 864e5;
+      const tag = tage.at(-1), z = Date.parse(t) / 864e5; // in UTC, so stehen die Sterne in jeder Zeitzone gleich
       // Zwei Sterne eines Tages halten Abstand, sonst sähen sie aus wie einer. Bei sehr vielen Notizen gewinnt der weiteste Platz
       l.filter(e => e.note).forEach((e, i) => {
-        let x = 0, frei = -1; for (let k = 0; k < 12 && frei < .14; k++) { const n = sternX(z, i + k * 31), f = Math.min(9, ...tag.sterne.map(s => Math.abs(s.x - n))); if (f > frei) { frei = f; x = n; } }
+        let x = 0, frei = -1; for (let k = 0; k < 40 && frei < .14; k++) { const n = sternX(z, i + k * 31), f = Math.min(9, ...tag.sterne.map(s => Math.abs(s.x - n))); if (f > frei) { frei = f; x = n; } }
         tag.sterne.push({ e, es: [e], tag, stern: true, x, y: .14 * streu(z * 7.7 + i * 2.3) });
       });
       vor = t;

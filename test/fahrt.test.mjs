@@ -93,8 +93,8 @@ test('Notizen stehen als Sterne über ihrem Tag, auch die an anderen Einträgen,
   assert.deepEqual(spaeter.sterne.map(s => [s.x, s.y]), t.sterne.map(s => [s.x, s.y]));
 });
 test('Mehrere Notizen an einem Tag sind einzeln zu sehen und zu treffen', () => {
-  for (let d = 1; d < 29; d++) {
-    const tag = '2026-04-' + String(d).padStart(2, '0'), n = [9, 12, 13, 20].map(h => ({ id: 'n' + h, t: um(tag, String(h).padStart(2, '0') + ':00'), kind: 'notiz', note: 'Test' })), x = Fahrt.baue(n).tage[0].sterne.map(s => s.x).sort((a, b) => a - b);
+  for (let d = 0; d < 365; d++) {
+    const tag = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10), n = [9, 12, 13, 20].map(h => ({ id: 'n' + h, t: um(tag, String(h).padStart(2, '0') + ':00'), kind: 'notiz', note: 'Test' })), x = Fahrt.baue(n).tage[0].sterne.map(s => s.x).sort((a, b) => a - b);
     for (let i = 1; i < x.length; i++) assert.ok(x[i] - x[i - 1] >= .1, tag);
   }
   const stern = (id, x) => ({ d: { id, stern: true }, x, y: 100, b: 32, h: 44 }), l = [stern('a', 100), stern('b', 110)];
