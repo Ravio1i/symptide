@@ -376,11 +376,13 @@ function pruefeFrei(antwort, text, P, mitAktiv, roh) {
   // Der geglättete Text hat keine Satzzeichen mehr, darum am Wort davor im Original nachsehen, was dort steht
   const original = [...String(text).toLowerCase().matchAll(/[\p{L}\p{N}:]+/gu)], zeichenVor = pos => { const n = da.slice(0, pos).split(' ').filter(Boolean).length, a = original[n - 1], b = original[n]; return a && b ? String(text).slice(a.index + a[0].length, b.index) : ''; }, neuerSatz = pos => /[.!?;\n]/.test(zeichenVor(pos));
   uhrenDa.forEach((u, i) => {
-    const frei = l.filter(x => x.kind === 'aktiv' && !anAktiv.has(x)), drin = frei.find(x => x.pos > u.pos && x.pos < u.ende), ende = drin ? drin.pos : u.ende;
+    const frei = l.filter(x => x.kind === 'aktiv' && !anAktiv.has(x)), drin = frei.find(x => x.pos > u.pos && x.pos < u.ende), 
+      // Die Zahl in "um 9 Uhr, 30 Minuten später" gehört nicht zur Uhrzeit
+      zuviel = / (?:minuten?|min|stunden?|std|h|minutes?|mins?|hours?|hrs?) /.exec(da.slice(u.ende, u.ende + 9))?.index === 0 && da.slice(u.pos, u.ende).match(/(?<=\d.*) \d+$/)?.[0].length || 0, ende = drin ? drin.pos : u.ende - zuviel;
     // "Yoga. Um 9 Uhr auf dem Klo": Die Uhrzeit nach der Aktivität gehört dem, was danach kommt
     const weiter = u.worte && (neuerSatz(u.pos) || !neuerSatz(ende) && l.some(s => ['stuhl', 'sex'].includes(s.kind) && !s.wann && s.pos >= ende && s.pos < ende + 30 && !/ (?:und|dann|danach|and|then|afterwards) /.test(da.slice(ende, s.pos + 1))));
     // Steht ein anderer Eintrag zwischen Uhrzeit und Aktivität, gehört sie ihm, auch wenn er seine Zeit schon hat
-    const nachher = drin || frei.find(x => x.pos >= ende && x.pos < ende + 30 && !(uhrenDa[i + 1]?.pos < x.pos) && P.versatz(da.slice(ende, x.pos)) === null && !l.some(s => s.kind !== 'aktiv' && s.pos >= ende && s.pos < x.pos));
+    const nachher = drin || frei.find(x => x.pos >= ende && x.pos < ende + 30 && !(uhrenDa[i + 1]?.pos < x.pos) && P.versatz(da.slice(ende, x.pos)) === null && !P.gegessen.test(da.slice(ende, x.pos + 1)) && !l.some(s => s.kind !== 'aktiv' && s.pos >= ende && s.pos < x.pos));
     const vorher = weiter ? null : frei.find(x => x.ende <= u.pos && !da.slice(x.ende, u.pos).replace(x.wann && glatt(x.wann).trim() || ' ', '').trim());
     // "Yoga, um 9 Uhr 10 min Gym" meint Gym, "Yoga um 9 Uhr und 10 min Gym" meint Yoga
     const x = nachher && /[,.!?;\n]/.test(zeichenVor(u.pos)) ? nachher : vorher || nachher;
@@ -389,7 +391,7 @@ function pruefeFrei(antwort, text, P, mitAktiv, roh) {
     anAktiv.add(x); u.fertig = true; x.wann = x.wann ? x.wann + ' ' + uhr : mitTag(uhr, da);
   });
   for (const u of uhrenDa) {
-    if (u.fertig) continue;
+    if (u.fertig) { if (P.gegessen.test(` ${u.worte} `) && !P.nichtUhr.test(` ${u.worte} `) && !l.some(x => x.kind === 'essen')) l.push({ kind: 'essen', teile: [], pos: u.ende, ende: u.ende }); continue; }
     if (!u.worte || uhren.some(x => x.includes(` ${P.uhrKern(u.wann)} `)) || P.nichtUhr.test(` ${u.worte} `)) continue;
     const nah = l.find(x => ['stuhl', 'sex'].includes(x.kind) && !x.wann && x.pos >= u.ende && x.pos < u.ende + 30);
     if (nah) { nah.wann = mitTag(u.wann, da); continue; }
@@ -398,7 +400,7 @@ function pruefeFrei(antwort, text, P, mitAktiv, roh) {
   // Gegessen, ohne zu sagen was, übersieht das Modell gern. Die App fragt dann, was es war
   if (!l.some(x => x.kind === 'essen') && P.ohneNamen(da)) l.push({ kind: 'essen', teile: [] });
   // Eine Mahlzeit ist genannt, aber nichts kam heraus: nachfragen statt so zu tun, als stünde nichts da
-  const mahl = !l.length && !P.nichtUhr.test(da) && P.mahlzeit.find(m => woerter.some(w => aehnlich(m, w)));
+  const mahl = !l.some(x => x.kind !== 'aktiv') && !P.nichtUhr.test(da) && P.mahlzeit.find(m => woerter.some(w => aehnlich(m, w)));
   if (mahl) l.push({ kind: 'essen', teile: [], wann: mahl });
   // Nur Zahlen, nie der Inhalt: zeigt, ob das Modell nichts fand oder die Prüfung alles verwarf
   if (!l.length) console.log('Erzählen ohne Ergebnis, Zeilen vom Modell:', String(antwort || '').split('\n').filter(z => z.includes('|')).length);
