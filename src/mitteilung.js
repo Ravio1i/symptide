@@ -96,7 +96,8 @@ export async function teste(db, nutzer, endpoint, hol = fetch) {
   return st >= 200 && st < 300;
 }
 
-// Läuft jede Minute. Geschrieben wird nur, wenn wirklich etwas hinausgeht
+// Läuft jede Minute. Geschrieben wird nur, wenn wirklich etwas hinausgeht. Die Fassung der Einwilligung zählt hier absichtlich nicht: Nach einem neuen Text
+// laufen Erinnerungen weiter, sonst fiele eine an ein Medikament still aus (Issue 141). Ein Widerruf löscht die Geräte aus push
 export async function erinnere(env, jetzt = Date.now(), hol = fetch) {
   const db = env.DB;
   const { results } = await db.prepare(`SELECT p.*, e.data erinnern, json_extract(m.data,'$.wert') sprache FROM push p
