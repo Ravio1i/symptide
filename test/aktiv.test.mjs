@@ -54,6 +54,11 @@ test('Freitext: Die KI bekommt für Aktivitäten nichts Neues, und eine ältere 
     for (const [t, aktiv, stuhl] of [['30 min Yoga. Um 9 Uhr auf dem Klo.', undefined, 'um 9 uhr'], ['30 min Yoga, um 9 Uhr war ich auf dem Klo', undefined, 'um 9 uhr'], ['30 min Yoga um 9 Uhr. Auf dem Klo.', 'um 9 uhr', undefined], ['30 min Yoga um 9 Uhr und dann auf dem Klo', 'um 9 uhr', 'um 9 uhr']]) {
       const r = (await ruf('POST /frei', { text: t, aktiv: true }, s)).eintraege; assert.deepEqual(['aktiv', 'stuhl'].map(k => r.find(x => x.kind === k).wann), [aktiv, stuhl], t);
     }
+    for (const [t, soll] of Object.entries({ '30 min Yoga, um 9 Uhr 10 min Gym': [[30, undefined], [10, 'um 9 uhr']], '30 min Yoga um 9 Uhr und 10 min Gym': [[30, 'um 9 uhr'], [10, undefined]], '30 min Yoga um 9 Uhr, 10 min Gym um 10 Uhr': [[30, 'um 9 uhr'], [10, 'um 10 uhr']], 'Yoga, um 9 Uhr': [[undefined, 'um 9 uhr']] })) {
+      assert.deepEqual((await ruf('POST /frei', { text: t, aktiv: true }, s)).eintraege.map(x => [x.min, x.wann]), soll, t);
+    }
+    antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const drei = (await ruf('POST /frei', { text: 'um 9 Uhr Kopfschmerzen und 30 min Yoga um 10 Uhr', aktiv: true }, s)).eintraege;
+    assert.equal(drei.find(x => x.kind === 'aktiv').wann, 'um 10 uhr'); antwort = '-';
     assert.equal((await ruf('POST /frei', { text: 'Gym 1h, Yoga 30 min', aktiv: true }, s)).rest, '');
     antwort = 'Körper | Kopfschmerzen | - | um 9 Uhr | Kopfschmerzen'; const zwei = await ruf('POST /frei', { text: 'um 9 Uhr Yoga und Kopfschmerzen', aktiv: true }, s);
     assert.deepEqual(zwei.eintraege.map(x => [x.kind, x.wann.toLowerCase()]), [['aktiv', 'um 9 uhr'], ['symptom', 'um 9 uhr']]);
