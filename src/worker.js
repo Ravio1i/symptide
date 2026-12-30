@@ -611,8 +611,9 @@ async function api(req, env) {
     case 'GET /push': return json({ k: (await Mitteilung.schluessel(db)).offen });
     case 'POST /push':
       if (!Mitteilung.gueltig(body)) return json({ fehler: 'daten' }, 400);
-      await db.prepare('INSERT INTO push VALUES(?1,?2,?3,?4,?5,?6,?7,?8) ON CONFLICT(endpoint) DO UPDATE SET nutzer=?2, sitzung=?3, p256dh=?4, auth=?5, zone=?6, offen=?7').bind(body.endpoint, ich, await hash(keks(req)), body.p256dh, body.auth, body.zone, body.offen === true ? 1 : 0, Date.now()).run();
-      return json({ ok: true });
+      // Die Einwilligung im selben Schritt nochmal prüfen: Kommt der Widerruf dazwischen, bliebe sonst ein Gerät stehen und bekäme weiter Erinnerungen
+      const neu = await db.prepare('INSERT INTO push SELECT ?1,?2,?3,?4,?5,?6,?7,?8 WHERE EXISTS(SELECT 1 FROM einwilligungen WHERE nutzer=?2) ON CONFLICT(endpoint) DO UPDATE SET nutzer=?2, sitzung=?3, p256dh=?4, auth=?5, zone=?6, offen=?7').bind(body.endpoint, ich, await hash(keks(req)), body.p256dh, body.auth, body.zone, body.offen === true ? 1 : 0, Date.now()).run();
+      return neu.meta.changes ? json({ ok: true }) : json({ fehler: 'einwilligung' }, 403);
     case 'POST /push/test':
       if (env.BREMSE && !(await env.BREMSE.limit({ key: 'push-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
       return json({ ok: await Mitteilung.teste(db, ich, String(body.endpoint)) });
