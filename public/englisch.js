@@ -54,6 +54,16 @@ globalThis.ENGLISCH = {
     'Nichts eingetragen. Nachtragen?': 'Nothing logged. Add something?', 'Periode beginnt': 'Period starts', 'Periode endet': 'Period ends',
     'Wie geht es dir gerade?': 'How are you right now?', 'Tippe auf das Plus. Was du einträgst, reiht sich hier auf.': 'Tap the plus. Whatever you log lines up here.', 'Eintrag hinzufügen': 'Add entry', 'Frei sprechen und ausfüllen lassen': 'Speak freely and have it filled in',
     'Schwangerschaft': 'Pregnancy', 'Zyklus': 'Cycle',
+    // Suche und Sternenhimmel
+    'Suche': 'Search', 'Wann war was?': 'What happened when?', 'Einträge durchsuchen': 'Search your entries', 'Zuletzt eingetragen': 'Logged recently', 'Oder frag einfach': 'Or just ask', '{0} im {1}': '{0} in {1}', 'im {0}': 'in {0}',
+    'Vor {0} Tagen': '{0} days ago', 'Vor {0} Wochen': '{0} weeks ago', 'Vor {0} Monaten': '{0} months ago', 'vorgestern': 'the day before yesterday', 'diese Woche': 'this week', 'letzte Woche': 'last week', '{0} Tage dazwischen': '{0} days in between',
+    'Alle': 'All', 'Auswahl': 'Selection', 'Alle ansehen': 'See all', 'Alle Einträge': 'All entries', 'In Notizen': 'In notes', '{0}, zuletzt': '{0}, last time', 'An {0} von 30 Tagen. Je höher, desto öfter.': 'On {0} of 30 days. The higher, the more often.', 'Zuletzt am {0}.': 'Last on {0}.',
+    'Zu „{0}“ gibt es keinen Eintrag.': 'There is no entry for “{0}”.', 'Kein Eintrag {0}': 'No entry {0}', 'einem Tag': 'one day', 'An {0} beides': 'Both on {0}', 'An {0} alles zusammen': 'All together on {0}', 'Das kam bisher nie am selben Tag vor.': 'These never happened on the same day so far.',
+    'In der Timeline zeigen': 'Show in the timeline', 'Treffer': 'Results', 'Zurück zur Suche': 'Back to the search', 'Älterer Treffer': 'Older result', 'Neuerer Treffer': 'Newer result', 'Suche beenden': 'End search',
+    'Sternenhimmel': 'Star sky', 'Was oft zusammen vorkommt': 'What often comes together', 'Was oft dazu kommt': 'What often comes with it', 'Rund um {0}': 'Around {0}', 'Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.': 'A line means: often on the same day. It does not have to be the cause.', 'Je näher ein Stern, desto öfter am selben Tag.': 'The closer a star, the more often on the same day.',
+    'Weitere Sternbilder': 'More constellations', 'Zurück zu den häufigsten': 'Back to the most frequent', 'An {0} eingetragen': 'Logged on {0}', 'Tippe auf einen Stern für mehr.': 'Tap a star for more.', '{0}, an {1} von {2} Tagen mit {3}': '{0}, on {1} of {2} days with {3}',
+    'meist vorher': 'mostly before', 'meist danach': 'mostly after', 'ohne feste Reihenfolge': 'in no fixed order', 'meist vorher, {0} vor {1}': 'mostly before, {0} before {1}', 'meist danach, {0} nach {1}': 'mostly after, {0} after {1}', 
+    'etwa eine halbe Stunde': 'about half an hour', 'etwa eine Stunde': 'about an hour', 'etwa {0} Stunden': 'about {0} hours', 'Tage ansehen': 'See the days', 'In die Mitte': 'Move to the centre',
     // Drift
     'Drift': 'Drift', 'Drift: durch deine Vergangenheit fahren': 'Drift: travel through your past', 'Drift verlassen': 'Leave drift', 'Treiben lassen': 'Let it drift', 'Anhalten': 'Pause',
     'Ruhige Tage sind flache Wellen, heftige türmen sich auf.': 'Calm days are flat waves, rough ones tower up.', 'Hier beginnt, was du eingetragen hast.': 'This is where your entries begin.',

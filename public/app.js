@@ -28,6 +28,7 @@ const I = {
   mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
   fahrt: '<path d="M4.500 21L10 5M19.500 21L14 5M12 21v-3.500M12 13.500v-2.500M12 7.500V6"/>',
   erledigt: '<circle cx="12" cy="12" r="8.5"/><path d="M8.300 12.300l2.500 2.500 4.900-5.200"/>',
+  lupe: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500"/>',
   tropfen: '<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10.200a5.500 5.500 0 0 1-11 0c0-3 2-5.900 5.500-10.200z"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -411,7 +412,7 @@ function ausMitteilung() {
   if (!S.push || !S.da || Schloss.zu() || !db.lokal() && db.ich().einwilligung === false) return;
   // Ein Haken aus der Mitteilung wartet, bis das offene Blatt zu ist. Der bloße Wunsch, die Karten zu sehen, verfällt
   const haken = typeof S.push === 'object' ? S.push : null; if (blatt.open || rede || Fahrt.offen()) { if (!haken) S.push = false; return; }
-  S.push = false;
+  S.push = false; sucheEnde();
   if (S.tab !== 'zeit') { S.tab = 'zeit'; app.innerHTML = ''; male(); }
   // „Erledigt“ aus der Mitteilung hakt nur genau die Erinnerung ab, zu der die Mitteilung kam: dieselbe Kennung,
   // Uhrzeit und derselbe Tag. Passt es nicht mehr, etwa weil inzwischen die nächste Uhrzeit dran ist, stehen die Karten da
@@ -434,13 +435,13 @@ function zeitstrahl() {
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${tagesTipp()}${spruchZeile()}${(l => l.length ? Krank.flutJetzt(Math.max(...l)) : '')(Krank.laeuft(krankAlle(), heute()).map(s => Krank.hoch(krankAlle()[s.id], s.von, heute()).at(-1)))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
-    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
+    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" id="lupein" data-lupe>${icon('lupe')}${T`Suche`}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
     schaetze(f.hoehen); const s = $('#strahl'); s.scrollTop = s.scrollHeight;
     s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(true); }); }, { passive: true });
     drehZug(s);
   }
   zeigeVoll();
-  $('#fahrtein').hidden = !l.length;
+  $('#fahrtein').hidden = $('#lupein').hidden = !l.length;
   drehKopf();
   // Die wahren Höhen einer neuen Seite kommen erst beim Zeichnen dazu. Wer unten bei Jetzt stand, bleibt darum noch ein paar Bilder lang dort,
   // außer ein Sprung zu einem Tag (halte) kommt dazwischen
@@ -569,6 +570,242 @@ function drift() {
     zu: (t, von) => { app.inert = false; metaFest = null; if (t !== von && S.da && S.tab === 'zeit') springe(t); else { himmelJetzt = ''; male(); } $('#fahrtein')?.focus({ preventScroll: true }); if (S.push) setTimeout(ausMitteilung); },
   });
 }
+
+/* ---------- Suche und Sternenhimmel ---------- */
+// Gerechnet wird in suche.js, muster.js und sterne.js, alles auf dem Gerät. ort sagt, wo man gerade ist: Suche ('suche'), Treffer in der Timeline ('treffer'),
+// Sternenhimmel ('himmel') oder rund um einen Stern ('um'). weg merkt sich die Schritte davor, Zurück geht immer genau einen
+let ort = null, weg = [], sFeld = null, sLeiste = null;
+const MEHR = 20, TREFFER_LUECKE = 10; // Einträge auf einmal, Tage ohne Treffer bis zur Schlange
+const sucheAuf = () => !!sFeld; // liegt sie über der App? Bei den Treffern in der Timeline nicht
+// Was man an einem Eintrag suchen kann: Namen in beiden Sprachen, Dosis, Notiz. Eine Mahlzeit zählt mit ihren Teilen
+const sDinge = e => e.kind === 'essen' ? essen(e).map(n => ({ roh: n, name: n })) : ['symptom', 'med', 'aktiv', 'unslip', 'krank'].includes(e.kind) ? [{ roh: e.name, name: nenne(e.name) }] : [{ roh: 'art-' + e.kind + (e.level || ''), name: e.kind === 'periode' ? T`Periode` : wort(e) }];
+const sText = e => e.kind === 'periode' ? `Periode ${T`Periode`}` : [e.name, e.kind === 'krank' ? nenne(e.name) : wort(e), e.art && T(e.art), e.dose, e.note].filter(Boolean).join(' ');
+let sVorrat = null, sStand = [];
+// Der Beginn einer Periode und einer Krankheit steht nicht im Log, zählt hier aber wie ein Eintrag. Er hat keine Uhrzeit
+function vorrat() {
+  if (gleich(sStand, musterKey())) return sVorrat;
+  const am = (id, kind, name, t) => ({ id, kind, name, t: new Date(Z.datum(t).setHours(0, 0, 0, 0)).toISOString() });
+  const l = [...log().filter(e => e.kind !== 'erledigt'), ...(mitZyklus() ? Z.starts(perioden()).filter(t => t <= heute()).map(t => am('beginn-' + t, 'periode', 'Periode', t)) : []), ...Krank.zeiten(krankAlle()).filter(x => x.id !== 'unslip' && x.von <= heute()).map(x => am(`krank-${x.id}-${x.von}`, 'krank', x.name, x.von))];
+  sVorrat = Suche.vorrat(l.sort((a, b) => a.t < b.t ? -1 : 1), { text: sText, dinge: sDinge }); sStand = musterKey(); return sVorrat;
+}
+let nStand = [], nDa = null;
+const netz = () => { const k = musterKey(); if (!gleich(nStand, k)) { nDa = Muster.amTag(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); nStand = k; } return nDa; };
+const nStern = key => netz().sterne.find(s => s.key === key);
+const tageN = n => n === 1 ? T`1 Tag` : T`${n} Tage`, langDatum = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), ohneZeit = e => ['periode', 'krank'].includes(e.kind);
+
+function zeig(o, merke = true) {
+  if (merke && ort) weg.push({ ...ort, roll: $('#serg')?.scrollTop });
+  ort = o; const drueber = !!o && o.v !== 'treffer';
+  if (o) sucheRein(); else { weg = []; sucheRaus(); }
+  if (!o || o.v !== 'treffer') { sLeiste?.remove(); sLeiste = null; }
+  document.body.classList.toggle('mitleiste', o?.v === 'treffer'); document.body.classList.toggle('such', drueber);
+  if (!['himmel', 'um'].includes(o?.v)) { cancelAnimationFrame(hBild); H = null; document.body.classList.remove('mitmeer'); }
+  if (drueber !== sucheAuf()) app.inert = drueber;
+  if (!drueber) { sFeld?.remove(); sFeld = null; if (o) zumTreffer(); return; }
+  sFeld ||= document.body.appendChild(Object.assign(document.createElement('section'), { className: 'ueber' }));
+  if (o.v === 'suche') sucheBlatt(); else himmelBild();
+  if (o.roll && $('#serg')) $('#serg').scrollTop = o.roll;
+}
+function sucheAn() {
+  if (rede) redeFertig(); S.wahl = null; merkeDim(); weg = []; zeig({ v: 'suche', q: '', fokus: true }, false);
+}
+function sucheEnde(fokus) { if (!ort) return; zeig(null, false); if (fokus) $('#lupein')?.focus({ preventScroll: true }); }
+function sucheZurueck() {
+  if (ort.wahl) { const w = ort.wahl; ort.wahl = null; hWahl(); return H?.st.get(w)?.el.focus({ preventScroll: true }); }
+  const o = weg.pop(); if (o) zeig({ ...o, fokus: false }, false); else sucheEnde(true);
+}
+// Kommt etwas von einem anderen Gerät dazu, zieht nach, was gerade offen ist
+function sucheFrisch() {
+  if (!ort || gleich(ort.stand || [], musterKey())) return;
+  if (ort.v === 'treffer') { const da = new Set(vorrat().l.map(x => x.e.id)), jetzt = ort.liste[ort.nr]; ort.liste = ort.liste.filter(id => da.has(id)); ort.stand = musterKey(); if (!ort.liste.length) return sucheEnde(); const nr = ort.liste.indexOf(jetzt); if (nr >= 0) { ort.nr = nr; return leisteText(); } ort.nr = Math.min(ort.nr, ort.liste.length - 1); return zumTreffer(); }
+  if (ort.v === 'suche') return zeigeSuche();
+  himmelBild();
+}
+
+const zurueckKnopf = () => `<button type="button" class="rund zurueck" data-sweg aria-label="${T`Zurück`}">${icon('li')}</button>`;
+function sucheBlatt() {
+  sFeld.setAttribute('aria-label', T`Suche`); sFeld.classList.remove('rundum', 'gewaehlt');
+  sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<input id="sfrage" type="search" class="card feld" placeholder="${T`Wann war was?`}" aria-label="${T`Einträge durchsuchen`}" autocomplete="off" enterkeyhint="search" maxlength="80" value="${E(ort.q)}"></div><p class="vh" id="sstatus" role="status"></p><div class="binnen" id="serg"></div>`;
+  zeigeSuche(); if (ort.fokus) $('#sfrage').focus(); else $('.skopf .zurueck').focus({ preventScroll: true });
+}
+const vorTagen = t => { const n = Z.abstand(t, heute()); return n < 0 ? kurz(Z.datum(t)) : n === 0 ? T`Heute` : n === 1 ? T`Gestern` : n < 14 ? T`Vor ${n} Tagen` : n < 60 ? T`Vor ${Math.round(n / 7)} Wochen` : T`Vor ${Math.round(n / 30.4)} Monaten`; };
+const sWann = e => langDatum(new Date(e.t)) + (ohneZeit(e) ? '' : ', ' + uhr(new Date(e.t)));
+// Wie es im Satz heißt: „Kein Eintrag gestern“, „11 Einträge im Dezember“
+const wieWort = f => ({ heute: T`heute`, gestern: T`gestern`, vorgestern: T`vorgestern`, woche: T`diese Woche`, 'woche-1': T`letzte Woche` })[f.wie] || T`im ${(f.von.slice(0, 4) === heute().slice(0, 4) ? monat : monatJahr)(Z.datum(f.von))}`;
+// Ein halbes Jahr als eine Welle, der letzte Treffer leuchtet auf dem Kamm
+function jahrWelle(l) {
+  const N = 26, HOCH = 44, { werte, letzte } = Suche.welle(l.map(e => Z.tag(e.t)), heute()), ab = Z.plus(heute(), 1 - 7 * N), stufe_ = Z.datum(ab); let mon = '';
+  for (let i = 1; i < 8; i++) { const x = new Date(stufe_.getFullYear(), stufe_.getMonth() + i, 1, 12), p = Z.abstand(ab, Z.tag(x)) / (7 * N) * 100; if (p < 93) mon += `<span data-stil="left:${p.toFixed(1)}%">${monatK(x).replace('.', '').slice(0, 3)}</span>`; }
+  return `<div aria-hidden="true"><div class="sw">${Wellen.folge(werte, werte.map(() => launeFarbe(0)), { vor: werte[0], nach: werte.at(-1), id: 'sw', h: HOCH })}${letzte < 0 ? '' : `<svg class="sst" viewBox="-12 -12 24 24" data-stil="left:${((letzte + .5) / N * 100).toFixed(1)}%;top:${Wellen.hub(werte[letzte], HOCH)}px"><circle r="11" fill="url(#sglut)"/><path d="${Sterne.spitz(8)}"/></svg>`}</div><div class="smon cap">${mon}</div></div>`;
+}
+// Der Schein um einen Stern, für alle derselbe Verlauf
+document.body.insertAdjacentHTML('beforeend', '<svg class="vh" aria-hidden="true"><defs><radialGradient id="sglut"><stop offset="0" stop-color="var(--stern)" stop-opacity=".75"/><stop offset=".35" stop-color="var(--stern)" stop-opacity=".22"/><stop offset="1" stop-color="var(--stern)" stop-opacity="0"/></radialGradient></defs></svg>');
+// Vor einer Überschrift und vor der Schlange hört die Linie auf
+const luecken = z => z.map((h, i) => z[i + 1] === undefined || /^<div class="(spause|z ab3 luft)/.test(z[i + 1]) ? h.replace('class="z ', 'class="z kurz ') : h).join('');
+const ueberschrift = text => `<div class="z ab3 luft"><h3 class="tag mitte tagw">${text}</h3></div>`;
+function trefferZeile(e, mitName, mitTag = true) {
+  const d = new Date(e.t), s = e.kind === 'symptom', g = s && e.side === 'g', lv = s ? ' lv' + (+e.level || 2) : '';
+  const tag = tagKurz(d), name = e.kind === 'essen' ? T(e.art || 'Essen') : ohneZeit(e) ? nenne(e.name) : wort(e), zeit = ohneZeit(e) ? '' : `<small class="num">${uhr(d)}</small>`;
+  const innen = `<span class="kz">${s ? '' : e.kind === 'stimmung' ? gesicht(e.level) : ['stuhl', 'unslip'].includes(e.kind) ? '' : icon(e.kind === 'periode' ? 'tropfen' : bildVon(e))}${mitName ? `<span>${E(name)}</span>${mitTag ? `<small>${tag}</small>` : ''}` : `<span>${tag}</span>`}${zeit}</span>`;
+  return `<div class="z ab1"><span class="platz ${s ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${s ? `chip ${g ? 'g' : 'k'}${lv}` : 'tag mitte eintrag'}" data-shin="${E(e.id)}" aria-label="${E(`${name}, ${tag}${ohneZeit(e) ? '' : ', ' + uhr(d)}. ${T`In der Timeline zeigen`}`)}">${innen}</button></span>${s ? '<span class="bead"></span>' : ''}</div>`;
+}
+// Die Treffer an derselben Linie wie in der Timeline: Körper links, Gefühl rechts, alles andere auf der Linie. Wonach gesucht ist, weiß man, darum steht der Tag darin
+function trefferLinie(l, mitName, max) {
+  const z = []; let mon = '', war = null;
+  for (const e of l.slice(0, max)) {
+    const d = new Date(e.t), t = Z.tag(e.t), m = monatJahr(d), lueck = war ? Z.abstand(t, war) : 0; war = t;
+    if (m !== mon) { mon = m; z.push(ueberschrift(m)); } else if (lueck >= TREFFER_LUECKE) z.push(`<div class="spause"><svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 0C20 8 10 7 10 14S30 23 30 30 20 36 20 44"/></svg><span class="cap">${T`${lueck} Tage dazwischen`}</span></div>`);
+    z.push(trefferZeile(e, mitName));
+  }
+  return `<div class="slinie">${luecken(z)}</div>`;
+}
+const tagKurz = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+const mehrKnopf = (n, text) => n > 0 ? `<button type="button" class="c smehr" data-smehr>${text}</button>` : '';
+// Kleines Sternbild in der Karte, die zum Sternenhimmel führt
+function miniBild(key) {
+  const g = key ? Sterne.rundum(netz(), key, 390, 300) : Sterne.uebersicht(netz(), 342, 480), sx = key ? .144 : .164, sy = key ? .15 : .092, p = new Map(g.sterne.map(s => [s.x.key, s]));
+  return `<svg class="smini" viewBox="0 0 56 44" aria-hidden="true">${g.linien.map(l => { const a = p.get(l.a), b = p.get(l.b); return `<path class="li" d="M${(a.px * sx).toFixed(1)} ${(a.py * sy).toFixed(1)}L${(b.px * sx).toFixed(1)} ${(b.py * sy).toFixed(1)}"/>`; }).join('')}${g.sterne.map(s => `<path transform="translate(${(s.px * sx).toFixed(1)} ${(s.py * sy).toFixed(1)})" d="${Sterne.spitz(s.mitte ? 6 : 3.6)}"/>`).join('')}</svg>`;
+}
+const himmelKarte = key => key ? `<button type="button" class="card rc skarte" data-sum="${E(key)}">${miniBild(key)}<span><b>${T`Was oft dazu kommt`}</b>${T`Rund um ${E(nStern(key).name)}`}</span>${icon('re')}</button>`
+  : netz().paare.length ? `<button type="button" class="card rc skarte" data-shimmel>${miniBild()}<span><b>${T`Sternenhimmel`}</b>${T`Was oft zusammen vorkommt`}</span>${icon('re')}</button>`
+  : `<div class="card skarte nochnichts"><span><b>${T`Sternenhimmel`}</b>${T`Noch kommt nichts oft genug zusammen vor.`}</span></div>`;
+const frageKnopf = (frage, text = frage) => `<button type="button" class="c" data-sfrag="${E(frage)}">${E(text)}</button>`;
+function sucheLeer() {
+  const namen = new Map(), l = log(); // zuletzt eingetragen, je Name einmal. Verdauung, Sex und Stimmung stehen hier nicht von selbst
+  for (let i = l.length - 1; i >= 0 && namen.size < 8; i--) if (['symptom', 'med', 'aktiv'].includes(l[i].kind)) namen.set(mittelKey(l[i].name), nenne(l[i].name));
+  const oft = [...netz().paare].sort((a, b) => b.a - a.a)[0], letztes = l.findLast(e => e.kind === 'symptom'), vormonat = Z.datum(heute()); vormonat.setDate(1); vormonat.setMonth(vormonat.getMonth() - 1);
+  const fragen = [letztes && T`${nenne(letztes.name)} im ${monat(vormonat)}`, oft && T`${nStern(oft.x).name.split(', ')[0]} und ${nStern(oft.y).name.split(', ')[0]}`].filter(Boolean);
+  return `${namen.size ? `<div class="gr"><h2 class="lab">${T`Zuletzt eingetragen`}</h2><div class="reihe">${[...namen.values()].map(x => frageKnopf(x)).join('')}</div></div>` : ''}${fragen.length ? `<div class="gr"><h2 class="lab">${T`Oder frag einfach`}</h2><div class="reihe">${fragen.map(x => frageKnopf(x)).join('')}</div></div>` : ''}${himmelKarte()}`;
+}
+function zeigeSuche() {
+  const f = Suche.finde(ort.q, vorrat(), heute(), Sprachen.ist()), max = ort.max || MEHR; ort.stand = musterKey(); document.body.classList.toggle('mitmeer', !f);
+  const setz = (h, sagt = '') => { const z = $('#serg'); z.innerHTML = h; stile(z); $('#sstatus').textContent = sagt; };
+  if (!f) return setz(sucheLeer());
+  if (f.tage) {
+    const n = f.namen, titel = n.length > 2 ? T`An ${f.tage.length === 1 ? T`einem Tag` : T`${f.tage.length} Tagen`} alles zusammen` : T`An ${f.tage.length === 1 ? T`einem Tag` : T`${f.tage.length} Tagen`} beides`;
+    if (!f.tage.length) return setz(`<p class="body">${T`Das kam bisher nie am selben Tag vor.`}</p>`, T`Das kam bisher nie am selben Tag vor.`);
+    ort.treffer = f.treffer.map(e => e.id); ort.name = n.join(' + ');
+    const je = new Map(); for (const e of f.treffer) { const t = Z.tag(e.t); je.set(t, [e, ...(je.get(t) || [])]); }
+    const zl = f.tage.slice(0, max).flatMap(t => [ueberschrift(tagKurz(Z.datum(t)) + (t.slice(0, 4) === heute().slice(0, 4) ? '' : ' ' + t.slice(0, 4))), ...je.get(t).map(e => ohneZeit(e) ? trefferZeile(e, true, false) : zeile(e, 0, false, D.vorn))]);
+    return setz(`<div><h2 class="rsatz">${titel}</h2><p class="cap">${E(n.join(' + '))}. ${T`Zuletzt am ${lang(Z.datum(f.tage[0]))}.`}</p></div><div class="slinie">${luecken(zl)}</div>${mehrKnopf(f.tage.length - max, T`${f.tage.length - max} weitere`)}`, titel);
+  }
+  const name1 = n => n.k === 'notiz' ? T`In Notizen` : n.name;
+  if (!f.treffer.length) {
+    if (f.sonst) return setz(`<div><div class="lab">${E(name1(f.namen[0]))}</div><h2 class="rsatz">${T`Kein Eintrag ${wieWort(f)}`}</h2><p class="cap">${T`Zuletzt am ${lang(new Date(f.sonst.t))}.`}</p></div><div class="reihe">${frageKnopf(f.teile.join(' '), T`Alle ansehen`)}</div>`, T`Kein Eintrag ${wieWort(f)}`);
+    const nichts = f.teile.length ? T`Zu „${E(ort.q.trim())}“ gibt es keinen Eintrag.` : T`Kein Eintrag ${wieWort(f)}`; return setz(`<p class="body">${nichts}</p>`, nichts);
+  }
+  const viele = f.namen.length > 1, nur = viele && f.namen.find(n => n.k === ort.nur) || null, l = nur ? f.treffer.filter(e => nur.ids.has(e.id)) : f.treffer, frage = f.teile.length ? `„${f.teile.join(' ')}“` : ort.q.trim(), name = nur ? name1(nur) : viele ? frage : name1(f.namen[0]);
+  const e = l[0], n30 = new Set(l.map(x => Z.tag(x.t)).filter(t => Z.abstand(t, heute()) < 30)).size, einer = nur || !viele && f.namen[0], stern = einer && netz().sterne.find(s => s.roh.toLowerCase().trim() === einer.k); ort.treffer = l.map(x => x.id); ort.name = name;
+  const zahl = l.length === 1 ? T`1 Eintrag` : T`${l.length} Einträge`;
+  setz(`${viele ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${[{ k: '', name: T`Alle` }, ...f.namen.slice(0, 5)].map(n => `<button type="button" class="c${(nur?.k || '') === n.k ? ' on' : ''}" aria-pressed="${(nur?.k || '') === n.k}" data-snur="${E(n.k)}">${E(name1(n))}</button>`).join('')}</div>` : ''}
+  <div><div class="lab">${T`${E(name)}, zuletzt`}</div><h2 class="h1 santwort">${vorTagen(Z.tag(e.t))}</h2><p class="cap">${sWann(e)}</p></div>
+  ${f.wie ? `<p class="cap">${zahl} ${wieWort(f)}</p>` : `<div>${jahrWelle(l)}<p class="cap">${T`An ${n30} von 30 Tagen. Je höher, desto öfter.`}</p></div>`}
+  ${stern ? himmelKarte(stern.key) : ''}${trefferLinie(l, viele && !nur, max)}${mehrKnopf(l.length - max, T`${l.length - max} weitere`)}`, `${name}: ${zahl}. ${vorTagen(Z.tag(e.t))}`);
+}
+// Vom Treffer in die Timeline und dort von Treffer zu Treffer
+function zumTreffer() {
+  const id = ort.liste[ort.nr], e = vorrat().l.find(x => x.e.id === id)?.e; if (!e) return sucheEnde(); ort.stand = musterKey();
+  if (!sLeiste) {
+    sLeiste = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'tleiste' })); sLeiste.setAttribute('role', 'group'); sLeiste.setAttribute('aria-label', T`Treffer`);
+    sLeiste.innerHTML = `<button type="button" class="rund" data-sweg aria-label="${T`Zurück zur Suche`}">${icon('lupe')}</button><button type="button" class="rund hoch" data-slauf="1" aria-label="${T`Älterer Treffer`}">${icon('ab')}</button><span class="lt" role="status"></span><button type="button" class="rund" data-slauf="-1" aria-label="${T`Neuerer Treffer`}">${icon('ab')}</button><button type="button" class="rund" data-szu aria-label="${T`Suche beenden`}">${icon('zu')}</button>`;
+  }
+  S.seite = D.vorn.id; S.wahl = null; springe(Z.tag(e.t)); leisteText(); if (ohneZeit(e)) return;
+  requestAnimationFrame(() => {
+    if (ort?.v !== 'treffer' || ort.liste[ort.nr] !== id) return; // schon woanders hingetippt
+    zumEintrag([id]);
+    // Der Treffer gehört in die freie Mitte zwischen Kopf und Leiste, auch auf kleinen Bildschirmen. Erst ist er aufgeklappt, dann stimmt seine Höhe
+    const s = $('#strahl'), dran = () => ort?.v === 'treffer' && ort.liste[ort.nr] === id && s.isConnected && s.querySelector(`[data-e="${CSS.escape(id)}"]`); let selbst = false;
+    for (const w of ['pointerdown', 'wheel', 'keydown']) s?.addEventListener(w, () => { selbst = true; }, { once: true, passive: true }); // wer schon weiterblättert, wird nicht zurückgeholt
+    setTimeout(() => { const z = !selbst && dran(); if (!z) return; const q = z.getBoundingClientRect(), r = s.getBoundingClientRect(); s.scrollTop += q.top + q.height / 2 - (r.top + 86 + (r.height - 166) / 2); }, 750);
+  });
+}
+function leisteText() {
+  if (!sLeiste) return; sLeiste.querySelector('.lt').innerHTML = `<b>${E(ort.name)}</b><span class="cap num">${T`${ort.nr + 1} von ${ort.liste.length}`}</span>`;
+  sLeiste.querySelector('[data-slauf="1"]').disabled = ort.nr >= ort.liste.length - 1; sLeiste.querySelector('[data-slauf="-1"]').disabled = ort.nr <= 0;
+}
+
+// Der Sternenhimmel. H: was gerade gezeichnet ist, je Stern sein Knopf und wo er hinwill. Sterne gleiten von Bild zu Bild
+let H = null, hBild = 0;
+const befinden = x => x.fach === 'k' || x.fach === 'g', sternBild = x => befinden(x) ? '' : dimBild(x.fach === 'med' ? mittelArt(x.roh) : x.fach);
+const dauerWort = ms => { const h = ms / 36e5; return h < .75 ? T`etwa eine halbe Stunde` : h < 1.5 ? T`etwa eine Stunde` : T`etwa ${Math.round(h)} Stunden`; };
+function himmelBild() {
+  const um = ort.v === 'um', N = netz(); if (um ? !Sterne.nachbarn(N, ort.key).length : !N.paare.length) return sucheZurueck(); // inzwischen gelöscht
+  const neu = !H || !$('#hfeld'); ort.stand = musterKey(); document.body.classList.add('mitmeer'); sFeld.setAttribute('aria-label', T`Sternenhimmel`);
+  if (neu) sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<h1 class="h1" id="htitel" tabindex="-1"></h1></div><p class="cap hsatz" id="hsatz"></p><div id="hfeld"><svg id="hlin" aria-hidden="true"></svg><span class="seite lab" id="hv">${T`meist vorher`}</span><span class="seite lab" id="hn">${T`meist danach`}</span><div id="hst"></div></div><div id="hkarte" role="status"></div>`;
+  H = { st: neu ? new Map() : H.st, war: neu ? null : H.war, linien: [] }; sFeld.classList.toggle('rundum', um);
+  const x = um && nStern(ort.key), titel = um ? T`Rund um ${x.name}` : T`Sternenhimmel`;
+  $('#htitel').textContent = titel; $('#hsatz').textContent = um ? T`Je näher ein Stern, desto öfter am selben Tag.` : T`Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.`;
+  const f = $('#hfeld'), B = f.clientWidth, hoch = f.clientHeight;
+  if (!um && ort.teil) ort.teil = Math.min(ort.teil, Sterne.uebersicht(N, B, hoch).seiten - 1); // mehr Platz heißt weniger Seiten
+  const g = um ? Sterne.rundum(N, ort.key, B, hoch) : Sterne.uebersicht(N, B, hoch, ort.teil || 0), da = new Set(g.sterne.map(s => s.x.key)), von = um && H.st.get(ort.key);
+  H.seiten = g.seiten || 1; if (!da.has(ort.wahl)) ort.wahl = null; // der gewählte Stern kann nach einem Abgleich fehlen
+  for (const [k, s] of H.st) if (!da.has(k)) { const e = s.el; e.classList.add('fort'); e.inert = true; setTimeout(() => e.remove(), 350); H.st.delete(k); }
+  g.sterne.forEach((s, i) => {
+    let q = H.st.get(s.x.key); const viel = Math.min(1, s.x.tage / 60);
+    if (!q) {
+      const e = $('#hst').appendChild(document.createElement('button')); e.type = 'button'; e.dataset.stern = s.x.key; e.className = 'stern fort';
+      e.innerHTML = `<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle fill="url(#sglut)"/><path/></svg><span class="sn"><span class="sz">${sternBild(s.x)}${E(Sterne.schild(s.x))}</span><small class="num"></small></span>`;
+      q = { el: e, x: von ? von.x : s.px, y: von ? von.y : s.py }; H.st.set(s.x.key, q); requestAnimationFrame(() => e.classList.remove('fort'));
+    }
+    Object.assign(q, { zx: s.px, zy: s.py, ph: i * 1.7, frei: s.mitte ? 17 : 10 }); const e = q.el;
+    e.className = `stern wo-${s.wo}${s.mitte ? ' mitten' : ''}${e.classList.contains('fort') ? ' fort' : ''}`; $('#hst').append(e); // die Reihenfolge mit der Tabtaste folgt dem Bild
+    e.querySelector('circle').setAttribute('r', s.mitte ? 34 : 13 + 9 * viel); e.querySelector('path').setAttribute('d', Sterne.spitz(s.mitte ? 15 : 7 + 5 * viel)); e.querySelector('circle').style.animationDelay = -(i * .9) + 's';
+    e.querySelector('small').textContent = s.p ? tageN(s.p.a) : '';
+    e.setAttribute('aria-label', s.p ? T`${s.x.name}, an ${s.p.a} von ${s.p.n} Tagen mit ${x.name}` + ', ' + { v: T`meist vorher`, n: T`meist danach`, m: T`ohne feste Reihenfolge` }[Sterne.lage(s.p)] : `${s.x.name}, ${tageN(s.x.tage)}`);
+  });
+  if (um) for (const [id, w] of [['#hv', 'v'], ['#hn', 'n']]) $(id).hidden = !g.sterne.some(s => s.p && Sterne.lage(s.p) === w);
+  H.linien = g.linien; $('#hlin').setAttribute('viewBox', `0 0 ${B} ${hoch}`);
+  $('#hlin').innerHTML = g.linien.map(l => `<path stroke-opacity="${(.22 + l.w * .5).toFixed(2)}"/>`).join('') + (um ? `<path class="achse" d="M${g.achse} -26V${g.cy - 24}M${g.achse} ${g.cy + 44}V${hoch}"/>` : '');
+  hWahl(); cancelAnimationFrame(hBild); hTakt(0);
+  if (H.war !== ort.v + ort.key) $('#htitel').focus({ preventScroll: true }); H.war = ort.v + ort.key;
+}
+function hWahl() {
+  const w = ort.wahl; sFeld.classList.toggle('gewaehlt', !!w);
+  for (const [k, s] of H.st) { s.el.classList.toggle('an', k === w); if (ort.v === 'um' && k !== ort.key) s.el.setAttribute('aria-pressed', k === w); else s.el.removeAttribute('aria-pressed'); }
+  $('#hlin').querySelectorAll('path:not(.achse)').forEach((p, i) => p.classList.toggle('an', H.linien[i].b === w)); hKarte();
+}
+// Sterne ziehen an ihren Platz und schweben dort ein wenig. Mit „weniger Bewegung“ stehen sie sofort
+function hTakt(zeit) {
+  if (!H || !sFeld) return; const still = ruhig();
+  for (const s of H.st.values()) { const w = zeit / 1700 + s.ph; s.x += (s.zx - s.x) * (still ? 1 : .09); s.y += (s.zy - s.y) * (still ? 1 : .09); s.dx = s.x + (still ? 0 : Math.sin(w) * 1.2); s.dy = s.y + (still ? 0 : Math.cos(w * .8) * 1.6); s.el.style.transform = `translate(${s.dx.toFixed(1)}px,${s.dy.toFixed(1)}px)`; }
+  const p = $('#hlin').children;
+  // Linien berühren die Sterne nicht. Steil nach unten beginnen sie erst unter dem Namen in der Mitte
+  H.linien.forEach((l, i) => { const a = H.st.get(l.a), b = H.st.get(l.b), dx = b.dx - a.dx, dy = b.dy - a.dy, d = Math.hypot(dx, dy) || 1, u = Math.min(.45, (a.frei > 12 && dy > d * .3 ? 42 : a.frei) / d), v = Math.min(.45, b.frei / d); p[i].setAttribute('d', `M${(a.dx + dx * u).toFixed(1)} ${(a.dy + dy * u).toFixed(1)}L${(b.dx - dx * v).toFixed(1)} ${(b.dy - dy * v).toFixed(1)}`); });
+  if (!still) hBild = requestAnimationFrame(hTakt);
+}
+function hKarte() {
+  const f = $('#hkarte'), N = netz();
+  if (ort.v !== 'um') { f.innerHTML = H.seiten > 1 ? `<button type="button" class="c hmehr" data-hteil>${(ort.teil || 0) + 1 < H.seiten ? T`Weitere Sternbilder` : T`Zurück zu den häufigsten`}</button>` : ''; return; }
+  const x = nStern(ort.key);
+  if (!ort.wahl) { f.innerHTML = `<div class="card"><b class="h3">${T`An ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen`}</b><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Tippe auf einen Stern für mehr.`}</p><button type="button" class="c" data-sfrage="${E(x.name.split(', ')[0])}">${T`Alle Einträge`}</button></div>`; return; }
+  const p = Sterne.nachbarn(N, ort.key).find(p => p.y === ort.wahl), y = nStern(ort.wahl), wo = Sterne.lage(p), z = (a, n, w, kl = '') => `<span>${w}</span><i class="anteil${kl}" data-stil="--a:${(100 * a / n).toFixed(1)}%"></i><span class="num">${T`${a} von ${n} Tagen`}</span>`;
+  f.innerHTML = `<div class="card"><b class="h3">${E(y.name)}</b><span class="cap">${wo === 'v' ? T`meist vorher, ${dauerWort(p.dauer)} vor ${E(x.name)}` : wo === 'n' ? T`meist danach, ${dauerWort(p.dauer)} nach ${E(x.name)}` : T`ohne feste Reihenfolge`}</span><div class="paar">${z(p.a, p.n, T`dann`)}${z(p.c, p.o, T`sonst`, ' ohne')}</div><div class="reihe"><button type="button" class="c" data-sfrage="${E(T`${x.name.split(', ')[0]} und ${y.name.split(', ')[0]}`)}">${T`Tage ansehen`}</button><button type="button" class="c" data-hmitte="${E(ort.wahl)}">${T`In die Mitte`}</button></div><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Muss nicht die Ursache sein.`}${[x, y].some(s => s.fach === 'med') ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p></div>`; stile(f);
+}
+// Alle Knöpfe der Suche. Sagt, ob einer davon gemeint war
+function sucheKlick(d, k) {
+  if ('lupe' in d) sucheAn();
+  else if (!k.closest('.ueber,#tleiste')) return false;
+  else if ('sweg' in d) sucheZurueck();
+  else if ('szu' in d) sucheEnde(true);
+  else if ('slauf' in d) { ort.nr += +d.slauf; zumTreffer(); }
+  else if ('sfrag' in d) { Object.assign(ort, { q: d.sfrag, nur: null, max: 0 }); $('#sfrage').value = d.sfrag; zeigeSuche(); $('#serg').scrollTop = 0; $('#sfrage').focus({ preventScroll: true }); if (matchMedia('(pointer:coarse)').matches) $('#sfrage').blur(); }
+  else if ('snur' in d) { ort.nur = d.snur; ort.max = 0; zeigeSuche(); $(`[data-snur="${CSS.escape(d.snur)}"]`)?.focus({ preventScroll: true }); }
+  else if ('smehr' in d) { const n = $('#serg').querySelectorAll('[data-shin],[data-e]').length; ort.max = (ort.max || MEHR) + 40; zeigeSuche(); $('#serg').querySelectorAll('[data-shin],[data-e]')[n]?.focus({ preventScroll: true }); }
+  else if ('shin' in d || 'e' in d) { const id = d.shin || d.e; zeig({ v: 'treffer', liste: ort.treffer, nr: ort.treffer.indexOf(id), name: ort.name }); }
+  else if ('shimmel' in d) zeig({ v: 'himmel' });
+  else if ('sum' in d) zeig({ v: 'um', key: d.sum });
+  else if ('sfrage' in d) zeig({ v: 'suche', q: d.sfrage });
+  else if ('hmitte' in d) { ort.wahl = null; zeig({ v: 'um', key: d.hmitte }); }
+  else if ('hteil' in d) zeig({ v: 'himmel', teil: ((ort.teil || 0) + 1) % H.seiten }, false);
+  else if ('stern' in d) { if (ort.v === 'himmel') zeig({ v: 'um', key: d.stern }); else { ort.wahl = d.stern === ort.key || d.stern === ort.wahl ? null : d.stern; hWahl(); } }
+  return true;
+}
+document.addEventListener('input', ev => { if (ev.target.id !== 'sfrage') return; Object.assign(ort, { q: ev.target.value, nur: null, max: 0 }); zeigeSuche(); $('#serg').scrollTop = 0; });
+document.addEventListener('keydown', ev => {
+  if (!ort || blatt.open || Schloss.zu()) return;
+  if (ev.key === 'Enter' && ev.target.id === 'sfrage') ev.target.blur(); else if (ev.key === 'Escape') { ev.preventDefault(); sucheZurueck(); }
+});
+addEventListener('resize', () => { if (H) himmelBild(); });
 
 /* ---------- Kalender ---------- */
 const raster = (j, m) => ({ vor: (new Date(j, m, 1).getDay() + 6) % 7, n: new Date(j, m + 1, 0).getDate() });
@@ -760,7 +997,7 @@ const seite = h => { app.innerHTML = `<main class="seite">${h}</main>`; };
 const iosTipp = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? `<p class="cap">${T`Als App: im Browser auf Teilen tippen, dann "Zum Home-Bildschirm". Melde dich danach dort an.`}</p>` : '';
 let einbau = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbau = e; }); addEventListener('appinstalled', () => { einbau = null; });
 function tuer(netz = true, hinweis = '') {
-  S.da = S.mond = false; S.tab = 'zeit'; merkTab(false); kWege = null; vertragWeg(); blatt.close(); if (netz) Schloss.oeffne(); if (!nacht()) himmel(); // abgemeldet ist nichts mehr zu verbergen
+  S.da = S.mond = false; sucheEnde(); S.tab = 'zeit'; merkTab(false); kWege = null; vertragWeg(); blatt.close(); if (netz) Schloss.oeffne(); if (!nacht()) himmel(); // abgemeldet ist nichts mehr zu verbergen
   if (!netz) Startbild.aus(); else Startbild.an();
   if (!netz) return seite(`<h1 class="h1">${T`Kein Netz`}</h1><p class="body">${T`Zum Anmelden brauchst du einmal eine Verbindung.`}</p><div class="unten"><button type="button" class="btn" data-nochmal>${T`Nochmal versuchen`}</button><button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button></div>`);
   const v = verbinde(), nein = v ? `<button type="button" class="btn2" data-verbnein>${T`Abbrechen`}</button>` : `<button type="button" class="btn2" data-ohnekonto>${T`Ohne Konto starten`}</button>`;
@@ -878,7 +1115,7 @@ function male() {
   if (S.tab === 'kal') return kalender(!$('.kal'));
   if (S.tab === 'wissen') return wissen();
   if (!$('#strahl')) app.innerHTML = '';
-  zeitstrahl();
+  zeitstrahl(); sucheFrisch();
 }
 
 /* ---------- Verlauf des Browsers ---------- */
@@ -890,7 +1127,7 @@ function merkTab(drin = true) {
   if (drin && location.hash !== soll) history.replaceState(history.state, '', location.pathname + location.search + soll);
 }
 function zeigeTab(t) {
-  if (rede) redeFertig(); S.tab = t; const z = t === 'kal' && S.zurueck; S.monat = z ? z.monat : null; S.kt = z ? z.kt : undefined; S.zurueck = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${t}]`)?.focus({ preventScroll: true });
+  sucheEnde(); if (rede) redeFertig(); S.tab = t; const z = t === 'kal' && S.zurueck; S.monat = z ? z.monat : null; S.kt = z ? z.kt : undefined; S.zurueck = null; S.wahl = null; S.leer = null; app.innerHTML = ''; male(); app.querySelector(`[data-tab=${t}]`)?.focus({ preventScroll: true });
 }
 addEventListener('hashchange', () => { const t = tabAusAnker(); if (S.da && !blatt.open && t !== S.tab) zeigeTab(t); });
 // Zurück (auch die Geste von Android) schließt ein offenes Blatt, statt die App zu verlassen: Das Blatt bekommt einen eigenen Eintrag im Verlauf.
@@ -898,8 +1135,14 @@ addEventListener('hashchange', () => { const t = tabAusAnker(); if (S.da && !bla
 let geht = false;
 const blattRein = () => { if (!history.state?.blatt) history.pushState({ blatt: 1 }, ''); };
 const blattRaus = () => setTimeout(() => { if (!blatt.open && history.state?.blatt && !geht) { geht = true; history.back(); } });
+// Die Suche hat genauso einen Eintrag, solange sie offen ist: Zurück geht darin einen Schritt zurück, erst am Ende verlässt es sie
+const sucheRein = () => { if (!history.state?.blatt && !history.state?.suche) history.pushState({ suche: 1 }, ''); };
+const sucheRaus = () => setTimeout(() => { if (!ort && !blatt.open && history.state?.suche && !geht) { geht = true; history.back(); } });
 addEventListener('popstate', () => {
+  if (geht && S.da) merkTab(); // der Reiter kann inzwischen gewechselt haben, der alte Anker darf ihn nicht zurückholen
+  if (geht && ort) sucheRein();
   if (geht) { geht = false; if (blatt.open) blattRein(); return; } // inzwischen ist ein neues Blatt offen: Es braucht seinen Eintrag wieder
+  if (!blatt.open && ort) { sucheZurueck(); if (ort) sucheRein(); return; }
   if (!blatt.open) { const t = tabAusAnker(); if (S.da && t !== S.tab) zeigeTab(t); return; }
   if (nachfrage.open) { nachfrage.close(); return blattRein(); }
   // Wie Escape: von einer Unterseite erst eine Stufe zurück, sonst zu
@@ -907,7 +1150,7 @@ addEventListener('popstate', () => {
   if (e.defaultPrevented) blattRein(); else zu();
 });
 // Nach dem Neuladen ist kein Blatt offen, der Eintrag dafür kann aber noch oben liegen
-if (history.state?.blatt) history.replaceState(null, '', location.href);
+if (history.state?.blatt || history.state?.suche) history.replaceState(null, '', location.href);
 
 /* ---------- Blatt ---------- */
 let B = null, nachher = null, entwurf = null; // B: der Eintrag, der gerade entsteht oder bearbeitet wird
@@ -2419,6 +2662,7 @@ addEventListener('click', async ev => {
   const k = ev.target.closest('button'); if (!k) { if (S.wahl && !blatt.open && ev.target.closest('#strahl')) klappe(S.wahl); return; }
   rueckwaerts = k.classList.contains('zurueck');
   const d = k.dataset;
+  if (sucheKlick(d, k)) return;
   if (d.sprache) { const im = blatt.open; waehleSprache(d.sprache); if (im) kontoBlatt(); $(`[data-sprache=${d.sprache}]`).focus(); }
   else if (d.tab) { if (S.tab === d.tab) return S.tab === 'zeit' && $('#strahl').scrollTo({ top: 1e9, behavior: 'smooth' }); zeigeTab(d.tab); }
   else if ('dreh' in d) drehe(1);
@@ -2803,7 +3047,7 @@ const marke = l => l.every(r => r?.ok && r.headers.get('etag')) ? l.map(r => r.h
 // Die Kopie im Cache ist die Version, die gerade läuft: der Service Worker legt sie beim Laden ab
 let laeuft = globalThis.caches ? Promise.all(DATEIEN.map(f => caches.match(f))).then(marke, () => '') : '', neueVersion = '', gesehen = 0;
 function ladeNeu() {
-  if (!neueVersion || Schloss.zu() || blatt.open || rede || Fahrt.offen() || app.querySelector('form input')?.value || $('#mailcode') || $('#picker')) return;
+  if (!neueVersion || Schloss.zu() || blatt.open || ort || rede || Fahrt.offen() || app.querySelector('form input')?.value || $('#mailcode') || $('#picker')) return;
   try { if (sessionStorage.getItem('tide-neu') === neueVersion) return; sessionStorage.setItem('tide-neu', neueVersion); } catch (_) { return; }
   Schloss.gleichWieder(); location.reload();
 }

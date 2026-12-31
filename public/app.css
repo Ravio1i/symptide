@@ -244,7 +244,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 .plus svg{width:22px;height:22px;stroke-width:2}
 @keyframes pulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--hell) 45%,transparent)}to{box-shadow:0 0 0 14px color-mix(in srgb,var(--hell) 0%,transparent)}}
 .leer{text-align:center;padding:28px 24px 28px;display:flex;flex-direction:column;gap:8px}
-#runter{position:absolute;right:24px;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--voll);border-color:var(--voll);color:var(--bg);font-weight:600;gap:6px;opacity:0;visibility:hidden;transform:translateY(12px);transition:.25s}
+#runter{position:absolute;left:50%;translate:-50% 0;bottom:calc(80px + env(safe-area-inset-bottom));background:var(--voll);border-color:var(--voll);color:var(--bg);font-weight:600;gap:6px;opacity:0;visibility:hidden;transform:translateY(12px);transition:.25s}
 #runter.da{opacity:1;visibility:visible;transform:none}
 
 /* Drift: Fahrt durch die Vergangenheit. Die Leinwand füllt alles, Kopf und Knöpfe liegen darüber */
@@ -864,3 +864,57 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .hliste{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.hliste legend{padding:0 0 10px}
 .hz{position:relative;min-height:52px;padding:0 14px;display:flex;align-items:center;gap:14px;cursor:pointer}.hz input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}.hz .name{flex:0 0 112px;font-weight:600}
 .streif{flex:1;height:22px;border-radius:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hell) 12%,transparent)}.hz:has(:checked){border-color:var(--hell);box-shadow:inset 0 0 0 1px var(--hell)}.hz:has(:focus-visible){outline:2px solid var(--hell);outline-offset:3px}
+
+
+
+/* Suche und Sternenhimmel. Die Suche liegt über der App, unter demselben Himmel. Der Stern ist der aus der Drift */
+:root{--stern:#FFF6DF}[data-nacht]{--stern:var(--hell)}
+#lupein{position:absolute;right:24px;bottom:calc(80px + env(safe-area-inset-bottom));height:44px;padding:0 14px 0 11px;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,var(--hell));color:var(--ac);display:flex;align-items:center;gap:6px;font-size:var(--t1);font-weight:600;transition:transform .15s}
+#lupein:active{transform:scale(.92)}#lupein[hidden]{display:none}
+.mitleiste .jetzt{padding-bottom:56px}
+.mitleiste :is(#lupein,#fahrtein,#runter){visibility:hidden}
+.mitleiste #strahl{-webkit-mask-image:linear-gradient(transparent 60px,#000 150px,#000 calc(100% - 96px),transparent calc(100% - 62px));mask-image:linear-gradient(transparent 60px,#000 150px,#000 calc(100% - 96px),transparent calc(100% - 62px))}
+.such #app{opacity:0}.such:not(.mitmeer) #meer{opacity:0!important}.mitmeer #meer{transform:none!important}
+.ueber{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);max-width:520px;margin:0 auto;display:flex;flex-direction:column;z-index:5;animation:rein .24s cubic-bezier(.2,.8,.2,1)}
+.skopf{flex:none;display:flex;align-items:center;gap:2px;padding:14px 24px 6px 10px;min-height:68px}
+.skopf .feld{flex:1}
+.ueber .binnen{flex:1;min-height:0;gap:22px;padding:4px 24px 32px;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+.ueber .binnen>*{flex:none}
+.santwort{margin:1px 0 3px}
+.sw{position:relative}.sw .folge{height:44px}
+.sst{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;overflow:visible}.sst path{fill:var(--stern)}
+.smon{position:relative;height:18px;margin:6px 0 8px}.smon span{position:absolute}
+.skarte{justify-content:flex-start;gap:14px;padding:6px 14px 6px 12px}.skarte>span{flex:1;text-align:left}.skarte.nochnichts{cursor:default;padding:10px 14px}.skarte.nochnichts b{display:block;color:var(--hell)}
+.smini{width:56px;height:44px;flex:none;overflow:visible}.smini path{fill:var(--stern)}.smini .li{fill:none;stroke:var(--stern);stroke-width:.8;stroke-opacity:.45}
+.slinie{display:flex;flex-direction:column;margin-top:-24px;position:relative;z-index:0}
+.slinie .z{width:100%}.slinie .z:last-child:before{bottom:50%}.slinie .z:first-child:before{top:50%}
+.slinie .luft:before{display:none}.slinie .tagw{background:none}
+.spause{height:44px;margin:0;display:flex;justify-content:center;position:relative}.spause+.z{--ab:0px}.spause svg{fill:none;stroke:var(--ac);stroke-width:1.2;stroke-linecap:round}.spause .cap{position:absolute;left:calc(50% + 28px);top:13px}
+.smehr{align-self:center}
+#tleiste{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));z-index:6;width:min(320px,calc(100% - 48px));display:flex;align-items:center;justify-content:space-between;padding:0 4px;border-radius:23px;border:1px solid var(--rand);background:color-mix(in srgb,var(--bg) 88%,var(--hell))}
+#tleiste .lt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.2}#tleiste .lt b{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tleiste .hoch svg{transform:rotate(180deg)}
+.hsatz{padding:0 24px;flex:none}
+#hfeld{position:relative;flex:1;min-height:0;margin:18px 0 0;transition:none!important}
+.ueber:not(.rundum) #hfeld{margin-bottom:138px}
+.rundum #hfeld{margin-bottom:calc(262px + env(safe-area-inset-bottom))}
+#hlin{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#hlin path{stroke:var(--stern);stroke-width:1;fill:none;stroke-linecap:round;transition:stroke-opacity .3s}
+#hlin .achse{stroke:var(--ac)}
+.gewaehlt #hlin path:not(.an,.achse){stroke-opacity:.16}#hlin .an{stroke-width:1.6;stroke-opacity:.95}
+.stern{position:absolute;left:0;top:0;width:0;height:0;border:0;padding:0;background:none;color:var(--hell);transition:opacity .35s;will-change:transform}
+.stern.fort{opacity:0}
+.stern:before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px}
+.stern>svg{position:absolute;left:-50px;top:-50px;width:100px;height:100px;overflow:visible;pointer-events:none}.stern>svg path{fill:var(--stern)}
+.stern>svg circle{animation:tw 3.5s ease-in-out infinite alternate}
+.stern.an>svg circle{animation:none;transform:scale(1.5)}
+.sn{position:absolute;display:flex;flex-direction:column;align-items:center;white-space:nowrap;font-size:var(--t1);line-height:18px;font-weight:600;text-shadow:0 0 3px var(--bg),0 0 7px var(--bg)}
+.sz{display:flex;align-items:center;gap:5px}.sn .i{width:14px;height:14px;color:var(--mute)}.sn small{font-size:var(--t1);line-height:16px;font-weight:500;color:var(--mute);text-align:center}.sn small:empty{display:none}
+.wo-u .sn{left:0;top:13px;transform:translateX(-50%)}.wo-o .sn{left:0;bottom:13px;transform:translateX(-50%)}.wo-r .sn{left:14px;top:-9px}.wo-l .sn{right:14px;top:-9px}
+.mitten.stern .sn{top:18px;font-size:var(--t3)}
+.stern:focus-visible{outline:0}.stern:focus-visible .sn{outline:2px solid var(--hell);outline-offset:3px;border-radius:6px}
+.seite{position:absolute;top:0;opacity:0;transition:opacity .4s;font-weight:500}.rundum .seite{opacity:1}#hv{right:calc(50% + 14px)}#hn{left:calc(50% + 14px)}
+#hkarte{position:absolute;left:24px;right:24px;bottom:calc(24px + env(safe-area-inset-bottom))}
+#hkarte .card{padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;background:var(--sheet)}#hkarte .c{margin-top:10px}#hkarte .paar{width:100%}#hkarte .reihe+.cap{margin-top:10px}#hkarte .reihe{gap:7px}
+.rundum #hfeld{margin-top:44px}.seite{top:-26px!important}
+#htitel:focus{outline:0}.hmehr{display:flex;margin:0 auto!important}
+@media (max-height:600px){.rundum .hsatz{display:none}}
