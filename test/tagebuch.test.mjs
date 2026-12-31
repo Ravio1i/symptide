@@ -96,3 +96,7 @@ test('Faden: Die Stücke zweier Zeilen treffen sich auf derselben Seite, am Eint
   const [oben, unten] = d({ eigen: true, oben: -1, unten: 1 }); assert.match(oben, /^M5 0C.* 16 100$/); assert.match(unten, /^M16 0C.* 27 100$/);
   assert.equal(d({ eigen: true, oben: 0, unten: -1 }).length, 1, 'am ersten Eintrag beginnt er erst');
 });
+test('Faden: Was dazugehört, trägt die Farbe des Fadens, auch Pillen in der Mitte ohne Perle', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  for (const wo of ['.z.tbz .platz+.bead', '.z.tbz .mitte:not(.wahl)']) assert.match(css.split(wo + '{')[1].split('}')[0], /border[^;]*var\(--buch\)/, wo);
+});
