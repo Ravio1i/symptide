@@ -26,9 +26,9 @@ async function aufbau({ offen = true } = {}) {
       if (!o) return Response.json({ keys: [jwk] });
       z.tausch = Object.fromEntries(o.body); return Response.json({ id_token: z.token });
     } };
-  const frage = (weg, { s, o, ip = '1', ...kopf } = {}, body) => { const [method, p] = weg.split(' '); return worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, 'cf-connecting-ip': ip, cookie: [s && '__Host-s=' + s, o && '__Host-o=' + o].filter(Boolean).join('; '), ...kopf }, body }), env); };
+  const frage = (weg, { s, o, w, ip = '1', ...kopf } = {}, body) => { const [method, p] = weg.split(' '); return worker.fetch(new Request(O + '/api' + p, { method, headers: { origin: O, 'cf-connecting-ip': ip, cookie: [s && '__Host-s=' + s, o && '__Host-o=' + o, w && '__Host-w=' + w].filter(Boolean).join('; '), ...kopf }, body }), env); };
   const keks = (r, n) => r.headers.getSetCookie().map(k => k.match(new RegExp(`^__Host-${n}=([\\w-]*)`))?.[1]).find(x => x !== undefined);
-  const ruf = async (weg, body, k) => { const r = await frage(weg, k, weg.startsWith('GET') ? undefined : JSON.stringify(body ?? {})); return { st: r.status, o: await r.json(), s: keks(r, 's'), z: keks(r, 'o') }; };
+  const ruf = async (weg, body, k) => { const r = await frage(weg, k, weg.startsWith('GET') ? undefined : JSON.stringify(body ?? {})); return { st: r.status, o: await r.json(), s: keks(r, 's'), z: keks(r, 'o'), w: keks(r, 'w') }; };
   const code = async (email, k) => { const r = await ruf('POST /auth/email/start', { email }, k); return { st: r.st, challenge: r.o.challenge, code: mails.at(-1)?.subject.match(/\d{6}/)[0] }; };
   const perMail = async (email, k) => ruf('POST /auth/email/verify', await code(email, k), k);
   // Geht den ganzen Weg über den Anbieter. inhalt überschreibt Felder des ID-Tokens, s ist eine Sitzung, die nur verbinden will
@@ -41,7 +41,7 @@ async function aufbau({ offen = true } = {}) {
     const zurueck = new URLSearchParams({ code: 'c0de', state }), mit = { ...k, ...(!keksWeg && { o }) };
     // Beim Rückruf von Apple fehlt der Keks der Sitzung, und die Herkunft ist fremd
     const r = name === 'apple' ? await frage('POST /auth/apple/callback', { ...mit, origin: ISS.apple }, zurueck) : await frage('GET /auth/google/callback?' + zurueck, mit);
-    return { st: r.status, ort: r.headers.get('location'), s: keks(r, 's'), ziel };
+    return { st: r.status, ort: r.headers.get('location'), s: keks(r, 's'), w: keks(r, 'w'), ziel };
   }
   const wer = async s => (await ruf('GET /ich', null, { s })).o.ich, sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
   await ruf('GET /all');
@@ -67,6 +67,21 @@ test('Code per Mail: als Text und gestaltet, auf Deutsch und Englisch, ohne etwa
     // Kein Zählpixel, kein Link, keine fremde Schrift, und die Adresse steht nur im Umschlag
     assert.doesNotMatch(html, /https?:|\/\/|url\(|src=|href=|<(img|link|script|style|a)\b/i); assert.ok(!html.includes(MAIL));
   }
+});
+test('Nach Google oder Apple bekommt das Gerät die Adresse genau einmal, für die Anzeige „Angemeldet als“', async () => {
+  const { env, ueber, ruf, perMail, sql } = await aufbau();
+  for (const name of ['google', 'apple']) {
+    const a = await ueber(name, { email: 'tést@example.com' }), r = await ruf('GET /ich', null, a);
+    assert.equal(r.o.mail, 'tést@example.com'); assert.equal(r.w, ''); // gelesen heißt gelöscht
+    assert.equal('mail' in (await ruf('GET /ich', null, { s: a.s })).o, false);
+  }
+  // Eine unbestätigte Adresse, ein kaputter Keks und eine alte Anmeldung zeigen nichts
+  const u = await ueber('google', { sub: 'google-2', email: ANDERE, email_verified: false }); assert.equal(u.w, ''); assert.ok(u.s);
+  assert.equal('mail' in (await ruf('GET /ich', null, { s: u.s, w: '_' })).o, false);
+  const b = await ueber('google'); env.DB.roh.prepare('UPDATE sitzungen SET bis=bis-61000').run(); assert.equal('mail' in (await ruf('GET /ich', null, b)).o, false);
+  // Wer nur einen Weg verbindet, und wer per Mail kommt, bekommt keinen solchen Keks
+  const c = await perMail(ANDERE); assert.equal(c.w, undefined); assert.equal((await ueber('google', { sub: 'google-3', email: 'neu@example.com' }, { s: c.s })).w, undefined);
+  assert.ok(sql('SELECT * FROM wege').length); assert.doesNotMatch(JSON.stringify(sql('SELECT * FROM wege')), /example/);
 });
 test('Adresse und Kennung stehen nirgends im Klartext in der Datenbank', async () => {
   const { perMail, ueber, code, sql } = await aufbau();

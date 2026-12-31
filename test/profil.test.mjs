@@ -79,3 +79,12 @@ test('Ändert ein anderer Tab die Schalter von Unslip, zeigt die offene Seite de
   neu(true, true); assert.equal(karte.innerHTML, 'neu'); assert.deepEqual(stand, { '[data-unslip]aria-checked': true, '[data-unslipkrank]aria-checked': true });
   neu(false, undefined); assert.deepEqual(stand, { '[data-unslip]aria-checked': false, '[data-unslipkrank]aria-checked': false });
 });
+test('Die Einstellungen zeigen, als wer man angemeldet ist, und sagen ehrlich, wenn das Gerät es nicht weiß', () => {
+  const quelle = js.match(/const werText = [\s\S]*?\n\};/)[0], E = s => s.replace(/</g, '&lt;');
+  const zeig = (ich, wer, wege) => new Function('db', 'kWege', 'Anmelden', 'T', 'E', quelle + ' return [werText(), werBlock(h => h)];')({ ich: () => ich, wer: () => wer }, wege && { wege }, { NAMEN: { google: 'Google', email: 'E-Mail' } }, s => String(s), E);
+  const [zeile, block] = zeig({ name: '' }, 'test<@example.com', ['google']); assert.equal(zeile, 'test<@example.com'); assert.match(block, /Angemeldet als.*test&lt;@example\.com/); assert.doesNotMatch(block, /Deine Adresse/);
+  assert.equal(zeig({ name: 'Test' }, 'test@example.com', [])[0], 'Test · test@example.com');
+  const ohne = zeig({ name: '' }, '', ['google', 'email']); assert.equal(ohne[0], ''); assert.match(ohne[1], /Angemeldet mit.*Google, E-Mail.*Deine Adresse steht hier/);
+  assert.equal(zeig({ name: '' }, '', null)[1], ''); // solange die Wege noch laden
+  assert.match(js, /\$\{werBlock\(block\)\}\$\{wegeBlock\(block\)\}/); assert.match(kat('Sicherheit und Daten'), /E\(werText\(\)\)/);
+});

@@ -23,7 +23,7 @@ async function welt() {
       const w = { localStorage, navigator: {}, document: { addEventListener() {}, hidden: false }, addEventListener() {}, location: { reload() {} }, btoa, atob, AbortSignal: { timeout: () => undefined }, setTimeout: (f, ms) => { const u = setTimeout(f, ms); u.unref(); return u; }, clearTimeout, structuredClone,
         fetch: async (weg, o) => {
           const nr = g.rufe.push(o.method + ' ' + weg.slice(4)), st = g.stoere?.(nr, o.method + ' ' + weg.slice(4)); if (st === 'hin') throw new TypeError('kein Netz');
-          const r = await worker.fetch(new Request(O + weg, { method: o.method, headers: { ...o.headers, origin: O, cookie: '__Host-s=' + g.keks }, body: o.body }), env);
+          const r = await worker.fetch(new Request(O + weg, { method: o.method, headers: { ...o.headers, origin: O, cookie: '__Host-s=' + g.keks + (g.wer ? '; __Host-w=' + g.wer : '') }, body: o.body }), env);
           if (st === 'zurueck') throw new TypeError('kein Netz');
           const k = r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/); if (k) g.keks = k[1]; return r;
         } };
@@ -144,6 +144,26 @@ test('Adresse der Bestellung: nur auf dem Gerät, beim Kündigen eingesetzt, nac
   g.db.merkeKaufmail(null); assert.equal(g.ls.has(K), false);
   for (const f of [() => g.db.abmelden(), () => g.db.kontoLoeschen()]) { await g.rein('a'); g.db.merkeKaufmail(mail); await f(); assert.equal(g.ls.has(K), false); }
   await g.rein('b'); g.ls.set(K, 'kaputt'); assert.equal(seite(), '');
+});
+test('Angemeldet als: Die Adresse bleibt auf dem Gerät, gehört zur Person und ist nach dem Abmelden weg', async () => {
+  const { env, geraet } = await welt(), g = geraet(), K = 'tide-wer', mail = 'test@example.com', wer = btoa(mail).replace(/=+$/, '');
+  await g.rein('a'); assert.equal(g.db.wer(), ''); // nach einem Passkey kennt das Gerät keine Adresse
+  for (const f of [() => g.db.abmelden(), () => g.db.kontoLoeschen()]) {
+    env.DB.roh.prepare("INSERT OR IGNORE INTO personen VALUES('a','Test','-',0)").run();
+    g.wer = wer; await g.rein('a'); g.wer = ''; assert.equal(g.db.wer(), mail); g.oeffne(); assert.equal(g.db.wer(), mail);
+    assert.equal(g.rufe.some(r => r.includes('example')), false); await f(); assert.equal(g.ls.has(K), false); assert.equal(g.db.wer(), '');
+  }
+  // Meldet sich jemand anderes an oder läuft die Anmeldung ab, verschwindet sie auch
+  g.wer = wer; await g.rein('b'); g.wer = ''; assert.equal(g.db.wer(), mail);
+  env.DB.roh.prepare("INSERT OR IGNORE INTO personen VALUES('a','Test','-',0)").run(); await g.rein('a'); assert.equal(g.db.wer(), '');
+  g.wer = wer; await g.rein('a'); g.wer = ''; env.DB.roh.prepare('DELETE FROM sitzungen').run(); await g.db.start(() => {}); await g.db.sync(); assert.equal(g.ls.has(K), false);
+  g.ls.set(K, JSON.stringify({ ich: 'fremd', mail })); g.oeffne(); assert.equal(g.db.wer(), '');
+});
+test('Angemeldet als: Beim Code per Mail merkt sich das Gerät die Adresse erst, wenn der Code stimmt', async () => {
+  const ls = new Map(), w = { localStorage: { getItem: k => ls.get(k) ?? null, setItem: (k, v) => ls.set(k, v), removeItem: k => ls.delete(k) }, navigator: {}, document: { addEventListener() {} }, addEventListener() {}, AbortSignal: { timeout() {} }, setTimeout: () => 0, clearTimeout() {} }; let ok = false;
+  w.window = w; w.fetch = async () => Response.json(ok ? { ich: 'a' } : { fehler: 'code' }, { status: ok ? 200 : 400 }); vm.runInNewContext(quelle, w);
+  await assert.rejects(w.Konto.mailLogin('c', '000000', 'test@example.com')); assert.equal(ls.has('tide-wer'), false);
+  ok = true; await w.Konto.mailLogin('c', '123456', 'test@example.com'); assert.equal(w.Konto.wer(), 'test@example.com');
 });
 test('Seite Premium löscht die gemerkte Adresse nur ohne Vertrag und offene Bestellung oder ohne Anmeldung', async () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), f = app.match(/async function ladePremium\([\s\S]*?\n}/)[0];
