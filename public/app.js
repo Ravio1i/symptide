@@ -364,6 +364,11 @@ function pruefeMuster() {
   }, 1500);
 }
 const musterKarte = () => { const x = musterOffen()?.fund; return x ? `<div class="card mahn" role="group" aria-label="${T`Neu aufgefallen`}"><div class="mkopf"><button type="button" class="mauf" data-musteran><b><span class="lab">${T`Neu aufgefallen`}</span> ${E(x.was)} ${E(x.wann)}</b>${icon('re')}</button></div><p class="cap">${T`Fällt oft zusammen. Muss nicht die Ursache sein.`}${x.med ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p><div class="reihe"><button type="button" class="c on" data-musteran>${T`Im Rückblick ansehen`}</button><button type="button" class="c" data-musterweg>${T`Jetzt nicht`}</button></div></div>` : ''; };
+// Zum Ende der Testphase zwei Karten, zwei Tage vorher ('bald') und danach ('ende'). Jede kommt einmal, weggetippt bleibt sie auf allen Geräten weg.
+// Nach zwei Wochen ist es zu spät dafür: Dann ging vielleicht gerade ein bezahltes Premium zu Ende, nicht die Testphase
+const testPhase = (k, gesehen, jetzt) => { const art = !k?.bis ? '' : k.stufe === 'test' && k.bis - jetzt <= 2 * 864e5 ? 'bald' : k.stufe === 'basis' && jetzt - k.bis < 14 * 864e5 ? 'ende' : ''; return art && !gesehen?.[art] ? art : ''; };
+const testJetzt = () => rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false) ? '' : testPhase(ki(), meta('ki').testkarte, Date.now());
+const testKarte = () => { const a = testJetzt(), g = ki()?.grenzen; return a ? `<div class="card mahn" role="group" aria-label="${T`Testphase`}"><p class="body"><b>${a === 'bald' ? T`Deine Testphase endet am ${premTag(ki().bis)}.` : T`Deine Testphase ist vorbei.`}</b> ${T`Kostenlos bleiben ${g.erzaehlen}-mal am Tag frei erzählen, ${g.tipps}-mal in der Woche Empfehlungen und ${g.mahlzeit} Mahlzeiten am Tag trennen. Alles andere bleibt, wie es ist.`}${a === 'bald' ? ' ' + T`Du musst nichts kündigen.` : ''}</p><div class="reihe"><button type="button" class="c on" data-testan="${a}">${T`Premium ansehen`}</button><button type="button" class="c" data-testweg="${a}">${T`Nein danke`}</button></div></div>` : ''; };
 // Der Kopf der Karte öffnet den Eintrag dazu, der Stift die Erinnerung selbst
 // Der Rückblick meldet sich von selbst, einmal und leise: am ersten Tag eines neuen Zyklus oder nach sieben Tagen mit Einträgen.
 // Gemerkt wird nur auf diesem Gerät, wann die Karte zuletzt angetippt oder weggelegt wurde. Eine Mitteilung gibt es dafür nie
@@ -384,7 +389,7 @@ const vorschlaege = () => Tipps.vorschlaege(Erinnern.liste(meta('erinnern')));
 let tippStand = null; // Kennung des gezeichneten Tipps, die Minutenuhr vergleicht damit: Seine Tageszeit kann vorbei sein
 const tippJetzt = () => !(rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false) || Krank.laeuft(krankAlle(), heute()).some(s => !krIstZu(s))) && !lauf() && log().length ? Tipps.jetzt(meta('tipps')) : null;
 const tippVor = x => x.merk && vorschlaege().find(v => v.id === 'vor-' + x.merk);
-const tagesTipp = () => { const x = tippJetzt(), v = x && tippVor(x); tippStand = x?.id; return x ? `<div class="card mahn" role="group" aria-label="${T`Tipp`}" data-tipp="${x.id}"><div class="mkopf"><button type="button" class="mauf" data-wissen="${E(x.zu)}"><b><span class="lab">${T`Tipp`}</span> ${T(x.text)}</b>${icon('re')}</button></div><p class="cap">${T(x.dazu)}</p><div class="reihe">${v ? `<button type="button" class="c on" data-tippan="${v.id}">${v.stunden ? T`Alle 2 Stunden erinnern` : T`Täglich erinnern`}</button>` : ''}<button type="button" class="c" data-tippweg>${T`Verstanden`}</button></div></div>` : ''; };
+const tagesTipp = () => { const x = tippJetzt(), v = x && tippVor(x); tippStand = x?.id; return x && !testJetzt() ? `<div class="card mahn" role="group" aria-label="${T`Tipp`}" data-tipp="${x.id}"><div class="mkopf"><button type="button" class="mauf" data-wissen="${E(x.zu)}"><b><span class="lab">${T`Tipp`}</span> ${T(x.text)}</b>${icon('re')}</button></div><p class="cap">${T(x.dazu)}</p><div class="reihe">${v ? `<button type="button" class="c on" data-tippan="${v.id}">${v.stunden ? T`Alle 2 Stunden erinnern` : T`Täglich erinnern`}</button>` : ''}<button type="button" class="c" data-tippweg>${T`Verstanden`}</button></div></div>` : ''; };
 function merkeTipp() {
   const k = $('[data-tipp]'), id = k?.dataset.tipp; if (!id || document.hidden || Schloss.zu() || blatt.open || app.inert || getComputedStyle(app).opacity < 1 || meta('tipps')[id]) return;
   const a = k.getBoundingClientRect(), s = $('#strahl').getBoundingClientRect(); if (a.top >= s.bottom || a.bottom <= s.top) return;
@@ -457,7 +462,7 @@ function zeitstrahl() {
   const bei = !unten && blockBei(alt.getBoundingClientRect().top + alt.clientHeight * .45), halt = bei && bei.matches('.tagb') && { t: bei.dataset.tag, y: bei.getBoundingClientRect().top };
   const war = {}; if (alt && gezeichnet === S.seite) for (const b of alt.querySelectorAll('.tagb')) war[b.dataset.tag] = b.offsetHeight;
   const frisch = !alt || gezeichnet !== S.seite; gezeichnet = S.seite; zacke = f.zacke;
-  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${tagesTipp()}${spruchZeile()}${(l => l.length ? Krank.flutJetzt(Math.max(...l)) : '')(Krank.laeuft(krankAlle(), heute()).map(s => Krank.hoch(krankAlle()[s.id], s.von, heute()).at(-1)))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
+  const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${testKarte()}${tagesTipp()}${spruchZeile()}${(l => l.length ? Krank.flutJetzt(Math.max(...l)) : '')(Krank.laeuft(krankAlle(), heute()).map(s => Krank.hoch(krankAlle()[s.id], s.von, heute()).at(-1)))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
     app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" id="lupein" data-lupe aria-label="${T`Suche`}">${icon('lupe')}<span aria-hidden="true">${T`Suche`}</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
@@ -1508,6 +1513,7 @@ const wortDazu = () => {
   if (s === 'hoert') return `<span class="cap hoerzu"><i aria-hidden="true"></i>${T`Ich höre zu. Loslassen oder nochmal tippen, wenn du fertig bist.`}</span><button type="button" class="link" data-worttonweg>${T`Verwerfen`}</button>`;
   const laeuft = { oeffnet: T`Einen Moment …`, schreibt: T`Schreibe mit …`, laeuft: T`Suche Einträge …` }[s]; if (laeuft) return cap(laeuft);
   const m = { fehler: T`Das klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`, taub: T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`, stumm: T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`, grenze: ausSatz('erzaehlen'), genug: genugSatz() }[s] || '';
+  if (s === 'grenze') return cap(m) + zuPremium();
   return hatWort() ? `${cap(m)}<button type="button" class="c on" data-fuell>${T`Einträge finden`}</button>` : m ? cap(m) : '';
 };
 const zeigeWort = () => {
@@ -1785,6 +1791,7 @@ const wochentag = t => new Date(t).toLocaleDateString(Sprachen.gebiet(), { weekd
 const genugSatz = () => T`Das waren heute sehr viele Anfragen. Morgen geht es weiter.`;
 // Warum es gerade nicht geht und ab wann wieder
 const ausSatz = was => !ki()?.grenzen[was] ? T`Das gehört zu Premium.` : was === 'tipps' ? T`Für diese Woche hast du deine Empfehlungen schon. Ab ${wochentag(ki().neu.tipps)} gibt es neue.` : T`Für heute hast du schon frei erzählt. Morgen geht es wieder.`;
+const zuPremium = () => `<button type="button" class="c" data-zupremium>${T`Premium ansehen`}</button>`;
 const grenzSatz = e => e.message === 'grenze' ? ausSatz('erzaehlen') : e.message === 'genug' ? genugSatz() : '';
 /* ---------- Frei sprechen ---------- */
 // B.text ist das Gesagte, B.liste sind die Vorschläge daraus mit ihrer stelle im Text, B.buch ist der ausgewertete Text dazu. So wird auch ein Tagebuch bearbeitet, dann hat B eine id
@@ -1824,7 +1831,7 @@ const freiInnen = () => B.ton ? `<p class="body hoerzu" role="status"><i aria-hi
   : B.stand === 'taub' ? `<p class="cap" role="status">${T`Das Mitschreiben klappt gerade nicht. Versuch es nochmal oder tippe es ein.`}</p>`
   : B.stand === 'stumm' ? `<p class="cap" role="status">${T`Ich habe nichts gehört. Sprich nochmal oder tippe es ein.`}</p>`
   : B.stand === 'laeuft' ? `<p class="cap" role="status">${T`Suche Einträge …`}</p>`
-  : B.stand === 'grenze' ? `<div class="card infos" role="status"><span class="cap">${ausSatz('erzaehlen')} ${T`Mit dem Plus kannst du jederzeit eintragen.`}</span></div>`
+  : B.stand === 'grenze' ? `<div class="card infos" role="status"><span class="cap">${ausSatz('erzaehlen')} ${T`Mit dem Plus kannst du jederzeit eintragen.`}</span>${B.id ? '' : `<div class="reihe">${zuPremium()}</div>`}</div>`
   : B.stand === 'genug' ? `<p class="cap" role="status">${genugSatz()}</p>`
   : B.stand === 'fehler' ? `<p class="cap" role="status">${T`Das klappt gerade nicht. Dein Text bleibt stehen, versuch es gleich nochmal.`}</p>`
   : !bereit() ? B.id ? `<button type="button" class="c on" data-fuell>${T`Einträge finden`}</button>` : ''
@@ -2432,6 +2439,12 @@ function vertragWarnung() {
   const laeuft = v.plan === 'monat' && v.stand === 'aktiv';
   return `<div class="card infos fehl"><b>${icon('achtung')}${laeuft ? T`Dein Premium-Abo läuft weiter` : T`Du hast noch Premium`}</b><span class="cap">${T`Ohne „Über Geräte hinweg speichern“ gehen die KI-Funktionen nicht, also auch nicht mit Premium.`} ${laeuft ? T`Abgebucht wird trotzdem, bis du kündigst.` : T`Es läuft bis ${premTag(v.bis)} und wird nicht verlängert.`}</span>${laeuft ? `<a class="link" href="${kuendLink(v)}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a>` : ''}${v.widerrufbar ? `<a class="link" href="${kuendLink(v)}&art=widerruf" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a>` : ''}</div>`;
 }
+// Aus dem Eintragen heraus: Was schon dasteht, wartet beim nächsten Eintragen als Entwurf
+function premiumMitEntwurf() {
+  if (B?.davor) B = davor(); else if (B?.kind === 'frei') B = B.text.trim() ? { ...neuerB(), t: B.t, wort: B.text } : null;
+  if (B && hatInhalt()) entwurf = { b: Object.assign(B, { wstand: '' }), seit: Date.now() };
+  return premiumBlatt('erzaehlen');
+}
 function premiumBlatt(grund = '', f) { kGrund = grund; kPrem = null; kontoBlatt('premium'); $('#titel').focus(); return ladePremium(f); }
 function premiumSeite(zurueck) {
   const x = kPrem, v = x?.vertrag, P2 = globalThis.Bedingungen;
@@ -2747,6 +2760,7 @@ addEventListener('click', async ev => {
   else if ('freinein' in d) { db.ergaenze('meta/ki', { frei: false }); ausFrei('[name=wort]'); if (hatWort()) fuelle(); }
   else if ('wortton' in d) { if (wortFrisch && ev.detail) wortFrisch = false; else if (B.ton) stoppe(B.ton); else wortAuf(); }
   else if ('worttonweg' in d) { wortStopp(); zeigeWort(); $('[data-wortton]').focus(); }
+  else if ('zupremium' in d) premiumMitEntwurf();
   else if ('wort' in d) { if (!freiAn()) { B = { ...freiLeer(), t: B.t, davor: B, mikro: d.wort === 'ton' }; freiBlatt('#titel'); } else { if (hatInhalt()) entwurf = { b: B, seit: Date.now() }; premiumBlatt('erzaehlen'); } }
   else if ('redeweg' in d) redeWeg();
   else if ('redetipp' in d) { redeWeg(); freiTippen(); }
@@ -2840,6 +2854,7 @@ addEventListener('click', async ev => {
     const weg = d.tippan && uebernimm(d.tippan); db.ergaenze('meta/tipps', { zu: heute() }); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true });
     if (weg) toast(T`Erinnerung übernommen`, T`Rückgängig`, () => { weg(); if (S.tab === 'zeit') zeitstrahl(); });
   }
+  else if (d.testan || d.testweg) { db.ergaenze('meta/ki', { testkarte: { [d.testan || d.testweg]: true } }); zeitstrahl(); if (d.testan) premiumBlatt(); else $('[data-neu]')?.focus({ preventScroll: true }); }
   else if ('rueckweg' in d) { merkeRueck(); zeitstrahl(); $('[data-neu]')?.focus({ preventScroll: true }); }
   else if (d.mittel) {
     const m = chipMittel()[+d.mittel], an = m && !mittelAn(m), art = m && mittelArt(m.name), { [art]: _, ...rest } = B.dazu || {};

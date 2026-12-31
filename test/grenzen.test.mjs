@@ -40,7 +40,7 @@ test('Die Testphase beginnt mit der Einwilligung, dauert 14 Tage, zählt keine G
   const { ki } = (await a.ruf('GET /all', null, a.neu)).o.ich; assert.equal(ki.stufe, 'test'); assert.ok(Math.abs(ki.bis - Date.now() - 14 * TAG) < 6e4);
   for (let i = 0; i < 25; i++) assert.equal((await a.ruf('POST /mahlzeit', { text: 'Pasta' }, a.neu)).st, 200);
   assert.equal((await stand(a.env, 'NEU', ki.bis - 1)).stufe, 'test');
-  const s = await stand(a.env, 'NEU', ki.bis); assert.deepEqual([s.stufe, s.rest], ['basis', { tipps: 1, erzaehlen: 1, mahlzeit: 20 }]); // was im Test war, zählt nicht mit
+  const s = await stand(a.env, 'NEU', ki.bis); assert.deepEqual([s.stufe, s.bis, s.rest], ['basis', ki.bis, { tipps: 1, erzaehlen: 1, mahlzeit: 20 }]); // was im Test war, zählt nicht mit
 });
 test('Danach: eine Woche beginnt am Montag, ein Tag um Mitternacht in Deutschland, auch mit Sommerzeit', async () => {
   const a = await aufbau(); nachTest(a); const nimm = (was, t) => fehler(begrenzt(a.env, 'NEU', was, nichts, undefined, t));
