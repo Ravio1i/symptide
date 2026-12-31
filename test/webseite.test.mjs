@@ -181,3 +181,14 @@ test('Die Telefonnummer steht im Impressum, wenn es eine gibt, sonst fehlt nur i
   for (const n of ['impressum', 'en/legal-notice']) { assert.match(lies(mit, n, 'index.html'), /<a href="tel:\+49 30 23125 000">/); assert.doesNotMatch(lies(ohne, n, 'index.html'), /tel:|Telefon|Phone|\{\{/); }
   assert.throws(() => angaben(TEST + 'keine Nummer'), /Zeile 5/);
 });
+test('Suche und Sternenhimmel: rechnet das Gerät, keine Ursache, und die Startseite nennt dieselben Preise wie die App', () => {
+  const z = kopie(); fertig(z, '1.2.3', TEST);
+  for (const [n, geraet, ursache, zyklus, preise] of [
+    ['index.html', /auf deinem Gerät, ohne KI/, /Eine Linie heißt nicht, dass das eine vom anderen kommt/, /eine Schätzung und nicht zur Verhütung gedacht/, ['2,99 € im Monat', '24,99 €']],
+    ['en/index.html', /on your device, without AI/, /A line does not mean that one comes from the other/, /an estimate that is not meant for contraception/, ['€2.99', '€24.99']],
+  ]) {
+    const t = lies(z, n), teil = k => t.split('<section class="tag ').find(x => x.startsWith(k));
+    assert.match(teil('h6'), geraet, n); assert.match(teil('h7'), ursache, n); assert.match(teil('h8'), zyklus, n);
+    for (const p of preise) assert.ok(t.includes(p), `${n}: ${p}`);
+  }
+});
