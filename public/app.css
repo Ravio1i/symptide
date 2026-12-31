@@ -873,6 +873,9 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #lupein:active{transform:scale(.92)}#lupein[hidden]{display:none}
 .mitleiste .jetzt{padding-bottom:56px}
 .mitleiste :is(#lupein,#fahrtein,#runter){visibility:hidden}
+/* Beim Blättern in die Vergangenheit machen die Knöpfe Platz (machPlatz). Für Tastatur und Vorleseprogramm bleiben sie erreichbar */
+:is(#lupein,#fahrtein){transition:transform .2s,opacity .2s}
+#strahl.frei~:is(#lupein,#fahrtein,#runter):not(:focus-visible){opacity:0;transform:translateY(12px);pointer-events:none}
 .mitleiste #strahl{-webkit-mask-image:linear-gradient(transparent 60px,#000 150px,#000 calc(100% - 96px),transparent calc(100% - 62px));mask-image:linear-gradient(transparent 60px,#000 150px,#000 calc(100% - 96px),transparent calc(100% - 62px))}
 .such #app{opacity:0}.such:not(.mitmeer) #meer{opacity:0!important}.mitmeer #meer{transform:none!important}
 .ueber{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);max-width:520px;margin:0 auto;display:flex;flex-direction:column;z-index:5;animation:rein .24s cubic-bezier(.2,.8,.2,1)}

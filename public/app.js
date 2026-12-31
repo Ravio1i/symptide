@@ -532,12 +532,21 @@ let rahmen = 0, sicht = null;
 const phasenText = (t, p, kopf) => { const m = mitlauf(t); return !m ? zyklusText(t, p, kopf) : meta('start').himmel === himmelArt() ? T(m.wort) : ''; };
 const zyklusText = (t, p, kopf) => p?.art === 's' ? T`${p.woche}. Woche` + (kopf.length > 10 ? '' : ' · ' + p.voll) : D.phasen[p?.art] ? `${T(D.phasen[p.art][kopf.length > 10 || innerWidth < 360 ? 3 : 2])} · ${T`Tag ${p.tag}`}` : imLauf(t) ? T`Schwangerschaft` : mitZyklus() ? T`Zyklus` : '';
 // beimBlaettern: Steht derselbe vergangene Tag schon da, ist nichts neu zu rechnen, das hält das Blättern flüssig
+// Drift, Jetzt und Suche machen beim Blättern in die Vergangenheit Platz und kommen wieder, sobald es Richtung heute geht.
+// Gemessen von unten, damit nachgeladene Tage oben nicht mitzählen. Ändert sich die Höhe, war es kein Blättern
+let platz = null;
+function machPlatz(s, rest, blaettert) {
+  if (!blaettert || platz?.s !== s || platz.hoch !== s.scrollHeight) platz = { s, hoch: s.scrollHeight, rest };
+  const weit = rest - platz.rest, war = s.classList.contains('frei');
+  if (rest < 60) s.classList.remove('frei'); else if (Math.abs(weit) > 24) s.classList.toggle('frei', weit > 0);
+  if (rest < 60 || Math.abs(weit) > 24 || war === weit > 0) platz.rest = rest;
+}
 function schau(beimBlaettern) {
   const s = $('#strahl'); if (!s) return;
   const rest = s.scrollHeight - s.scrollTop - s.clientHeight, linie = s.getBoundingClientRect().top + s.clientHeight * .45;
   let t = heute();
   if (rest > 60) t = blockBei(linie)?.dataset.tag || t;
-  $('#runter').classList.toggle('da', rest > 260);
+  $('#runter').classList.toggle('da', rest > 260); machPlatz(s, rest, beimBlaettern);
   $('#meer').style.transform = `translateY(${Math.min(100, Math.max(0, rest) / 4)}%)`; // Ebbe: Richtung Vergangenheit zieht sich das Meer zurück
   const bleibt = beimBlaettern && t === sicht && t !== heute(); sicht = t;
   if (!bleibt) kopfzeile(t);

@@ -98,6 +98,17 @@ test('Offener Eintrag: Tipp und Sternbild sind zwei Knöpfe, der Tipp kommt erst
   assert.match(app, /knoepfe\(e, t && !t\.ernst\) \+ \(t && \(t\.ernst \|\| S\.tipp === e\.id\) \? wissenKarte\(t\) : ''\)/);
   assert.match(app, /else if \(d\.tippauf\) tippAuf\(k\)/); assert.match(app, /'\.stift,\.dazu,\.tipp,\.tbuch'/); assert.match(app, /S\.tipp = null; S\.wahl = e \? id : null/);
 });
+test('Drift, Jetzt und Suche machen beim Blättern zurück Platz und kommen Richtung heute wieder', () => {
+  const code = app.slice(app.indexOf('let platz = null;'), app.indexOf('function schau(beimBlaettern)'));
+  const mach = new Function(code + 'return machPlatz;')(), k = new Set(), s = { scrollHeight: 5000, classList: { contains: x => k.has(x), remove: x => k.delete(x), toggle: (x, an) => an ? k.add(x) : k.delete(x) } };
+  const nach = (...l) => { for (const r of l) mach(s, r, true); return k.has('frei'); };
+  mach(s, 0, false); assert.equal(nach(10, 40), false, 'ganz unten bleiben sie');
+  assert.equal(nach(70, 100, 130), true, 'zurück: weg'); assert.equal(nach(120, 115), true, 'ein Zittern holt sie nicht zurück');
+  assert.equal(nach(300, 290, 280, 270), false, 'Richtung heute: wieder da');
+  assert.equal(nach(400), true); s.scrollHeight = 9000; assert.equal(nach(100), true, 'andere Höhe ist kein Blättern');
+  assert.equal(nach(30), false, 'unten sind sie immer da');
+  assert.match(readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), /#strahl\.frei~:is\(#lupein,#fahrtein,#runter\):not\(:focus-visible\)\{opacity:0/);
+});
 // Ein Netz mit vielen Sternen, ohne Rechnung dahinter
 const gross = (n => ({ sterne: Array.from({ length: n }, (_, i) => ({ key: 's|' + i, name: i % 3 ? 'Symptom ' + i : 'Ein sehr langer eigener Name ' + i, roh: 'x', fach: 'k', tage: 20 + i })), paare: Array.from({ length: n }, (_, i) => [1, 2, 5].flatMap(d => { const j = (i + d) % n, a = 10 + (i * 7 + d) % 9; return [{ x: 's|' + i, y: 's|' + j, a, n: 20, c: 2, o: 100, vorher: (i % 3) / 2, danach: 1 - (i % 3) / 2, dauer: 36e5 }, { x: 's|' + j, y: 's|' + i, a, n: 20, c: 2, o: 100, vorher: 1 - (i % 3) / 2, danach: (i % 3) / 2, dauer: 36e5 }]; })).flat() }))(24);
 test('Sternenhimmel: höchstens fünf Sterne je Bild, alles bleibt im Feld, dieselben Einträge ergeben dasselbe Bild', () => {
