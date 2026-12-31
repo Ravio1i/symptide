@@ -110,6 +110,12 @@ test('Drift, Jetzt und Suche machen beim Blättern zurück Platz und kommen Rich
   assert.equal(nach(30), false, 'unten sind sie immer da');
   assert.match(readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), /#strahl\.frei~:is\(#lupein,#fahrtein,#runter\):not\(:focus-visible\)\{opacity:0/);
 });
+test('Von einem Eintrag aus zählt genau sein Name, auch wenn eine Zeitangabe darin steht', () => {
+  const l = [e(3, 12, 'essen', 'x', { teile: ['Pasta von gestern', 'Salat'] }), e(1, 12, 'essen', 'x', { teile: ['Pasta'] }), e(0, 9, 'essen', 'x', { teile: ['Pasta von gestern'] })], v = S.vorrat(l, { text: x => x.teile.join(' '), dinge: x => x.teile.map(n => ({ roh: n, name: n })) });
+  const g = S.genau({ key: 'pasta von gestern', name: 'Pasta von gestern' }, v); assert.deepEqual([g.treffer, g.wie, g.namen[0].zahl], [[l[2], l[0]], '', 2]);
+  assert.deepEqual(S.genau({ key: 'pasta', name: 'Pasta' }, v).treffer, [l[1]]); assert.deepEqual(S.genau({ key: 'reis', name: 'Reis' }, v).treffer, []);
+  assert.match(app, /setz\(`\$\{wahl\}<p class="body">\$\{nichts\}/); // die anderen Bestandteile bleiben zur Wahl, auch wenn es einen nicht mehr gibt
+});
 // Ein Stil für den Himmel hieß wie die ganzen Seiten für Einwilligung und Zyklus und machte sie unsichtbar
 test('Suche und Himmel geben keiner Klasse, die es in der App schon gab, einen neuen Stil', () => {
   const css = lies('app.css').replace(/\r/g, ''), i = css.indexOf('/* Suche und Sternenhimmel'), ohne = x => x.replace(/\/\*[^]*?\*\//g, ''); assert.ok(i > 0);

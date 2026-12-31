@@ -657,7 +657,7 @@ function sternAuf(id) {
 const sucheTeile = e => [...new Map(sDinge(e).filter(x => String(x.name || '').trim()).map(x => [x.roh.toLowerCase().trim(), x.name])).entries()].map(([key, name]) => ({ key, name }));
 function sucheVon(id) {
   const e = log().find(e => e.id === id), l = e ? sucheTeile(e) : []; if (!l.length) return; if (rede) redeFertig();
-  zeig({ v: 'suche', q: l[0].name, nur: l[0].key, teile: l, von: id });
+  zeig({ v: 'suche', q: l[0].name, genau: l[0], teile: l, von: id });
 }
 function sucheEnde(fokus) { if (!ort) return; const von = ort.von; zeig(null, false); if (fokus) (von && app.querySelector(`[data-e="${CSS.escape(von)}"]`) || $('#lupein'))?.focus({ preventScroll: true }); }
 function sucheZurueck() {
@@ -728,7 +728,7 @@ function sucheLeer() {
   return `${namen.size ? `<div class="gr"><h2 class="lab">${T`Zuletzt eingetragen`}</h2><div class="reihe">${[...namen.values()].map(x => frageKnopf(x)).join('')}</div></div>` : ''}${fragen.length ? `<div class="gr"><h2 class="lab">${T`Oder frag einfach`}</h2><div class="reihe">${fragen.map(x => frageKnopf(x)).join('')}</div></div>` : ''}${himmelKarte()}`;
 }
 function zeigeSuche() {
-  const f = Suche.finde(ort.q, vorrat(), heute(), Sprachen.ist()), max = ort.max || MEHR; ort.stand = musterKey(); document.body.classList.toggle('mitmeer', !f);
+  const f = ort.genau ? Suche.genau(ort.genau, vorrat()) : Suche.finde(ort.q, vorrat(), heute(), Sprachen.ist()), max = ort.max || MEHR; ort.stand = musterKey(); document.body.classList.toggle('mitmeer', !f);
   const setz = (h, sagt = '') => { const z = $('#serg'); z.innerHTML = h; stile(z); $('#sstatus').textContent = sagt; };
   if (!f) return setz(sucheLeer());
   if (f.tage) {
@@ -741,15 +741,15 @@ function zeigeSuche() {
     return setz(`<div><h2 class="rsatz">${titel}</h2><p class="cap">${E(n.join(' + '))}. ${T`Zuletzt am ${lang(Z.datum(f.tage[0]))}.`}</p></div><div class="slinie">${luecken(zl)}</div>${mehrKnopf(f.tage.length - max, T`${f.tage.length - max} weitere`)}`, titel);
   }
   const name1 = n => n.k === 'notiz' ? T`In Notizen` : n.name;
+  const wahl = ort.teile?.length > 1 ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${ort.teile.map((t, i) => `<button type="button" class="c${ort.genau?.key === t.key ? ' on' : ''}" aria-pressed="${ort.genau?.key === t.key}" data-steil="${i}">${E(t.name)}</button>`).join('')}</div>` : '';
   if (!f.treffer.length) {
     if (f.sonst) return setz(`<div><div class="lab">${E(name1(f.namen[0]))}</div><h2 class="rsatz">${T`Kein Eintrag ${wieWort(f)}`}</h2><p class="cap">${T`Zuletzt am ${lang(new Date(f.sonst.t))}.`}</p></div><div class="reihe">${frageKnopf(f.teile.join(' '), T`Alle ansehen`)}</div>`, T`Kein Eintrag ${wieWort(f)}`);
-    const nichts = f.teile.length ? T`Zu „${E(ort.q.trim())}“ gibt es keinen Eintrag.` : T`Kein Eintrag ${wieWort(f)}`; return setz(`<p class="body">${nichts}</p>`, nichts);
+    const nichts = f.teile.length ? T`Zu „${E(ort.q.trim())}“ gibt es keinen Eintrag.` : T`Kein Eintrag ${wieWort(f)}`; return setz(`${wahl}<p class="body">${nichts}</p>`, nichts);
   }
   const viele = f.namen.length > 1, nur = viele && f.namen.find(n => n.k === ort.nur) || null, l = nur ? f.treffer.filter(e => nur.ids.has(e.id)) : f.treffer, frage = f.teile.length ? `„${f.teile.join(' ')}“` : ort.q.trim(), name = nur ? name1(nur) : viele ? frage : name1(f.namen[0]);
   const e = l[0], n30 = new Set(l.map(x => Z.tag(x.t)).filter(t => Z.abstand(t, heute()) < 30)).size, einer = nur || !viele && f.namen[0], stern = einer && netz().sterne.find(s => s.roh.toLowerCase().trim() === einer.k); ort.treffer = l.map(x => x.id); ort.name = name;
   const zahl = l.length === 1 ? T`1 Eintrag` : T`${l.length} Einträge`;
-  const wahl = ort.teile?.length > 1 ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${ort.teile.map((t, i) => `<button type="button" class="c${ort.nur === t.key ? ' on' : ''}" aria-pressed="${ort.nur === t.key}" data-steil="${i}">${E(t.name)}</button>`).join('')}</div>` : '';
-  setz(`${wahl || (viele ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${[{ k: '', name: T`Alle` }, ...f.namen.filter((n, i) => i < 5 || n === nur)].map(n => `<button type="button" class="c${(nur?.k || '') === n.k ? ' on' : ''}" aria-pressed="${(nur?.k || '') === n.k}" data-snur="${E(n.k)}">${E(name1(n))}</button>`).join('')}</div>` : '')}
+  setz(`${wahl || (viele ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${[{ k: '', name: T`Alle` }, ...f.namen.slice(0, 5)].map(n => `<button type="button" class="c${(nur?.k || '') === n.k ? ' on' : ''}" aria-pressed="${(nur?.k || '') === n.k}" data-snur="${E(n.k)}">${E(name1(n))}</button>`).join('')}</div>` : '')}
   <div><div class="lab">${T`${E(name)}, zuletzt`}</div><h2 class="h1 santwort">${vorTagen(Z.tag(e.t))}</h2><p class="cap">${sWann(e)}</p></div>
   ${f.wie ? `<p class="cap">${zahl} ${wieWort(f)}</p>` : `<div>${jahrWelle(l)}<p class="cap">${T`An ${n30} von 30 Tagen. Je höher, desto öfter.`}</p></div>`}
   ${stern ? himmelKarte(stern.key) : ''}${trefferLinie(l, viele && !nur, max)}${mehrKnopf(l.length - max, T`${l.length - max} weitere`)}`, `${name}: ${zahl}. ${vorTagen(Z.tag(e.t))}`);
@@ -844,8 +844,8 @@ function sucheKlick(d, k) {
   else if ('sweg' in d) sucheZurueck();
   else if ('szu' in d) sucheEnde(true);
   else if ('slauf' in d) { ort.nr += +d.slauf; zumTreffer(); }
-  else if ('sfrag' in d) { Object.assign(ort, { q: d.sfrag, nur: null, teile: null, max: 0 }); $('#sfrage').value = d.sfrag; zeigeSuche(); $('#serg').scrollTop = 0; $('#sfrage').focus({ preventScroll: true }); if (matchMedia('(pointer:coarse)').matches) $('#sfrage').blur(); }
-  else if ('steil' in d) { const t = ort.teile[d.steil]; Object.assign(ort, { q: t.name, nur: t.key, max: 0 }); $('#sfrage').value = t.name; zeigeSuche(); $(`[data-steil="${d.steil}"]`)?.focus({ preventScroll: true }); }
+  else if ('sfrag' in d) { Object.assign(ort, { q: d.sfrag, nur: null, genau: null, teile: null, max: 0 }); $('#sfrage').value = d.sfrag; zeigeSuche(); $('#serg').scrollTop = 0; $('#sfrage').focus({ preventScroll: true }); if (matchMedia('(pointer:coarse)').matches) $('#sfrage').blur(); }
+  else if ('steil' in d) { const t = ort.teile[d.steil]; Object.assign(ort, { q: t.name, genau: t, max: 0 }); $('#sfrage').value = t.name; zeigeSuche(); $(`[data-steil="${d.steil}"]`)?.focus({ preventScroll: true }); }
   else if ('snur' in d) { ort.nur = d.snur; ort.max = 0; zeigeSuche(); $(`[data-snur="${CSS.escape(d.snur)}"]`)?.focus({ preventScroll: true }); }
   else if ('smehr' in d) { const n = $('#serg').querySelectorAll('[data-shin],[data-e]').length; ort.max = (ort.max || MEHR) + 40; zeigeSuche(); $('#serg').querySelectorAll('[data-shin],[data-e]')[n]?.focus({ preventScroll: true }); }
   else if ('shin' in d || 'e' in d) { const id = d.shin || d.e; zeig({ v: 'treffer', liste: ort.treffer, nr: ort.treffer.indexOf(id), name: ort.name }); }
@@ -858,7 +858,7 @@ function sucheKlick(d, k) {
   else if ('stern' in d) { if (ort.v === 'himmel') zeig({ v: 'um', key: d.stern }); else { ort.wahl = d.stern === ort.key || d.stern === ort.wahl ? null : d.stern; hWahl(); } }
   return true;
 }
-document.addEventListener('input', ev => { if (ev.target.id !== 'sfrage') return; Object.assign(ort, { q: ev.target.value, nur: null, teile: null, max: 0 }); zeigeSuche(); $('#serg').scrollTop = 0; });
+document.addEventListener('input', ev => { if (ev.target.id !== 'sfrage') return; Object.assign(ort, { q: ev.target.value, nur: null, genau: null, teile: null, max: 0 }); zeigeSuche(); $('#serg').scrollTop = 0; });
 document.addEventListener('keydown', ev => {
   if (!ort || blatt.open || Schloss.zu()) return;
   if (ev.key === 'Enter' && ev.target.id === 'sfrage') ev.target.blur(); else if (ev.key === 'Escape') { ev.preventDefault(); sucheZurueck(); }
