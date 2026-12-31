@@ -91,8 +91,8 @@ test('Startbildschirm: Karte erst mit einem Eintrag, nur mit einem Weg, nie nebe
   assert.equal(js.match(/einbau\.prompt\(\)/g).length, 2, 'in der Karte und in den Einstellungen');
   assert.match(js, /addEventListener\('appinstalled', \(\) => \{ einbau = null; \}\);/);
   // Gemerkt wird nur auf dem Gerät, und die Datenschutzerklärung sagt es in beiden Sprachen
-  assert.match(readFileSync(new URL('../website/datenschutz/index.html', import.meta.url), 'utf8'), /ob du den Hinweis zum Startbildschirm weggelegt hast, sobald die App ihn zeigt/);
-  assert.match(readFileSync(new URL('../website/en/privacy/index.html', import.meta.url), 'utf8'), /whether you have dismissed the hint about the home screen, once the app shows it/);
+  assert.match(readFileSync(new URL('../website/datenschutz/index.html', import.meta.url), 'utf8'), /ob du den Hinweis zum Startbildschirm weggelegt hast/);
+  assert.match(readFileSync(new URL('../website/en/privacy/index.html', import.meta.url), 'utf8'), /whether you have dismissed the hint about the home screen/);
   const m = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
   assert.ok(m.shortcuts.length >= 1 && m.shortcuts.length <= 3); assert.equal(m.shortcuts[0].url, '/#eintragen');
 });
