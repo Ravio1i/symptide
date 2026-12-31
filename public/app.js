@@ -2296,8 +2296,8 @@ function syncKarte(app) {
   const t = db.sammlung('log').filter(e => e.id.startsWith(app + '-') && !isNaN(new Date(e.t))).reduce((a, e) => Math.max(a, +new Date(e.t)), 0);
   return `<b class="syncstand">${syncHaken(s)}${s === 'an' && seit ? T`Verbunden seit ${premTag(seit)}` : syncWort(s)}</b>${s === 'aus' && seit ? `<span class="cap">${T`Verbunden seit ${premTag(seit)}`}</span>` : ''}<span class="cap">${t ? T`Neuester Eintrag: ${kurz(new Date(t))}, ${uhr(new Date(t))}` : T`Noch kein Eintrag angekommen`}</span>`;
 }
-// Kommt etwas an, während die Seite offen ist, ändert sich nur die Karte: Fokus und Blättern bleiben
-const syncNeu = () => { const k = $('#synckarte'); if (k && syncStand(k.dataset.app)) k.innerHTML = syncKarte(k.dataset.app); };
+// Kommt etwas an, während die Seite offen ist, ändern sich nur die Karte und der Stand der Schalter: Fokus und Blättern bleiben
+const syncNeu = () => { const k = $('#synckarte'); if (!k || !syncStand(k.dataset.app)) return; k.innerHTML = syncKarte(k.dataset.app); for (const [w, an] of [['[data-unslip]', mitUnslip()], ['[data-unslipkrank]', !!meta('unslip').krank]]) blatt.querySelector(w)?.setAttribute('aria-checked', an); };
 function syncSeite(app, block, zurueck) {
   const s = syncStand(app), seit = db.ich().unslipSeit, name = APPS[app]; if (!s) return kontoBlatt();
   oeffne(name, '', `<div class="card infos" id="synckarte" data-app="${app}">${syncKarte(app)}</div>
