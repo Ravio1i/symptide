@@ -23,7 +23,7 @@ test('Nichts über Krankheiten steht in den Dateien, aus denen etwas an die KI g
 test('Beginn und Ende zählen für den Zeitstrahl, auch wenn sonst nichts eingetragen ist', () => {
   assert.deepEqual(Krank.grenzen({ b: m.b }), ['2026-12-01', '2026-12-03']); assert.deepEqual(Krank.grenzen({}), []);
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  assert.match(app.match(/function nachladen\(s\) \{[\s\S]*?\n\}/)[0], /Krank\.grenzen\(meta\('krank'\)\)/);
+  assert.match(app.match(/function nachladen\(s\) \{[\s\S]*?\n\}/)[0], /Krank\.grenzen\(krankAlle\(\)\)/);
 });
 test('Zurück auf vorübergehend: Ein Ende vor dem neuen Beginn fällt weg', () => {
   assert.equal(Krank.ende({ von: '2026-12-20', bis: '2026-12-03' }), null); assert.equal(Krank.ende(m.b), '2026-12-03');
@@ -70,4 +70,29 @@ test('Gemaltes ersetzt nur die Angaben dieser Tage und nie Tage außerhalb des Z
   assert.deepEqual(verlauf({ von: '2026-12-25', mal: { '2026-12-26': 1 } }), { verlauf: { '2026-12-26': 1 } });
   assert.match(app, /x = \{ verlauf: \{ \.\.\.K\.verlauf, \.\.\.krVerlauf\(\)\.verlauf \} \}/, 'die Vorschau zeigt, was gespeichert wird');
   assert.deepEqual(verlauf(V.v), {}); assert.deepEqual(verlauf({ ...V.v, dauer: true, mal: { '2026-12-28': 3 } }), {});
+});
+const weh = (t, level) => ({ id: 'unslip-' + t, kind: 'symptom', name: 'Rückenschmerzen', level, t }), frei = t => ({ id: 'unslip-' + t, kind: 'unslip', name: 'Keine Rückenschmerzen', t });
+test('Aus Unslip: Die Welle folgt den Schmerzangaben, eine gilt bis zur nächsten, ohne Schmerzen endet sie', () => {
+  const x = Krank.ausUnslip([weh('2026-12-20T08:00:00.000Z', 3), weh('2026-12-22T08:00:00.000Z', 1), frei('2026-12-23T08:00:00.000Z'), frei('2026-12-24T08:00:00.000Z'), weh('2026-12-27T08:00:00.000Z', 2)]), k = { unslip: x };
+  assert.deepEqual(Krank.schuebe(x), [{ von: '2026-12-20', bis: '2026-12-23' }, { von: '2026-12-27', bis: null }]);
+  assert.deepEqual(['20', '21', '22'].map(t => Krank.stufen(x, '2026-12-20', '2026-12-' + t)[0]), [3, 3, 1]);
+  assert.deepEqual(['19', '21', '25', '29'].map(t => Krank.am(k, '2026-12-' + t, H).length), [0, 1, 0, 1]);
+  assert.deepEqual(Krank.laeuft(k, H).map(s => [s.name, s.tag, s.schub]), [['Bandscheibenvorfall', 3, false]]); // „Tag 3“, das Wort Schub sagt die App hier nicht
+});
+test('Aus Unslip: Kommt der Schmerz am selben Tag wieder, bleibt es ein Zeitraum', () => {
+  assert.deepEqual(Krank.schuebe(Krank.ausUnslip([weh('2026-12-20T08:00:00.000Z', 2), frei('2026-12-21T08:00:00.000Z'), weh('2026-12-21T18:00:00.000Z', 1)])), [{ von: '2026-12-20', bis: null }]);
+});
+test('Aus Unslip zählt nur, was Unslip selbst über den Rücken sagt', () => {
+  const t = '2026-12-20T08:00:00.000Z', selbst = { ...weh(t, 3), id: 'abc' }, kopf = { ...weh(t, 3), name: 'Kopfschmerzen' }, einheit = { ...frei(t), name: 'Einheit Kraft' };
+  assert.deepEqual(Krank.schuebe(Krank.ausUnslip([selbst, kopf, einheit, frei(t)])), []);
+  const nacht = { ...frei('2026-12-21T06:00:00.000Z'), name: 'Nacht ohne Rückenschmerzen' };
+  assert.deepEqual(Krank.schuebe(Krank.ausUnslip([weh(t, 1), nacht])), [{ von: '2026-12-20', bis: null }]); // sagt nur etwas über die Nacht
+});
+test('Bandscheibenvorfall gibt es nur, wenn Unslip verbunden und der Schalter an ist, und nie in meta/krank', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), zeile = app.match(/const krankAlle = .*/)[0];
+  const alle = (krank, stand) => new Function('meta', 'syncStand', 'Krank', 'db', 'log', `let krStand = null, krUnslip = null; ${zeile} return krankAlle();`)(k => k === 'unslip' ? { krank } : { a: m.a }, () => stand, Krank, { stand: () => 1 }, () => [weh('2026-12-28T08:00:00.000Z', 2)]);
+  assert.deepEqual(Object.keys(alle(true, 'an')), ['a', 'unslip']);
+  for (const [k, s] of [[undefined, 'an'], [false, 'an'], [true, 'aus'], [true, null]]) assert.deepEqual(Object.keys(alle(k, s)), ['a']);
+  for (const z of app.split('\n').filter(z => z.includes("ergaenze('meta/krank'"))) assert.ok(!z.includes('krankAlle'), z.slice(0, 80));
+  assert.match(app, /if \(id === 'unslip'\) return kontoBlatt\('unslip'\)/); // geändert wird es dort, wo der Schalter ist
 });

@@ -73,3 +73,9 @@ test('Verbindungen: je App eine Zeile mit Haken und Wort, Schalter und Trennen a
   assert.match(js, /db\.beobachte\(\(\) => \{[^\n]*syncNeu\(\);/); // Neues erscheint auch bei offener Seite
   assert.match(js, /s === 'aus' && seit \?/); // ausgeschaltet bleibt sichtbar, seit wann verbunden ist
 });
+test('Ändert ein anderer Tab die Schalter von Unslip, zeigt die offene Seite den neuen Stand', () => {
+  const zeile = js.match(/const syncNeu = .*/)[0], stand = {}, karte = { dataset: { app: 'unslip' } };
+  const neu = (an, krank) => new Function('$', 'syncStand', 'syncKarte', 'mitUnslip', 'meta', 'blatt', zeile + ' syncNeu();')(() => karte, () => 'an', () => 'neu', () => an, () => ({ krank }), { querySelector: w => ({ setAttribute: (k, v) => { stand[w + k] = v; } }) });
+  neu(true, true); assert.equal(karte.innerHTML, 'neu'); assert.deepEqual(stand, { '[data-unslip]aria-checked': true, '[data-unslipkrank]aria-checked': true });
+  neu(false, undefined); assert.deepEqual(stand, { '[data-unslip]aria-checked': false, '[data-unslipkrank]aria-checked': false });
+});

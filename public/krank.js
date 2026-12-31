@@ -9,7 +9,7 @@ globalThis.Krank = (() => {
   const liste = m => Object.entries(m || {}).filter(([, x]) => x?.name).map(([id, x]) => ({ ...x, id }));
   const schuebe = x => Object.entries(x.schub || {}).filter(([, s]) => s).map(([von, s]) => ({ von, bis: s.bis || null })).sort((a, b) => a.von < b.von ? -1 : 1);
   // Zeiträume, in denen man wirklich krank war: bei Dauerhaftem nur die Schübe, sonst wäre jeder Tag markiert
-  const zeiten = m => liste(m).flatMap(x => (x.dauer ? schuebe(x) : x.von ? [{ von: x.von, bis: x.bis || null }] : []).map(s => ({ id: x.id, name: x.name, schub: !!x.dauer, ...s })));
+  const zeiten = m => liste(m).flatMap(x => (x.dauer ? schuebe(x) : x.von ? [{ von: x.von, bis: x.bis || null }] : []).map(s => ({ id: x.id, name: x.name, schub: !!x.dauer && !x.quelle, ...s })));
   // Tage, an denen etwas beginnt oder endet, für den Zeitstrahl
   const grenzen = m => zeiten(m).flatMap(x => [x.von, x.bis]).filter(Boolean);
   // Ein Ende vor dem Beginn gilt nicht. So etwas entsteht, wenn man zwischen chronisch und vorübergehend wechselt
@@ -25,6 +25,20 @@ globalThis.Krank = (() => {
   const hoch = (x, von, t) => { const l = stufen(x, von, t); return l.length ? l : [2]; };
   // Das Stärkste, was an einem Tag lief, für die Drift. null, wenn nichts war
   const staerkste = (m, t, heute) => am(m, t, heute).map(s => ({ ...s, v: Math.max(...hoch(m[s.id], s.von, t)) })).sort((a, b) => b.v - a.v)[0] || null;
+
+  // Verlauf aus Unslip, nur wenn die Person das selbst einschaltet (ADR-0031). Berechnet, nie gespeichert.
+  // Jede Schmerzangabe gilt, bis die nächste kommt, „Keine Rückenschmerzen“ beendet den Zeitraum. l: die Einträge, nach Zeit sortiert
+  function ausUnslip(l) {
+    const schub = {}, verlauf = {}; let von = null, zuletzt = null;
+    for (const e of l) {
+      if (!e.id.startsWith('unslip-')) continue; const t = Z.tag(e.t);
+      if (e.kind === 'symptom' && e.name === 'Rückenschmerzen' && e.level >= 1 && e.level <= 3) {
+        if (!von) { von = zuletzt && schub[zuletzt].bis === t ? zuletzt : t; schub[von] = { bis: null }; zuletzt = von; } // am selben Tag wieder da: derselbe Zeitraum
+        verlauf[new Date(e.t).toISOString()] = e.level;
+      } else if (e.kind === 'unslip' && e.name === 'Keine Rückenschmerzen' && von) { schub[von].bis = t; von = null; }
+    }
+    return { name: 'Bandscheibenvorfall', dauer: true, quelle: 'unslip', schub, verlauf };
+  }
 
   /* ---------- Die Welle dazu ---------- */
   const r = n => Math.round(n * 10) / 10, WEIT = v => 8 + v * 27;
@@ -46,5 +60,5 @@ globalThis.Krank = (() => {
     for (let i = 0; i <= n; i++) { const x = i < n ? b * (i + .5) / n : b, ny = y(w[Math.min(i, n - 1)]), c = (x - vx) / 2; d += `C${r(vx + c)} ${r(vy)} ${r(x - c)} ${r(ny)} ${r(x)} ${r(ny)}`; vx = x; vy = ny; }
     return `<svg viewBox="0 0 ${b} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="fw" d="${d}V${h}H0Z"/><path class="fk" d="${d}"/></svg>`;
   }
-  return { AKUT, DAUER, liste, schuebe, zeiten, grenzen, ende, am, laeuft, stufen, hoch, staerkste, flut, flutJetzt, welle };
+  return { AKUT, DAUER, liste, schuebe, zeiten, grenzen, ende, am, laeuft, stufen, hoch, staerkste, ausUnslip, flut, flutJetzt, welle };
 })();

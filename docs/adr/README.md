@@ -34,3 +34,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0028](0028-aktivitaeten-mit-name-und-dauer.md) | An activity is only a name and a duration and says where it came from | Proposed | [#42](https://github.com/trashures/symptide/issues/42) |
 | [0029](0029-tagebuch-mit-markierten-stellen.md) | The whole text you told is kept as a diary, the places that became entries point to them | Proposed |  |
 | [0030](0030-erinnerungen-bei-veralteter-einwilligung.md) | Reminders continue while a new consent is outstanding, withdrawing ends them | Proposed | [#141](https://github.com/trashures/symptide/issues/141) |
+| [0031](0031-bandscheibenvorfall-aus-unslip.md) | Back pain from Unslip can be shown as a herniated disc, only if the person turns it on | Proposed |  |
