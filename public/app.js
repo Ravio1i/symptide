@@ -174,7 +174,7 @@ const tippZu = e => {
   return tippWissen(e) + (s ? `<button type="button" class="tipp" data-imbuch="${E(e.id)}"><span>„${s[0]}<strong>${s[1]}</strong>${s[2]}“</span><b>${T`Im Tagebuch zeigen`}</b></button>` : ''); };
 // Unter dem offenen Eintrag: ein Knopf für den Tipp, einer zum Sternbild. Der Tipp selbst erscheint erst beim Antippen
 const hatStern = e => Sterne.von({ sterne: [] }, e, e.kind === 'essen' ? essen(e) : undefined).length;
-const knoepfe = (e, tipp) => tipp || hatStern(e) ? `<span class="dazu">${tipp ? `<button type="button" class="rund rahmen" data-tippauf="${E(e.id)}" aria-expanded="${S.tipp === e.id}" aria-label="${T`Tipp`}">${icon('birne')}</button>` : ''}${hatStern(e) ? `<button type="button" class="rund rahmen" data-ehimmel="${E(e.id)}" aria-label="${T`Was oft dazu kommt`}"><svg class="i stz" viewBox="-12 -12 24 24" aria-hidden="true"><path d="${Sterne.spitz(10)}"/></svg></button>` : ''}</span>` : '';
+const knoepfe = (e, tipp) => tipp || hatStern(e) ? `<span class="eknopf">${tipp ? `<button type="button" class="rund rahmen" data-tippauf="${E(e.id)}" aria-expanded="${S.tipp === e.id}" aria-label="${T`Tipp`}">${icon('birne')}</button>` : ''}${hatStern(e) ? `<button type="button" class="rund rahmen" data-ehimmel="${E(e.id)}" aria-label="${T`Was oft dazu kommt`}"><svg class="i stz" viewBox="-12 -12 24 24" aria-hidden="true"><path d="${Sterne.spitz(10)}"/></svg></button>` : ''}</span>` : '';
 const tippVon = e => imLauf(Z.tag(e.t)) && G.warnung(e) ? { zu: G.ZEICHEN, text: T`Das kann in der Schwangerschaft ein Warnzeichen sein.`, ernst: true } : Nachschlag.tipp(e);
 const wissenKarte = t => `<button type="button" class="tipp${t.ernst ? ' ernst' : ''}" data-wissen="${E(t.zu)}"><span>${E(t.text)}</span><b>${T`Mehr dazu`}</b></button>`;
 const tippWissen = e => {
@@ -243,7 +243,7 @@ function imTagebuch(id) { const n = buecher.get(id); if (!n) return; zumEintrag(
 // Auf- und Zuklappen ohne neu zu zeichnen, damit es weich läuft und nichts springt
 function klappe(id) {
   const hol = x => x && document.querySelector(`[data-e="${CSS.escape(x)}"]`), alt = hol(S.wahl), auf = S.wahl !== id && hol(id), e = auf && log().find(x => x.id === id);
-  if (alt) { alt.classList.remove('wahl'); alt.setAttribute('aria-expanded', false); alt.parentNode.querySelectorAll('.stift,.dazu,.tipp,.tbuch').forEach(x => x.remove()); }
+  if (alt) { alt.classList.remove('wahl'); alt.setAttribute('aria-expanded', false); alt.parentNode.querySelectorAll('.stift,.eknopf,.tipp,.tbuch').forEach(x => x.remove()); }
   S.tipp = null; S.wahl = e ? id : null; if (!e) return;
   if (!auf.querySelector('.auf')) auf.insertAdjacentHTML('beforeend', mehr(e));
   auf.offsetWidth; auf.classList.add('wahl'); auf.setAttribute('aria-expanded', true); auf.parentNode.insertAdjacentHTML('beforeend', stift(e) + tippZu(e));
@@ -764,7 +764,7 @@ const dauerWort = ms => { const h = ms / 36e5; return h < .75 ? T`etwa eine halb
 function himmelBild() {
   const um = ort.v === 'um', N = netz(), allein = um && !Sterne.nachbarn(N, ort.key).length; if (um ? allein && !ort.stern : !N.paare.length) return sucheZurueck(); // inzwischen gelöscht
   const neu = !H || !$('#hfeld'); ort.stand = musterKey(); document.body.classList.add('mitmeer'); sFeld.setAttribute('aria-label', T`Sternenhimmel`);
-  if (neu) sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<h1 class="h1" id="htitel" tabindex="-1"></h1></div><p class="cap hsatz" id="hsatz"></p><div class="reihe" id="hteile" role="group" aria-label="${T`Auswahl`}"></div><div id="hfeld"><svg id="hlin" aria-hidden="true"></svg><span class="seite lab" id="hv">${T`meist vorher`}</span><span class="seite lab" id="hn">${T`meist danach`}</span><div id="hst"></div></div><div id="hkarte" role="status"></div>`;
+  if (neu) sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<h1 class="h1" id="htitel" tabindex="-1"></h1></div><p class="cap hsatz" id="hsatz"></p><div class="reihe" id="hteile" role="group" aria-label="${T`Auswahl`}"></div><div id="hfeld"><svg id="hlin" aria-hidden="true"></svg><span class="hrand lab" id="hv">${T`meist vorher`}</span><span class="hrand lab" id="hn">${T`meist danach`}</span><div id="hst"></div></div><div id="hkarte" role="status"></div>`;
   H = { st: neu ? new Map() : H.st, war: neu ? null : H.war, linien: [] }; sFeld.classList.toggle('rundum', um);
   const x = um && umStern(ort), titel = um ? T`Rund um ${gebeugt(x, 'en')}` : T`Sternenhimmel`;
   $('#htitel').textContent = titel; $('#hsatz').textContent = allein ? '' : um ? T`Je näher ein Stern, desto öfter am selben Tag.` : T`Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.`;

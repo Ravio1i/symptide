@@ -96,7 +96,7 @@ test('Sternenhimmel: Verdauung hat je Zustand einen Stern, die Zustände stehen 
 });
 test('Offener Eintrag: Tipp und Sternbild sind zwei Knöpfe, der Tipp kommt erst beim Antippen, Warnungen stehen immer da', () => {
   assert.match(app, /knoepfe\(e, t && !t\.ernst\) \+ \(t && \(t\.ernst \|\| S\.tipp === e\.id\) \? wissenKarte\(t\) : ''\)/);
-  assert.match(app, /else if \(d\.tippauf\) tippAuf\(k\)/); assert.match(app, /'\.stift,\.dazu,\.tipp,\.tbuch'/); assert.match(app, /S\.tipp = null; S\.wahl = e \? id : null/);
+  assert.match(app, /else if \(d\.tippauf\) tippAuf\(k\)/); assert.match(app, /'\.stift,\.eknopf,\.tipp,\.tbuch'/); assert.match(app, /S\.tipp = null; S\.wahl = e \? id : null/);
 });
 test('Drift, Jetzt und Suche machen beim Blättern zurück Platz und kommen Richtung heute wieder', () => {
   const code = app.slice(app.indexOf('let platz = null;'), app.indexOf('function schau(beimBlaettern)'));
@@ -108,6 +108,13 @@ test('Drift, Jetzt und Suche machen beim Blättern zurück Platz und kommen Rich
   assert.equal(nach(400), true); s.scrollHeight = 9000; assert.equal(nach(100), true, 'andere Höhe ist kein Blättern');
   assert.equal(nach(30), false, 'unten sind sie immer da');
   assert.match(readFileSync(new URL('../public/app.css', import.meta.url), 'utf8'), /#strahl\.frei~:is\(#lupein,#fahrtein,#runter\):not\(:focus-visible\)\{opacity:0/);
+});
+// Ein Stil für den Himmel hieß wie die ganzen Seiten für Einwilligung und Zyklus und machte sie unsichtbar
+test('Suche und Himmel geben keiner Klasse, die es in der App schon gab, einen neuen Stil', () => {
+  const css = lies('app.css').replace(/\r/g, ''), i = css.indexOf('/* Suche und Sternenhimmel'), ohne = x => x.replace(/\/\*[^]*?\*\//g, ''); assert.ok(i > 0);
+  const vorher = new Set([...ohne(css.slice(0, i)).matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1])); assert.ok(vorher.has('seite'));
+  const wahl = [...ohne(css.slice(i)).matchAll(/([^{}]+)\{/g)].flatMap(m => m[1].split(',')).map(x => x.trim());
+  assert.deepEqual(wahl.filter(x => /^\.[\w-]+(:[\w-]+)*$/.test(x) && vorher.has(x.match(/^\.([\w-]+)/)[1])), []);
 });
 // Ein Netz mit vielen Sternen, ohne Rechnung dahinter
 const gross = (n => ({ sterne: Array.from({ length: n }, (_, i) => ({ key: 's|' + i, name: i % 3 ? 'Symptom ' + i : 'Ein sehr langer eigener Name ' + i, roh: 'x', fach: 'k', tage: 20 + i })), paare: Array.from({ length: n }, (_, i) => [1, 2, 5].flatMap(d => { const j = (i + d) % n, a = 10 + (i * 7 + d) % 9; return [{ x: 's|' + i, y: 's|' + j, a, n: 20, c: 2, o: 100, vorher: (i % 3) / 2, danach: 1 - (i % 3) / 2, dauer: 36e5 }, { x: 's|' + j, y: 's|' + i, a, n: 20, c: 2, o: 100, vorher: 1 - (i % 3) / 2, danach: (i % 3) / 2, dauer: 36e5 }]; })).flat() }))(24);
