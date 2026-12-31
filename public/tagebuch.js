@@ -60,6 +60,24 @@ globalThis.Tagebuch = (() => {
   const erzaehlt = (text, l) => stuecke(text, l.filter(x => x.stelle).map(x => ({ von: x.stelle[0], bis: x.stelle[1] }))).filter(s => !s.ids).flatMap(s => s.text.match(/\p{L}{2,}/gu) || []).length > 3;
   // Aus welchem Tagebuch ein Eintrag kommt: Kennung des Eintrags → Tagebuch
   const woher = log => new Map(log.filter(ist).flatMap(n => n.marken.map(m => [m.id, n])));
+  // Der Faden vom Tagebuch zu seinen Einträgen, für die Einträge eines Tages in ihrer Reihenfolge: Kennung → [{ buch, eigen, oben, unten }].
+  // eigen: gehört dazu, sonst zieht der Faden nur vorbei. oben und unten sind die Seite neben der Linie (-1, 1), 0 heißt, dort ist kein Faden.
+  // Er pendelt von Eintrag zu Eintrag. Laufen zwei nebeneinander, bleibt jeder auf seiner Seite
+  function faeden(l) {
+    const da = new Map(l.map((e, i) => [e.id, i])), je = new Map(), z = [];
+    for (const n of l.filter(ist)) { const orte = [...new Set([da.get(n.id), ...n.marken.map(m => da.get(m.id))])].filter(i => i !== undefined).sort((a, b) => a - b); if (orte.length > 1) z.push({ id: n.id, orte, von: orte[0], bis: orte.at(-1) }); }
+    z.sort((a, b) => a.von - b.von);
+    for (const [i, x] of z.entries()) {
+      const neben = z.filter(y => y !== x && y.von <= x.bis && y.bis >= x.von), belegt = neben.filter(y => z.indexOf(y) < i).map(y => y.seite);
+      x.seite = !neben.length ? 0 : belegt.includes(1) && !belegt.includes(-1) ? -1 : 1;
+      let luecke = 0; const seite = () => x.seite || (luecke % 2 ? 1 : -1);
+      for (let k = x.von; k <= x.bis; k++) {
+        const eigen = x.orte.includes(k), oben = k > x.von ? seite() : 0; if (eigen && k > x.von) luecke++;
+        const id = l[k].id; je.set(id, [...(je.get(id) || []), { buch: x.id, eigen, oben, unten: k < x.bis ? seite() : 0 }]);
+      }
+    }
+    return je;
+  }
   // Der Satz um eine Stelle, gekürzt: [davor, Stelle, danach]
   const satzUm = (text, von, bis) => { const ende = text.slice(bis).search(/[.!?](?=\s|$)|\n/); return [Math.max(...[...text.slice(0, von).matchAll(/[.!?]\s+|\n/g)].map(m => m.index + m[0].length), 0), ende < 0 ? text.length : bis + ende]; };
   function satz(text, { von, bis }) {
@@ -92,5 +110,5 @@ globalThis.Tagebuch = (() => {
     }
     return l.sort((a, b) => a.stelle[0] - b.stelle[0]);
   }
-  return { ist, stuecke, mitziehen, abgleich, nurText, wohin, ordne, teile, erzaehlt, woher, satz, finde };
+  return { ist, stuecke, mitziehen, abgleich, nurText, wohin, ordne, teile, erzaehlt, woher, faeden, satz, finde };
 })();

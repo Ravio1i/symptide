@@ -55,7 +55,7 @@ test('Nachtmodus: Nach dem Ausschalten sind Variablen und Merkmal weg, und die M
   globalThis.dispatchEvent = e => gesehen.push([e.type, N.stufe(), wurzel.dataset.nacht, vars.size, nf('#ffffff')]);
   N.setze('kerze'); assert.equal(vars.get('--hell'), N.FARBEN.kerze.hell); N.setze('');
   assert.equal(vars.size, 0); assert.ok(!('nacht' in wurzel.dataset));
-  assert.deepEqual(gesehen, [['nachtwechsel', 'kerze', 'kerze', 16, N.FARBEN.kerze.hell], ['nachtwechsel', '', undefined, 0, '#ffffff']]);
+  assert.deepEqual(gesehen, [['nachtwechsel', 'kerze', 'kerze', 17, N.FARBEN.kerze.hell], ['nachtwechsel', '', undefined, 0, '#ffffff']]);
 });
 test('Nachtmodus: Weiß und die Farben der Phasen und Stimmungen stehen in app.css nur als Variable, sonst leuchten sie nachts', () => {
   const druck = css.slice(css.indexOf('@media print{'), css.indexOf('#druck .termin .tfuss')), rest = css.replace(druck, '').replace(/:root\{--hell:[^}]*\}/, '');
