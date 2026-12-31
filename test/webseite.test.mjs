@@ -75,6 +75,14 @@ test('Jede Seite gibt es auf Deutsch und Englisch, gleich aufgebaut und miteinan
   }
 });
 
+test('Die Absenderzeile führt auf jeder Seite zur Übersicht der Apps, nicht auf die Startseite von Trashures', () => {
+  for (const n of seiten) {
+    const t = lies(ordner, n), zeile = n.startsWith('en/') ? 'a project by' : 'ein Projekt von';
+    assert.ok(t.includes(`Symptide, ${zeile} <a href="https://get.trashures.app/projekte/">Trashures</a></span>`), n);
+    assert.equal(t.split('https://get.trashures.app').length, 2, `${n}: genau ein Link zu Trashures`);
+  }
+});
+
 test('Die Webseite geht mit jedem Merge auf main online, nur unter sympti.de, dort prüft sie der Deploy', () => {
   const w = lies(wurzel, 'wrangler.website.jsonc');
   assert.match(w, /"workers_dev": false/); assert.doesNotMatch(w, /"env"|"workers_dev": true/);
