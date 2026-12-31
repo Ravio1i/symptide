@@ -173,7 +173,7 @@ test('Preisseite: dieselben Bedingungen und Preise wie in der App, mit Anbieter'
     const t = lies(z, n, 'index.html').replaceAll('&#34;', '"'); assert.ok(t.includes(`<dt>${preis}</dt>`));
     for (const [titel] of Bedingungen.text({ telefon: 'x' }, PREISE, en, GRENZEN)) assert.ok(t.includes(`<h3>${titel}</h3>`), titel);
     assert.match(t, /Test Person, Testweg 1, 12345 Teststadt, .*test@example\.com, (Telefon|phone): \+49 30 23125 000/); assert.doesNotMatch(t, /undefined|\{\{/);
-    assert.match(t, en ? /not on sale yet/ : /noch nicht kaufen/);
+    assert.match(t, en ? /You buy Premium in the app/ : /Premium kaufst du in der App/); assert.doesNotMatch(t, /not on sale yet|noch nicht kaufen/);
   }
 });
 test('Die Telefonnummer steht im Impressum, wenn es eine gibt, sonst fehlt nur ihre Zeile', () => {
