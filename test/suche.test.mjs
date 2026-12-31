@@ -31,6 +31,13 @@ test('Suche: Zeitangaben auf Deutsch und Englisch', () => {
   assert.deepEqual(z('the day before yesterday', 'en'), ['', tag(2), tag(2)]); assert.deepEqual(z('cramps last week', 'en'), ['cramps', '2026-12-07', '2026-12-13']);
   for (const q of ['Marmelade', 'mayo', 'okapi', 'ma']) assert.equal(z(q)[1], '', q);
 });
+test('Suche: „in der letzten Woche“, Namen, die wie ein Monat anfangen, und die Dosis vor dem Namen', () => {
+  for (const q of ['in der letzten Woche', 'vorigen Woche', 'letzter woche']) assert.equal(S.zeitraum('krämpfe ' + q, H).von, '2026-12-07', q);
+  const g = (q, l = [s(30, 9, 'Kopfschmerzen'), e(5, 9, 'med', 'Novalgin'), e(4, 20, 'essen', 'Mai Tai', { teile: ['Mai Tai'] })]) => { const r = S.finde(q, vorrat(l), H); return [r.wie, r.treffer.map(x => x.name)]; };
+  assert.deepEqual(g('nov'), ['', ['Novalgin']]); assert.deepEqual(g('Mai Tai'), ['', ['Mai Tai']]);
+  assert.deepEqual(g('Kopfschmerzen im November'), ['monat', ['Kopfschmerzen']]); assert.deepEqual(g('kopfschmerzen nov'), ['monat', ['Kopfschmerzen']]); assert.deepEqual(g('im nov'), ['monat', ['Kopfschmerzen']]); assert.equal(g('novalgin nov')[0], 'monat');
+  assert.deepEqual(f('400 ibuprofen').namen.map(n => n.k), ['ibuprofen']); assert.deepEqual(f('400 ibuprofen').treffer, f('ibuprofen 400').treffer);
+});
 test('Suche: Nichts im Zeitraum nennt das letzte Mal, nur ein Zeitraum zeigt alles daraus', () => {
   const r = f('ibuprofen gestern'); assert.deepEqual([r.treffer.length, r.wie, r.sonst.kind], [0, 'gestern', 'notiz']);
   assert.deepEqual(ids(f('vorgestern')), [tag(2) + ' Pizza']); assert.equal(f('gestern').sonst.name, 'Pizza');
@@ -92,6 +99,7 @@ test('Suche und Sternenhimmel bleiben auf dem Gerät, speichern nichts und nenne
 });
 test('Zurück geht in der Suche einen Schritt zurück. Abmelden, ein anderer Reiter und eine Mitteilung beenden sie', () => {
   assert.match(app, /if \(!blatt\.open && ort\) \{ sucheZurueck\(\); if \(ort\) sucheRein\(\); return; \}/); assert.match(app, /history\.state\?\.blatt \|\| history\.state\?\.suche\) history\.replaceState/);
+  assert.match(app, /requestAnimationFrame\(\(\) => \{\n    if \(ort\?\.v !== 'treffer' \|\| ort\.liste\[ort\.nr\] !== id\) return;/); assert.match(app, /ohneZeit\(e\) \? trefferZeile\(e, true, false\) : zeile\(/);
   assert.match(app, /if \(geht && S\.da\) merkTab\(\);/); // sonst holt der alte Anker nach „Kalender“ die Timeline zurück
   assert.match(app, /ort\.nr = Math\.min\(ort\.nr, ort\.liste\.length - 1\); return zumTreffer\(\)/); assert.match(app, /if \(!da\.has\(ort\.wahl\)\) ort\.wahl = null/); assert.match(app, /ort\.teil = Math\.min\(ort\.teil, /);
   assert.match(app, /function tuer\([^\n]*\n[^\n]*sucheEnde\(\)/); assert.match(app, /function zeigeTab\(t\) \{\n  sucheEnde\(\);/); assert.match(app, /S\.push = false; sucheEnde\(\);/); assert.match(app, /blatt\.open \|\| ort \|\| rede/);

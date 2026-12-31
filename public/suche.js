@@ -16,18 +16,20 @@ globalThis.Suche = (() => {
     for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] !== b[j - 1])); v = n; }
     return v[b.length];
   }
-  // Zeitangabe in der Frage: { rest, von, bis, wie }. wie ist 'gestern', 'woche-1' und so weiter oder 'monat'
-  function zeitraum(frage, heute, sprache = 'de') {
+  // Zeitangabe in der Frage: { rest, von, bis, wie }. wie ist 'gestern', 'woche-1' und so weiter oder 'monat'.
+  // heisst sagt, ob die Wörter zusammen ein eingetragener Name sind: „nov“ ist dann Novalgin und „Mai Tai“ kein Mai, „im Nov“ bleibt der Monat
+  function zeitraum(frage, heute, sprache = 'de', heisst = () => false) {
     const montag = Z.plus(heute, -((Z.datum(heute).getDay() + 6) % 7)), tag = n => [Z.plus(heute, n), Z.plus(heute, n)];
     const q = ` ${klein(frage).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
     const FEST = sprache === 'en'
       ? [['vorgestern', / (the )?day before yesterday /, tag(-2)], ['gestern', / yesterday /, tag(-1)], ['heute', / today /, tag(0)], ['woche-1', / last week /, [Z.plus(montag, -7), Z.plus(montag, -1)]], ['woche', / this week /, [montag, heute]]]
-      : [['vorgestern', / vorgestern /, tag(-2)], ['gestern', / gestern /, tag(-1)], ['heute', / heute /, tag(0)], ['woche-1', / (letzte|letzter|vorige|voriger) woche /, [Z.plus(montag, -7), Z.plus(montag, -1)]], ['woche', / (diese|dieser) woche /, [montag, heute]]];
+      : [['vorgestern', / vorgestern /, tag(-2)], ['gestern', / gestern /, tag(-1)], ['heute', / heute /, tag(0)], ['woche-1', / (letzte|vorige)[rn]? woche /, [Z.plus(montag, -7), Z.plus(montag, -1)]], ['woche', / diese[rn]? woche /, [montag, heute]]];
     for (const [wie, re, [von, bis]] of FEST) if (re.test(q)) return { rest: q.replace(re, ' ').trim(), von, bis, wie };
     for (const w of q.trim().split(' ')) {
       const i = w.length < 3 ? -1 : MONATE[sprache].findIndex(m => m.startsWith(w === 'sept' ? 'sep' : w)); if (i < 0) continue;
       // Ohne Jahr ist der letzte solche Monat gemeint, mit Jahr genau dieser
       const jetzt = Z.datum(heute), genannt = q.match(/ (20\d\d) /), jahr = genannt ? +genannt[1] : jetzt.getFullYear() - (i > jetzt.getMonth() ? 1 : 0);
+      if (!genannt && !new RegExp(` (im|in) ${w} `).test(q) && heisst(worte(q).filter(x => !FUELL[sprache].has(x)))) continue;
       let rest = q.replace(` ${w} `, ' '); if (genannt) rest = rest.replace(` ${genannt[1]} `, ' ');
       return { rest: rest.trim(), von: Z.tag(new Date(jahr, i, 1, 12)), bis: Z.tag(new Date(jahr, i + 1, 0, 12)), wie: 'monat' };
     }
@@ -42,7 +44,7 @@ globalThis.Suche = (() => {
   //   treffer: die Einträge, namen: [{ k, name }] worum es geht (k 'notiz' heißt: steht nur in Notizen), sonst: der letzte Treffer außerhalb des Zeitraums
   //   oder tage: Tage, an denen alles Gesuchte vorkam, mit den Einträgen dazu, das Neueste zuerst
   function finde(frage, v, heute, sprache = 'de') {
-    const { rest, von, bis, wie } = zeitraum(frage, heute, sprache), glieder = worte(rest).join(' ').split(/ (?:und|and) /).map(g => worte(g).filter(w => !FUELL[sprache].has(w))).filter(g => g.length), teile = glieder.flat(); if (!teile.length && !wie) return null;
+    const { rest, von, bis, wie } = zeitraum(frage, heute, sprache, w => v.l.some(x => x.d.some(d => new Set(d.w).size >= w.length && w.every(t => d.w.some(n => n.startsWith(t)))))), glieder = worte(rest).join(' ').split(/ (?:und|and) /).map(g => worte(g).filter(w => !FUELL[sprache].has(w))).filter(g => g.length), teile = glieder.flat(); if (!teile.length && !wie) return null;
     const hat = (x, t) => x.w.some(w => w.startsWith(t));
     teile.forEach((t, i) => {
       if (v.l.some(x => hat(x, t))) return;
@@ -63,7 +65,7 @@ globalThis.Suche = (() => {
     const sonst = !treffer.length && wie ? v.l.findLast(x => teile.every(t => hat(x, t))) : null, namen = new Map();
     const merke = (x, k, name) => { const n = namen.get(k) || { k, name, zahl: 0, ids: new Set() }; n.zahl++; n.ids.add(x.e.id); namen.set(k, n); };
     for (const x of treffer.length ? treffer : sonst ? [sonst] : []) {
-      const d = x.d.filter(d => !teile.length || d.w.some(w => w.startsWith(teile[0])));
+      const t = teile.find(t => x.d.some(d => alle(d.w, [t]))), d = x.d.filter(d => !teile.length || t && alle(d.w, [t])); // „400 Ibuprofen“ heißt auch Ibuprofen
       if (d.length) d.forEach(d => merke(x, klein(d.roh), d.name)); else merke(x, 'notiz', '');
     }
     return { ...kopf, treffer: treffer.map(x => x.e).reverse(), namen: [...namen.values()].sort((a, b) => b.zahl - a.zahl), sonst: sonst?.e || null };

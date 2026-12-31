@@ -643,15 +643,19 @@ document.body.insertAdjacentHTML('beforeend', '<svg class="vh" aria-hidden="true
 // Vor einer Überschrift und vor der Schlange hört die Linie auf
 const luecken = z => z.map((h, i) => z[i + 1] === undefined || /^<div class="(spause|z ab3 luft)/.test(z[i + 1]) ? h.replace('class="z ', 'class="z kurz ') : h).join('');
 const ueberschrift = text => `<div class="z ab3 luft"><h3 class="tag mitte tagw">${text}</h3></div>`;
+function trefferZeile(e, mitName, mitTag = true) {
+  const d = new Date(e.t), s = e.kind === 'symptom', g = s && e.side === 'g', lv = s ? ' lv' + (+e.level || 2) : '';
+  const tag = tagKurz(d), name = e.kind === 'essen' ? T(e.art || 'Essen') : ohneZeit(e) ? nenne(e.name) : wort(e), zeit = ohneZeit(e) ? '' : `<small class="num">${uhr(d)}</small>`;
+  const innen = `<span class="kz">${s ? '' : e.kind === 'stimmung' ? gesicht(e.level) : ['stuhl', 'unslip'].includes(e.kind) ? '' : icon(e.kind === 'periode' ? 'tropfen' : bildVon(e))}${mitName ? `<span>${E(name)}</span>${mitTag ? `<small>${tag}</small>` : ''}` : `<span>${tag}</span>`}${zeit}</span>`;
+  return `<div class="z ab1"><span class="platz ${s ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${s ? `chip ${g ? 'g' : 'k'}${lv}` : 'tag mitte eintrag'}" data-shin="${E(e.id)}" aria-label="${E(`${name}, ${tag}${ohneZeit(e) ? '' : ', ' + uhr(d)}. ${T`In der Timeline zeigen`}`)}">${innen}</button></span>${s ? '<span class="bead"></span>' : ''}</div>`;
+}
 // Die Treffer an derselben Linie wie in der Timeline: Körper links, Gefühl rechts, alles andere auf der Linie. Wonach gesucht ist, weiß man, darum steht der Tag darin
 function trefferLinie(l, mitName, max) {
   const z = []; let mon = '', war = null;
   for (const e of l.slice(0, max)) {
-    const d = new Date(e.t), t = Z.tag(e.t), m = monatJahr(d), lueck = war ? Z.abstand(t, war) : 0, s = e.kind === 'symptom', g = s && e.side === 'g', lv = s ? ' lv' + (+e.level || 2) : ''; war = t;
+    const d = new Date(e.t), t = Z.tag(e.t), m = monatJahr(d), lueck = war ? Z.abstand(t, war) : 0; war = t;
     if (m !== mon) { mon = m; z.push(ueberschrift(m)); } else if (lueck >= TREFFER_LUECKE) z.push(`<div class="spause"><svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 0C20 8 10 7 10 14S30 23 30 30 20 36 20 44"/></svg><span class="cap">${T`${lueck} Tage dazwischen`}</span></div>`);
-    const tag = tagKurz(d), name = e.kind === 'essen' ? T(e.art || 'Essen') : ohneZeit(e) ? nenne(e.name) : wort(e), zeit = ohneZeit(e) ? '' : `<small class="num">${uhr(d)}</small>`;
-    const innen = `<span class="kz">${s ? '' : e.kind === 'stimmung' ? gesicht(e.level) : ['stuhl', 'unslip'].includes(e.kind) ? '' : icon(e.kind === 'periode' ? 'tropfen' : bildVon(e))}${mitName ? `<span>${E(name)}</span><small>${tag}</small>` : `<span>${tag}</span>`}${zeit}</span>`;
-    z.push(`<div class="z ab1"><span class="platz ${s ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${s ? `chip ${g ? 'g' : 'k'}${lv}` : 'tag mitte eintrag'}" data-shin="${E(e.id)}" aria-label="${E(`${name}, ${tag}${ohneZeit(e) ? '' : ', ' + uhr(d)}. ${T`In der Timeline zeigen`}`)}">${innen}</button></span>${s ? '<span class="bead"></span>' : ''}</div>`);
+    z.push(trefferZeile(e, mitName));
   }
   return `<div class="slinie">${luecken(z)}</div>`;
 }
@@ -682,7 +686,7 @@ function zeigeSuche() {
     if (!f.tage.length) return setz(`<p class="body">${T`Das kam bisher nie am selben Tag vor.`}</p>`, T`Das kam bisher nie am selben Tag vor.`);
     ort.treffer = f.treffer.map(e => e.id); ort.name = n.join(' + ');
     const je = new Map(); for (const e of f.treffer) { const t = Z.tag(e.t); je.set(t, [e, ...(je.get(t) || [])]); }
-    const zl = f.tage.slice(0, max).flatMap(t => [ueberschrift(tagKurz(Z.datum(t)) + (t.slice(0, 4) === heute().slice(0, 4) ? '' : ' ' + t.slice(0, 4))), ...je.get(t).filter(e => !ohneZeit(e)).map(e => zeile(e, 0, false, D.vorn))]);
+    const zl = f.tage.slice(0, max).flatMap(t => [ueberschrift(tagKurz(Z.datum(t)) + (t.slice(0, 4) === heute().slice(0, 4) ? '' : ' ' + t.slice(0, 4))), ...je.get(t).map(e => ohneZeit(e) ? trefferZeile(e, true, false) : zeile(e, 0, false, D.vorn))]);
     return setz(`<div><h2 class="rsatz">${titel}</h2><p class="cap">${E(n.join(' + '))}. ${T`Zuletzt am ${lang(Z.datum(f.tage[0]))}.`}</p></div><div class="slinie">${luecken(zl)}</div>${mehrKnopf(f.tage.length - max, T`${f.tage.length - max} weitere`)}`, titel);
   }
   const name1 = n => n.k === 'notiz' ? T`In Notizen` : n.name;
@@ -707,6 +711,7 @@ function zumTreffer() {
   }
   S.seite = D.vorn.id; S.wahl = null; springe(Z.tag(e.t)); leisteText(); if (ohneZeit(e)) return;
   requestAnimationFrame(() => {
+    if (ort?.v !== 'treffer' || ort.liste[ort.nr] !== id) return; // schon woanders hingetippt
     zumEintrag([id]);
     // Der Treffer gehört in die freie Mitte zwischen Kopf und Leiste, auch auf kleinen Bildschirmen. Erst ist er aufgeklappt, dann stimmt seine Höhe
     const s = $('#strahl'), dran = () => ort?.v === 'treffer' && ort.liste[ort.nr] === id && s.isConnected && s.querySelector(`[data-e="${CSS.escape(id)}"]`); let selbst = false;
