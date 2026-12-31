@@ -262,7 +262,7 @@ button.tag:after{content:"";position:absolute;inset:-9px 0}
 #runter.da{opacity:1;visibility:visible;transform:none}
 
 /* Drift: Fahrt durch die Vergangenheit. Die Leinwand füllt alles, Kopf und Knöpfe liegen darüber */
-#fahrtein{position:absolute;left:24px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;height:44px;padding:0 14px 0 11px;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,var(--hell));color:var(--ac);display:flex;align-items:center;gap:6px;font-size:var(--t1);font-weight:600;transition:transform .15s}
+#fahrtein{position:absolute;left:24px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;height:44px;padding:0;justify-content:center;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,var(--hell));color:var(--ac);display:flex;align-items:center;font-size:var(--t1);font-weight:600;transition:transform .15s}
 #fahrtein:active,.flauf:active{transform:scale(.92)}
 #fahrtein[hidden]{display:none}
 .faehrt #app{visibility:hidden;content-visibility:hidden}
@@ -883,12 +883,16 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 
 /* Suche und Sternenhimmel. Die Suche liegt über der App, unter demselben Himmel. Der Stern ist der aus der Drift */
 :root{--stern:#FFF6DF}[data-nacht]{--stern:var(--hell)}
-#lupein{position:absolute;right:24px;bottom:calc(80px + env(safe-area-inset-bottom));height:44px;padding:0 14px 0 11px;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,var(--hell));color:var(--ac);display:flex;align-items:center;gap:6px;font-size:var(--t1);font-weight:600;transition:transform .15s}
+#lupein{position:absolute;right:24px;bottom:calc(80px + env(safe-area-inset-bottom));min-width:44px;height:44px;padding:0;justify-content:center;border:1px solid var(--rand);border-radius:22px;background:color-mix(in srgb,var(--bg) 88%,var(--hell));color:var(--ac);display:flex;align-items:center;font-size:var(--t1);font-weight:600;transition:transform .15s}
 #lupein:active{transform:scale(.92)}#lupein[hidden]{display:none}
 .mitleiste .jetzt{padding-bottom:56px}
 .mitleiste :is(#lupein,#fahrtein,#runter){visibility:hidden}
 /* Beim Blättern in die Vergangenheit machen die Knöpfe Platz (machPlatz). Für Tastatur und Vorleseprogramm bleiben sie erreichbar */
-:is(#lupein,#fahrtein){transition:transform .2s,opacity .2s}
+/* Nur das Zeichen, der Name kommt bei langem Druck, mit der Maus beim Darüberfahren und mit der Tastatur beim Fokus */
+:is(#lupein,#fahrtein){transition:transform .2s,opacity .2s;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+:is(#lupein,#fahrtein) span{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .25s,padding .25s,opacity .2s}
+:is(#lupein,#fahrtein):is(.mitwort,:focus-visible) span{max-width:120px;padding:0 0 0 6px;opacity:1}:is(#lupein,#fahrtein):is(.mitwort,:focus-visible){padding:0 14px 0 11px}
+@media (hover:hover){:is(#lupein,#fahrtein):hover{padding:0 14px 0 11px}:is(#lupein,#fahrtein):hover span{max-width:120px;padding:0 0 0 6px;opacity:1}}
 #strahl.frei~:is(#lupein,#fahrtein,#runter):not(:focus-visible){opacity:0;transform:translateY(12px);pointer-events:none}
 .mitleiste #strahl{-webkit-mask-image:linear-gradient(transparent 60px,#000 150px,#000 calc(100% - 96px),transparent calc(100% - 62px));mask-image:linear-gradient(transparent 60px,#000 150px,#000 calc(100% - 96px),transparent calc(100% - 62px))}
 .such #app{opacity:0}.such:not(.mitmeer) #meer{opacity:0!important}.mitmeer #meer{transform:none!important}

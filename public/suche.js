@@ -70,11 +70,16 @@ globalThis.Suche = (() => {
     }
     return { ...kopf, treffer: treffer.map(x => x.e).reverse(), namen: [...namen.values()].sort((a, b) => b.zahl - a.zahl), sonst: sonst?.e || null };
   }
+  // Von einem Eintrag aus: alle mit genau diesem Namen. Er wird nicht als Frage gelesen, „Pasta von gestern“ meint keinen Tag
+  function genau({ key, name }, v) {
+    const l = v.l.filter(x => x.d.some(d => klein(d.roh) === key)).map(x => x.e).reverse();
+    return { teile: [name], von: '', bis: '', wie: '', treffer: l, namen: [{ k: key, name, zahl: l.length, ids: new Set(l.map(e => e.id)) }], sonst: null };
+  }
   // Ein halbes Jahr als Welle: je Woche, an wie vielen Tagen es vorkam, weich gezeichnet, von 0 bis 1. letzte: die Woche des jüngsten Treffers
   function welle(tage, heute, wochen = 26) {
     const je = Array(wochen).fill(0); for (const t of new Set(tage)) { const w = wochen - 1 - Math.floor(Z.abstand(t, heute) / 7); if (w >= 0 && w < wochen) je[w]++; }
     const weich = je.map((n, i) => ((je[i - 1] ?? n) + 2 * n + (je[i + 1] ?? n)) / 4), hoch = Math.max(2.4, ...weich); // wenige Treffer bleiben eine flache Welle
     return { werte: weich.map(n => n / hoch), letzte: je.findLastIndex(n => n > 0) };
   }
-  return { finde, vorrat, zeitraum, abstand, welle, MONATE };
+  return { finde, genau, vorrat, zeitraum, abstand, welle, MONATE };
 })();
