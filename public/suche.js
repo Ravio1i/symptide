@@ -37,7 +37,7 @@ globalThis.Suche = (() => {
   }
   // Einmal je Stand der Einträge: jeder Eintrag mit seinen Wörtern. text und dinge kommen aus app.js, dort stehen die angezeigten Namen
   const vorrat = (alle, { text, dinge }) => {
-    const l = alle.map(e => ({ e, tag: Z.tag(e.t), w: worte(text(e)), d: dinge(e).map(d => ({ ...d, w: worte(d.roh + ' ' + d.name) })) }));
+    const l = alle.map(e => ({ e, tag: Z.tag(e.t), w: worte(text(e)), d: dinge(e).map(d => ({ ...d, w: worte(d.roh + ' ' + d.name + ' ' + (d.auch || '')) })) }));
     return { l, namen: new Set(l.flatMap(x => x.d.flatMap(d => d.w))) };
   };
   // Ergebnis: null ohne Frage, sonst { teile, von, bis, wie } und dazu

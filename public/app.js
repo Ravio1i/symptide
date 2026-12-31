@@ -580,8 +580,8 @@ let ort = null, weg = [], sFeld = null, sLeiste = null;
 const MEHR = 20, TREFFER_LUECKE = 10; // Einträge auf einmal, Tage ohne Treffer bis zur Schlange
 const sucheAuf = () => !!sFeld; // liegt sie über der App? Bei den Treffern in der Timeline nicht
 // Was man an einem Eintrag suchen kann: Namen in beiden Sprachen, Dosis, Notiz. Eine Mahlzeit zählt mit ihren Teilen
-const sDinge = e => e.kind === 'essen' ? essen(e).map(n => ({ roh: n, name: n })) : ['symptom', 'med', 'aktiv', 'unslip', 'krank'].includes(e.kind) ? [{ roh: e.name, name: nenne(e.name) }] : [{ roh: 'art-' + e.kind + (e.level || ''), name: e.kind === 'periode' ? T`Periode` : wort(e) }];
-const sText = e => e.kind === 'periode' ? `Periode ${T`Periode`}` : [e.name, e.kind === 'krank' ? nenne(e.name) : wort(e), e.art && T(e.art), e.dose, e.note].filter(Boolean).join(' ');
+const sDinge = e => Muster.zustand(e) ? [{ ...Muster.stuhl(Muster.zustand(e)), auch: 'Verdauung ' + T`Verdauung` }] : e.kind === 'essen' ? essen(e).map(n => ({ roh: n, name: n })) : ['symptom', 'med', 'aktiv', 'unslip', 'krank'].includes(e.kind) ? [{ roh: e.name, name: nenne(e.name) }] : [{ roh: 'art-' + e.kind + (e.level || ''), name: e.kind === 'periode' ? T`Periode` : wort(e) }];
+const sText = e => e.kind === 'periode' ? `Periode ${T`Periode`}` : [e.name, e.kind === 'krank' ? nenne(e.name) : wort(e), Muster.zustand(e) && Muster.stuhl(Muster.zustand(e)).name, e.art && T(e.art), e.dose, e.note].filter(Boolean).join(' ');
 let sVorrat = null, sStand = [];
 // Der Beginn einer Periode und einer Krankheit steht nicht im Log, zählt hier aber wie ein Eintrag. Er hat keine Uhrzeit
 function vorrat() {
@@ -592,6 +592,8 @@ function vorrat() {
 }
 let nStand = [], nDa = null;
 const netz = () => { const k = musterKey(); if (!gleich(nStand, k)) { nDa = Muster.amTag(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); nStand = k; } return nDa; };
+// „Rund um weichen Stuhlgang“, „nach weichem Stuhlgang“: Nur die Verdauung heißt mit einem Beiwort, das sich beugt
+const gebeugt = (x, ende) => x.fach === 'stuhl' && Sprachen.ist() === 'de' ? x.name[0].toLowerCase() + x.name.slice(1).replace('er ', ende + ' ') : x.name;
 const nStern = key => netz().sterne.find(s => s.key === key);
 // Auch wer noch kein Sternbild hat, steht mit seinen Tagen da. Gezählt wird wie im Netz
 const umStern = o => nStern(o.key) || { ...o.stern, tage: new Set(log().filter(e => Z.tag(e.t) >= netz().seit && Z.tag(e.t) <= heute() && Sterne.von(netz(), e, e.kind === 'essen' ? essen(e) : undefined).some(x => x.key === o.key)).map(e => Z.tag(e.t))).size };
@@ -616,7 +618,7 @@ function sucheAn() {
 // Aus einem Eintrag: Hat eine Mahlzeit mehrere Bestandteile, beginnt es mit dem, zu dem es am meisten gibt
 function sternAuf(id) {
   const e = log().find(e => e.id === id); if (!e) return; if (rede) redeFertig();
-  const l = Sterne.von(netz(), e, e.kind === 'essen' ? essen(e) : undefined).map(x => ({ ...x, name: x.key[0] === 's' || x.key[0] === 'a' ? nenne(x.roh) : x.name })), viel = x => Sterne.nachbarn(netz(), x.key).length; if (!l.length) return;
+  const l = Sterne.von(netz(), e, e.kind === 'essen' ? essen(e) : undefined).map(x => ({ ...x, name: /^[sa]\|/.test(x.key) ? nenne(x.roh) : x.name })), viel = x => Sterne.nachbarn(netz(), x.key).length; if (!l.length) return;
   const x = l.reduce((a, b) => viel(b) > viel(a) ? b : a); zeig({ v: 'um', key: x.key, stern: x, teile: l, von: id });
 }
 function sucheEnde(fokus) { if (!ort) return; const von = ort.von; zeig(null, false); if (fokus) (von && app.querySelector(`[data-e="${CSS.escape(von)}"]`) || $('#lupein'))?.focus({ preventScroll: true }); }
@@ -676,7 +678,7 @@ function miniBild(key) {
   const g = key ? Sterne.rundum(netz(), key, 390, 300) : Sterne.uebersicht(netz(), 342, 480), sx = key ? .144 : .164, sy = key ? .15 : .092, p = new Map(g.sterne.map(s => [s.x.key, s]));
   return `<svg class="smini" viewBox="0 0 56 44" aria-hidden="true">${g.linien.map(l => { const a = p.get(l.a), b = p.get(l.b); return `<path class="li" d="M${(a.px * sx).toFixed(1)} ${(a.py * sy).toFixed(1)}L${(b.px * sx).toFixed(1)} ${(b.py * sy).toFixed(1)}"/>`; }).join('')}${g.sterne.map(s => `<path transform="translate(${(s.px * sx).toFixed(1)} ${(s.py * sy).toFixed(1)})" d="${Sterne.spitz(s.mitte ? 6 : 3.6)}"/>`).join('')}</svg>`;
 }
-const himmelKarte = key => key ? `<button type="button" class="card rc skarte" data-sum="${E(key)}">${miniBild(key)}<span><b>${T`Was oft dazu kommt`}</b>${T`Rund um ${E(nStern(key).name)}`}</span>${icon('re')}</button>`
+const himmelKarte = key => key ? `<button type="button" class="card rc skarte" data-sum="${E(key)}">${miniBild(key)}<span><b>${T`Was oft dazu kommt`}</b>${T`Rund um ${E(gebeugt(nStern(key), 'en'))}`}</span>${icon('re')}</button>`
   : netz().paare.length ? `<button type="button" class="card rc skarte" data-shimmel>${miniBild()}<span><b>${T`Sternenhimmel`}</b>${T`Was oft zusammen vorkommt`}</span>${icon('re')}</button>`
   : `<div class="card skarte nochnichts"><span><b>${T`Sternenhimmel`}</b>${T`Noch kommt nichts oft genug zusammen vor.`}</span></div>`;
 const frageKnopf = (frage, text = frage) => `<button type="button" class="c" data-sfrag="${E(frage)}">${E(text)}</button>`;
@@ -744,7 +746,7 @@ function himmelBild() {
   const neu = !H || !$('#hfeld'); ort.stand = musterKey(); document.body.classList.add('mitmeer'); sFeld.setAttribute('aria-label', T`Sternenhimmel`);
   if (neu) sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<h1 class="h1" id="htitel" tabindex="-1"></h1></div><p class="cap hsatz" id="hsatz"></p><div class="reihe" id="hteile" role="group" aria-label="${T`Auswahl`}"></div><div id="hfeld"><svg id="hlin" aria-hidden="true"></svg><span class="seite lab" id="hv">${T`meist vorher`}</span><span class="seite lab" id="hn">${T`meist danach`}</span><div id="hst"></div></div><div id="hkarte" role="status"></div>`;
   H = { st: neu ? new Map() : H.st, war: neu ? null : H.war, linien: [] }; sFeld.classList.toggle('rundum', um);
-  const x = um && umStern(ort), titel = um ? T`Rund um ${x.name}` : T`Sternenhimmel`;
+  const x = um && umStern(ort), titel = um ? T`Rund um ${gebeugt(x, 'en')}` : T`Sternenhimmel`;
   $('#htitel').textContent = titel; $('#hsatz').textContent = allein ? '' : um ? T`Je näher ein Stern, desto öfter am selben Tag.` : T`Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.`;
   $('#hteile').innerHTML = um && ort.teile?.length > 1 ? ort.teile.map(t => `<button type="button" class="c${t.key === ort.key ? ' on' : ''}" aria-pressed="${t.key === ort.key}" data-hdran="${E(t.key)}">${E(t.name)}</button>`).join('') : '';
   const f = $('#hfeld'), B = f.clientWidth, hoch = f.clientHeight;
@@ -763,7 +765,7 @@ function himmelBild() {
     e.className = `stern wo-${s.wo}${s.mitte ? ' mitten' : ''}${e.classList.contains('fort') ? ' fort' : ''}`; $('#hst').append(e); // die Reihenfolge mit der Tabtaste folgt dem Bild
     e.querySelector('circle').setAttribute('r', s.mitte ? 34 : 13 + 9 * viel); e.querySelector('path').setAttribute('d', Sterne.spitz(s.mitte ? 15 : 7 + 5 * viel)); e.querySelector('circle').style.animationDelay = -(i * .9) + 's';
     e.querySelector('small').textContent = s.p ? tageN(s.p.a) : '';
-    e.setAttribute('aria-label', s.p ? T`${s.x.name}, an ${s.p.a} von ${s.p.n} Tagen mit ${x.name}` + ', ' + { v: T`meist vorher`, n: T`meist danach`, m: T`ohne feste Reihenfolge` }[Sterne.lage(s.p)] : `${s.x.name}, ${tageN(s.x.tage)}`);
+    e.setAttribute('aria-label', s.p ? T`${s.x.name}, an ${s.p.a} von ${s.p.n} Tagen mit ${gebeugt(x, 'em')}` + ', ' + { v: T`meist vorher`, n: T`meist danach`, m: T`ohne feste Reihenfolge` }[Sterne.lage(s.p)] : `${s.x.name}, ${tageN(s.x.tage)}`);
   });
   if (um) for (const [id, w] of [['#hv', 'v'], ['#hn', 'n']]) $(id).hidden = !g.sterne.some(s => s.p && Sterne.lage(s.p) === w);
   H.linien = g.linien; $('#hlin').setAttribute('viewBox', `0 0 ${B} ${hoch}`);
@@ -792,7 +794,7 @@ function hKarte() {
   if (!Sterne.nachbarn(N, ort.key).length) { f.innerHTML = `<div class="card"><b class="h3">${T`Noch kein Sternbild`}</b><p class="cap">${x.tage ? T`Seit dem ${lang(Z.datum(N.seit))} an ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen.` : T`Seit dem ${lang(Z.datum(N.seit))} nicht eingetragen.`} ${T`Andere Sterne kommen dazu, wenn etwas an mindestens 5 Tagen aus 3 Wochen zusammen vorkommt und deutlich öfter als sonst.`}</p>${alle}</div>`; return; }
   if (!ort.wahl) { f.innerHTML = `<div class="card"><b class="h3">${T`An ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen`}</b><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Tippe auf einen Stern für mehr.`}</p>${alle}</div>`; return; }
   const p = Sterne.nachbarn(N, ort.key).find(p => p.y === ort.wahl), y = nStern(ort.wahl), wo = Sterne.lage(p), z = (a, n, w, kl = '') => `<span>${w}</span><i class="anteil${kl}" data-stil="--a:${(100 * a / n).toFixed(1)}%"></i><span class="num">${T`${a} von ${n} Tagen`}</span>`;
-  f.innerHTML = `<div class="card"><b class="h3">${E(y.name)}</b><span class="cap">${wo === 'v' ? T`meist vorher, ${dauerWort(p.dauer)} vor ${E(x.name)}` : wo === 'n' ? T`meist danach, ${dauerWort(p.dauer)} nach ${E(x.name)}` : T`ohne feste Reihenfolge`}</span><div class="paar">${z(p.a, p.n, T`dann`)}${z(p.c, p.o, T`sonst`, ' ohne')}</div><div class="reihe"><button type="button" class="c" data-sfrage="${E(T`${x.name.split(', ')[0]} und ${y.name.split(', ')[0]}`)}">${T`Tage ansehen`}</button><button type="button" class="c" data-hmitte="${E(ort.wahl)}">${T`In die Mitte`}</button></div><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Muss nicht die Ursache sein.`}${[x, y].some(s => s.fach === 'med') ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p></div>`; stile(f);
+  f.innerHTML = `<div class="card"><b class="h3">${E(y.name)}</b><span class="cap">${wo === 'v' ? T`meist vorher, ${dauerWort(p.dauer)} vor ${E(gebeugt(x, 'em'))}` : wo === 'n' ? T`meist danach, ${dauerWort(p.dauer)} nach ${E(gebeugt(x, 'em'))}` : T`ohne feste Reihenfolge`}</span><div class="paar">${z(p.a, p.n, T`dann`)}${z(p.c, p.o, T`sonst`, ' ohne')}</div><div class="reihe"><button type="button" class="c" data-sfrage="${E(T`${x.name.split(', ')[0]} und ${y.name.split(', ')[0]}`)}">${T`Tage ansehen`}</button><button type="button" class="c" data-hmitte="${E(ort.wahl)}">${T`In die Mitte`}</button></div><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Muss nicht die Ursache sein.`}${[x, y].some(s => s.fach === 'med') ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p></div>`; stile(f);
 }
 // Alle Knöpfe der Suche. Sagt, ob einer davon gemeint war
 function sucheKlick(d, k) {

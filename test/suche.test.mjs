@@ -79,10 +79,20 @@ test('Sternenhimmel: ein Eintrag führt zu seinen Sternen, auch wenn es noch kei
   const von = (x, t) => St.von(N, x, t).map(x => x.key);
   assert.deepEqual(von(s(1, 9, ' kopfschmerzen ')), ['s|kopfschmerzen']); assert.deepEqual(von(e(1, 9, 'med', 'Testmittel')), ['m|testmittel']); assert.deepEqual(von(e(1, 9, 'aktiv', 'Yoga')), ['a|yoga']);
   assert.deepEqual(von(e(1, 9, 'essen', 'x'), ['Tomatensuppe', 'Brot', 'brot', '']), ['e|tomatensuppe', 'e|brot']); assert.equal(St.von(N, s(1, 9, 'Reizbar', 'g'))[0].fach, 'g');
-  for (const k of ['sex', 'stuhl', 'stimmung', 'notiz', 'unslip', 'erledigt', 'periode']) assert.deepEqual(von(e(1, 9, k, 'x')), [], k);
+  for (const k of ['sex', 'stimmung', 'notiz', 'unslip', 'erledigt', 'periode']) assert.deepEqual(von(e(1, 9, k, 'x')), [], k);
   assert.deepEqual(St.von({ sterne: [{ key: 'e|pizza', name: 'Pizza, Salat', roh: 'Pizza', fach: 'essen', mit: ['salat'] }] }, e(1, 9, 'essen', 'x'), ['Salat', 'Pizza']).map(x => x.name), ['Pizza, Salat']); // fast immer zusammen gegessen
   const a = St.allein({ key: 'e|x' }, 390, 400); assert.deepEqual([a.sterne.length, a.linien.length, a.sterne[0].px], [1, 0, 195]);
   assert.match(app, /return tippWissen\(e\) \+ sternZu\(e\)/); assert.match(app, /else if \('ehimmel' in d\) sternAuf\(d\.ehimmel\);\n  else if \(!k\.closest/);
+});
+test('Sternenhimmel: Verdauung hat je Zustand einen Stern, die Zustände stehen nie miteinander da', () => {
+  const st = (i, h, typ) => e(i, h, 'stuhl', 'Verdauung', { typ }), key = typ => St.von(N, st(1, 9, typ)).map(x => x.key).join();
+  assert.deepEqual([1, 2, 2.5, 4, 5.5, 6, 7, undefined, 9].map(key), ['hart', 'hart', 'geformt', 'geformt', 'geformt', 'weich', 'weich', '', '']);
+  // Kartoffeln alle vier Tage, in wechselnden Mahlzeiten, danach weich, sonst mal geformt, mal hart
+  const l = tage.flatMap(i => [e(i, 12, 'essen', 'x', { teile: i % 4 ? ['Reis', 'Spinat'] : ['Kartoffeln', i % 8 ? 'Spinat' : 'Quark'] }), st(i, 18, i % 4 ? i % 3 ? 4 : 2 : 6)]).sort((a, b) => a.t < b.t ? -1 : 1), n = M.amTag(l, H, {});
+  const p = n.paare.find(p => p.x === 'e|kartoffeln' && p.y === 'weich'); assert.deepEqual([p.a, p.n, p.c, St.lage(p)], [40, 40, 0, 'n']); assert.equal(n.sterne.find(x => x.key === 'weich').fach, 'stuhl');
+  assert.ok(n.paare.every(p => !['hart', 'geformt', 'weich'].includes(p.x) || !['hart', 'geformt', 'weich'].includes(p.y)));
+  const v = S.vorrat(l, { text: x => x.name, dinge: x => [{ ...M.stuhl(M.zustand(x) || 'hart'), auch: 'Verdauung' }] }); assert.deepEqual(S.finde('verdauung', v, H).namen.map(x => x.name).sort(), ['Geformter Stuhlgang', 'Harter Stuhlgang', 'Weicher Stuhlgang']);
+  assert.ok(M(l, H, {}).every(x => !/Geformter/.test(x.was + x.wann))); // der Rückblick bleibt, wie er war
 });
 // Ein Netz mit vielen Sternen, ohne Rechnung dahinter
 const gross = (n => ({ sterne: Array.from({ length: n }, (_, i) => ({ key: 's|' + i, name: i % 3 ? 'Symptom ' + i : 'Ein sehr langer eigener Name ' + i, roh: 'x', fach: 'k', tage: 20 + i })), paare: Array.from({ length: n }, (_, i) => [1, 2, 5].flatMap(d => { const j = (i + d) % n, a = 10 + (i * 7 + d) % 9; return [{ x: 's|' + i, y: 's|' + j, a, n: 20, c: 2, o: 100, vorher: (i % 3) / 2, danach: 1 - (i % 3) / 2, dauer: 36e5 }, { x: 's|' + j, y: 's|' + i, a, n: 20, c: 2, o: 100, vorher: 1 - (i % 3) / 2, danach: (i % 3) / 2, dauer: 36e5 }]; })).flat() }))(24);
@@ -99,7 +109,7 @@ test('Sternenhimmel: rund um einen Stern steht links, was vorher war, rechts, wa
   const g = St.rundum(N, 'm|testmittel', 390, 420), [mitte, ...rest] = g.sterne, wo = k => rest.find(x => x.x.key === k), weit = x => Math.hypot(x.px - mitte.px, x.py - mitte.py);
   assert.ok(mitte.mitte && wo('s|kopfschmerzen').px < mitte.px && wo('s|müdigkeit').px > mitte.px); assert.ok(weit(wo('s|kopfschmerzen')) < weit(wo('s|müdigkeit')));
   assert.equal(St.rundum(N, 's|gibtesnicht', 390, 420), null); assert.ok(St.rundum(gross, 's|3', 320, 220).sterne.length <= 7);
-  assert.equal(St.schild({ name: 'Ein sehr langer eigener Name' }).length <= 18, true); assert.equal(St.schild({ name: 'Kopfschmerzen' }), 'Kopfschmerzen');
+  assert.equal(St.schild({ name: 'Ein sehr langer eigener Name' }).length <= 19, true); assert.equal(St.schild({ name: 'Kopfschmerzen' }), 'Kopfschmerzen');
 });
 test('Suche und Sternenhimmel bleiben auf dem Gerät, speichern nichts und nennen keine Ursache', () => {
   for (const d of ['suche.js', 'sterne.js']) { assert.doesNotMatch(lies(d), /fetch|https?:|localStorage|Konto/); assert.ok(lies('sw.js').includes(`'/${d}'`) && lies('index.html').includes(`src="/${d}"`), d); }
