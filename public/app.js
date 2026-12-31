@@ -367,7 +367,7 @@ const musterKarte = () => { const x = musterOffen()?.fund; return x ? `<div clas
 // Zum Ende der Testphase zwei Karten, zwei Tage vorher ('bald') und danach ('ende'). Jede kommt einmal, weggetippt bleibt sie auf allen Geräten weg.
 // Nach zwei Wochen ist es zu spät dafür: Dann ging vielleicht gerade ein bezahltes Premium zu Ende, nicht die Testphase
 const testPhase = (k, gesehen, jetzt) => { const art = !k?.bis ? '' : k.stufe === 'test' && k.bis - jetzt <= 2 * 864e5 ? 'bald' : k.stufe === 'basis' && jetzt - k.bis < 14 * 864e5 ? 'ende' : ''; return art && !gesehen?.[art] ? art : ''; };
-const testJetzt = () => rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false) ? '' : testPhase(ki(), meta('ki').testkarte, Date.now());
+const testJetzt = () => rueckAngebot() || musterOffen() || mahnInnen() || einbauKarte(false) || Krank.laeuft(krankAlle(), heute()).some(s => !krIstZu(s)) ? '' : testPhase(ki(), meta('ki').testkarte, Date.now());
 const testKarte = () => { const a = testJetzt(), g = ki()?.grenzen; return a ? `<div class="card mahn" role="group" aria-label="${T`Testphase`}"><p class="body"><b>${a === 'bald' ? T`Deine Testphase endet am ${premTag(ki().bis)}.` : T`Deine Testphase ist vorbei.`}</b> ${T`Kostenlos bleiben ${g.erzaehlen}-mal am Tag frei erzählen, ${g.tipps}-mal in der Woche Empfehlungen und ${g.mahlzeit} Mahlzeiten am Tag trennen. Alles andere bleibt, wie es ist.`}${a === 'bald' ? ' ' + T`Du musst nichts kündigen.` : ''}</p><div class="reihe"><button type="button" class="c on" data-testan="${a}">${T`Premium ansehen`}</button><button type="button" class="c" data-testweg="${a}">${T`Nein danke`}</button></div></div>` : ''; };
 // Der Kopf der Karte öffnet den Eintrag dazu, der Stift die Erinnerung selbst
 // Der Rückblick meldet sich von selbst, einmal und leise: am ersten Tag eines neuen Zyklus oder nach sieben Tagen mit Einträgen.
@@ -2441,7 +2441,7 @@ function vertragWarnung() {
 }
 // Aus dem Eintragen heraus: Was schon dasteht, wartet beim nächsten Eintragen als Entwurf
 function premiumMitEntwurf() {
-  if (B?.davor) B = davor(); else if (B?.kind === 'frei') B = B.text.trim() ? { ...neuerB(), t: B.t, wort: B.text } : null;
+  if (B?.davor) B = davor(); else if (B?.kind === 'frei') B = B.text.trim() ? { ...neuerB(), t: B.t, zeitFest: B.zeitFest, wort: B.text } : null;
   if (B && hatInhalt()) entwurf = { b: Object.assign(B, { wstand: '' }), seit: Date.now() };
   return premiumBlatt('erzaehlen');
 }
