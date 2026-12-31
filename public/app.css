@@ -637,6 +637,7 @@ details[open] summary{margin-bottom:6px}
 .version{margin-top:18px;text-align:center}
 .bkopf .cap{letter-spacing:0;font-weight:500}
 .ez svg{color:var(--mute);width:16px;height:16px}
+.ez .gut{display:flex}.ez .gut svg{color:var(--ac);width:22px;height:22px}
 .ez.weg .name{color:var(--warn)}
 /* Grüner Haken: Einträge kommen an. Daneben steht es immer auch als Wort */
 .syncan{display:flex}.syncan svg.i{color:#7FE0A6;width:22px;height:22px}.syncstand{display:flex;align-items:center;gap:8px}
