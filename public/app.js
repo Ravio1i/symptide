@@ -2086,6 +2086,12 @@ const wegeBlock = block => {
   const l = kWege ? ['google', 'apple', 'email'].filter(n => kAnbieter[n] || kWege.wege.includes(n)) : [];
   return l.length ? block(l.map(n => ez(`data-anbieter="${n}"`, T(Anmelden.NAMEN[n]), kWege.wege.includes(n) ? T`Verbunden, zum Trennen antippen` : T`Verbinden`, kWege.wege.includes(n) ? '' : 'plus')).join('')) : '';
 };
+// Als wer bin ich hier angemeldet? Die Adresse kennt nur das Gerät, auf dem man sich damit angemeldet hat. Sonst steht hier, welche Wege verbunden sind
+const werText = () => [...new Set([db.ich().name, db.wer()].filter(Boolean))].join(' · ');
+const werBlock = block => {
+  const wege = (kWege?.wege || []).map(n => T(Anmelden.NAMEN[n])).join(', '), t = werText() || wege;
+  return `${t ? block(`<div class="ez wer"><span class="name">${werText() ? T`Angemeldet als` : T`Angemeldet mit`}<span class="cap">${E(t)}</span></span></div>`) : ''}${wege && !db.wer() ? `<p class="cap">${T`Deine Adresse steht hier, sobald du dich auf diesem Gerät neu mit E-Mail, Google oder Apple anmeldest. Symptide speichert sie nur auf dem Gerät.`}</p>` : ''}`;
+};
 // Nur wer einen Vertrag hat, liest hier etwas dazu. In der Widerrufsfrist erstattet der Server beim Löschen von selbst
 const kontoWeg = () => { const v = kVertrag; return kUnklar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort` : !v ? T`Widerruft deine Einwilligung und löscht alles` : v.widerrufbar ? T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, du bekommst den vollen Betrag zurück` : T`Widerruft deine Einwilligung und löscht alles. Auch Premium endet sofort, ohne Rückzahlung`; };
 const wegeVersuch = async (k, f) => {
@@ -2317,7 +2323,7 @@ function kontoBlatt(seite = '', direkt = false) {
   if (seite === 'premium') return premiumSeite(zurueck);
   if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
-  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Sonst kommst du nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
+  if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Sonst kommst du nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${werBlock(block)}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
   const offen = !db.lokal() && db.ich().einwilligung === false;
@@ -2359,7 +2365,7 @@ function kontoBlatt(seite = '', direkt = false) {
   ${kat(T`Zyklus und Schwangerschaft`, schalter('data-zyklus-um', T`Zyklus`, mitZyklus()) + (mitZyklus() && !lauf() ? ez('data-zyklus', T`Perioden und Vorhersage`, '', 're') : '') + schalter('data-schwanger-um', T`Schwangerschaft`, !!lauf()) + (lauf() ? ez('data-schwanger', T`Errechneter Termin`, wocheText(lauf()), 're') : ''))}
   ${kat(T`Eintragen`, ez('data-konto="erinnern"', T`Erinnerungen`, n ? T`${n} aktiv` : '', 're') + ez('data-konto="auswahl"', T`Auswahl anpassen`, weg ? T`${weg} ausgeblendet` : '', 're') + ez('data-konto="vorlagen"', T`Vorlagen für Notizen`, vorlagen().map(x => E(x.name)).join(', '), 're', ' kurz') + (db.lokal() ? '' : schalter('data-freium', T`Frei erzählen`, freiAn())))}
   ${kat(T`Verbindungen`, Object.keys(APPS).map(syncZeile).join(''))}
-  ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : '', 're') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
+  ${kat(T`Sicherheit und Daten`, (konto ? schalter('data-abgleich', T`Über Geräte hinweg speichern`, !db.lokal()) + schalter('data-privat', T`Privatmodus`, Schloss.an()) + ez('data-konto="zugang"', T`Anmeldung und Geräte`, ohneWeg() ? T`Noch kein Weg zurück verbunden` : E(werText()), 're', ' kurz') : '') + ez('data-konto="daten"', T`Daten und Datenschutz`, '', 're'))}
   ${kat(T`Darstellung`, ez('data-konto="nacht"', T`Nachtmodus`, nachtStand(), 're') + ez('data-konto="seiten"', T`Dimensionen`, T`${D.an(meta('seiten')).length - 1} von ${D.dim(meta('seiten')).length} an`, 're') + ez('data-konto="himmel"', T`Was läuft mit?`, T(Himmel.ARTEN.find(([k]) => k === himmelArt())[1]), 're') + schalter('data-spruch', T`Spruch des Tages`, meta('start').spruch === true) + schalter('data-mond', T`Mond beim Start`, meta('start').mond !== false) + ez('data-konto="mond"', T`Mondphasen`, T(mondTag(heute())), 're') + schalter('data-gezeiten', T`Mond bewegt das Meer`, meta('start').gezeiten !== false) + schalter('data-driftmond', T`Mond in der Drift`, meta('start').driftmond !== false) + `<div class="ez"><span class="name">${T`Sprache`}</span>${sprachWahl()}</div>`)}
   ${einbau ? block(ez('data-einbau', T`Als App installieren`)) : ''}${iosTipp()}${hinweis()}${VERSION ? `<p class="cap version">Version ${E(VERSION)}</p>` : ''}`, '', schliessen);
   $('.binnen').scrollTop = rolle;

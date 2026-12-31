@@ -77,6 +77,7 @@ async function pruefeToken(a, token, { clientId, erwartet, hole, jetzt }) {
 
 const GRUND = { 'kein konto': 'kein-konto', 'zu oft': 'zu-oft', vergeben: 'vergeben', 'schon da': 'schon-da' };
 // Schritt 2: der Rückruf. Liefert { login } für die App (steht dann in der Adresse), den gelöschten Keks und bei einer Anmeldung die Person
+// und ihre Adresse. Die Adresse ist nur für das Gerät, das sie anzeigt, gespeichert wird sie hier nirgends
 export async function rueckruf(env, name, req, url, ip, jetzt = Date.now()) {
   const a = anbieter(env, name), hole = env.HOLE || fetch, keks = setzeKeks('', a.form, 0);
   try {
@@ -92,7 +93,7 @@ export async function rueckruf(env, name, req, url, ip, jetzt = Date.now()) {
     const sicher = [true, 'true'].includes(c.email_verified) && typeof c.email === 'string' && c.email.includes('@');
     const w = { anbieter: name, kennung: await hmac(env, `${name}|${c.sub}`), adresse: sicher ? await adressHash(env, c.email) : null };
     if (ich) { await verbinde(env.DB, ich, w); return { login: 'verbunden', keks }; }
-    return { login: 'ok', keks, nutzer: await konto(env, w, ip, jetzt) };
+    return { login: 'ok', keks, nutzer: await konto(env, w, ip, jetzt), mail: sicher ? c.email : '' };
   } catch (e) {
     if (e instanceof Fehler && GRUND[e.fehler]) return { login: GRUND[e.fehler], keks };
     console.error('Anmeldung über', name, 'gescheitert:', e.message);

@@ -47,6 +47,9 @@ const keks = req => (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-s=
 // Ohne gültige Anmeldung keine Mitteilungen mehr auf diesem Gerät
 const pushAufraeumen = db => db.prepare('DELETE FROM push WHERE sitzung NOT IN (SELECT id FROM sitzungen)');
 const setzeKeks = (v, s) => ({ 'set-cookie': `__Host-s=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${s}` });
+// Reicht die Adresse von Google oder Apple einmal an das Gerät weiter, das sie in den Einstellungen anzeigt. GET /ich liest und löscht den Keks
+const werKeks = mail => `__Host-w=${mail ? b64(new TextEncoder().encode(mail)) : ''}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${mail ? 60 : 0}`;
+const liesWer = req => { const x = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-w=([\w-]+)/)?.[1]; try { return x ? new TextDecoder().decode(unb64(x)) : ''; } catch (_) { return ''; } };
 // Legt eine Sitzung an und liefert ihren Keks
 async function sitzung(db, ich) {
   const s = zufall(32);
@@ -500,7 +503,7 @@ async function api(req, env) {
     if (oidc[2] === 'start') { const z = await Oidc.start(env, oidc[1], url); kopf.set('location', z.url); kopf.append('set-cookie', z.keks); }
     else {
       const z = await Oidc.rueckruf(env, oidc[1], req, url, ip); kopf.set('location', '/?login=' + z.login); kopf.append('set-cookie', z.keks);
-      if (z.nutzer) kopf.append('set-cookie', (await sitzung(db, z.nutzer))['set-cookie']);
+      if (z.nutzer) { kopf.append('set-cookie', (await sitzung(db, z.nutzer))['set-cookie']); kopf.append('set-cookie', werKeks(z.mail || '')); }
     }
     return new Response(null, { status: 302, headers: kopf });
   }
@@ -526,7 +529,10 @@ async function api(req, env) {
   const ich = await angemeldet(req, env);
   if (!ich) return json({ fehler: 'anmelden' }, 401);
   // Nach dem Rückweg von Google oder Apple: Wer ist jetzt angemeldet, und ist das gerade erst passiert?
-  if (weg === 'GET /ich') return json({ ich, eben: await db.prepare('SELECT bis FROM sitzungen WHERE id=?').bind(await hash(keks(req))).first('bis') > Date.now() + SITZUNG - 6e4 });
+  if (weg === 'GET /ich') {
+    const eben = await db.prepare('SELECT bis FROM sitzungen WHERE id=?').bind(await hash(keks(req))).first('bis') > Date.now() + SITZUNG - 6e4, mail = eben && liesWer(req);
+    return json({ ich, eben, ...(mail && { mail }) }, 200, { 'set-cookie': werKeks('') });
+  }
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
   if (![null, ich].includes(req.headers.get('x-ich'))) return json({ fehler: 'person' }, 409);
   if (NUR_MIT.includes(weg) && !await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403);

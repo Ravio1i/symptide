@@ -67,7 +67,7 @@ window.Anmelden = (() => {
       const wert = form.querySelector('input')?.value.trim(); if (!wert) return;
       versuch(async () => {
         if (schritt === 'adresse') { email = wert; challenge = (await Konto.mailStart(wert, Sprachen.ist())).challenge; return geh('mail'); }
-        gesendet = ziffern(wert); await (verbinden ? Konto.mailVerbinden(challenge, gesendet) : Konto.mailLogin(challenge, gesendet)); await fertig();
+        gesendet = ziffern(wert); await (verbinden ? Konto.mailVerbinden(challenge, gesendet) : Konto.mailLogin(challenge, gesendet, email)); await fertig();
       });
     };
     form.onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); ab(); };

@@ -4,7 +4,7 @@
 // und wird nicht mehr angefasst, alles Neue steht in W. Beides zusammen ist der einzige Bestand, darum darf dort nichts verfallen
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
-  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', TIPPS = 'tide-tipps', KAUFMAIL = 'tide-kaufmail', RAEUMEN = 2, hoerer = new Set();
+  const KOPIE = 'tide-kopie', W = 'tide-w-', ICH = 'tide-ich', ZU = 'tide-zu', SCHLOSS = 'tide-schloss', PUSH = 'tide-push', LOKAL = 'tide-lokal', TIPPS = 'tide-tipps', KAUFMAIL = 'tide-kaufmail', WER = 'tide-wer', RAEUMEN = 2, hoerer = new Set();
   // Reine Einstellungen. Alles andere hat jemand eingetragen, auch was hier noch niemand kennt: So geht beim Vergessen einer neuen Art nichts verloren
   const EINSTELLUNG = new Set(['sprache', 'ki', 'start', 'nacht', 'seiten', 'aus', 'unslip', 'zyklus', 'tipps'].map(k => 'meta/' + k));
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
@@ -64,7 +64,7 @@ window.Konto = (() => {
   // Immer nur ein Abgleich gleichzeitig, auch über mehrere Fenster
   const einzeln = f => navigator.locks ? navigator.locks.request('symptide-abgleich', f) : f();
   // Abgemeldet: Die Kopie verschwindet, Ungesendetes bleibt verdeckt liegen, bis dieselbe Person wieder da ist
-  const sperre = () => { docs = {}; frisch = false; weg(KOPIE); weg(TIPPS); weg(KAUFMAIL); merke(ZU, 1); };
+  const sperre = () => { docs = {}; frisch = false; [KOPIE, TIPPS, KAUFMAIL, WER].forEach(weg); merke(ZU, 1); };
   const versuch = () => laeuft ??= einzeln(abgleich).finally(() => { laeuft = null; });
   const zu = e => e.status === 401 || e.status === 409;
   // Bleibt etwas liegen, kommt von selbst ein neuer Versuch: nach 3 Sekunden, dann immer seltener bis einmal pro Minute
@@ -89,7 +89,9 @@ window.Konto = (() => {
     clearTimeout(spaeter); spaeter = setTimeout(() => (laeuft || Promise.resolve()).then(sync, sync), warte);
     return ok;
   }
-  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; lokal = false; [KOPIE, ICH, ZU, SCHLOSS, PUSH, LOKAL, TIPPS, KAUFMAIL, ...schluessel()].forEach(weg); };
+  // Die Adresse, mit der sich diese Person hier angemeldet hat. Sie bleibt auf dem Gerät, der Server kennt nur ihren Prüfwert
+  const merkeWer = mail => { if (mail && ich) merke(WER, { ich: ich.id, mail }); };
+  const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; lokal = false; [KOPIE, ICH, ZU, SCHLOSS, PUSH, LOKAL, TIPPS, KAUFMAIL, WER, ...schluessel()].forEach(weg); };
   // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
   const drin = async r => {
     // Was nur hier liegt, darf eine fremde Anmeldung nicht löschen
@@ -127,9 +129,11 @@ window.Konto = (() => {
     // Welche Wege es gibt, als { email, google, apple }
     anbieter: () => ruf('GET', '/auth/providers', null, 5000),
     mailStart: (email, sprache) => ruf('POST', '/auth/email/start', { email, sprache }),
-    async mailLogin(challenge, code) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); },
+    async mailLogin(challenge, code, email) { const r = await ruf('POST', '/auth/email/verify', { challenge, code }); await drin(r); merkeWer(email); },
     // Zurück von Google oder Apple: übernimmt die Person der neuen Anmeldung. true, wenn sie höchstens eine Minute alt ist
-    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); return r.eben; },
+    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } await drin(r); merkeWer(r.mail); return r.eben; },
+    // Mit welcher Adresse ist diese Person hier angemeldet? '' heißt: Das weiß dieses Gerät nicht, zum Beispiel nach einem Passkey
+    wer: () => { const x = lies(WER, null); return x && ich && x.ich === ich.id ? String(x.mail) : ''; },
     // Verbundene Wege als { wege: ['google', …] }
     wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }),
     // Andere Apps verbinden (ADR-0025): Antwort auf die Frage, liefert die Adresse, zu der es zurückgeht
@@ -162,10 +166,10 @@ window.Konto = (() => {
       if (!lokal) return leere();
       // Nur hier vorhanden: bleibt da, gehört danach aber zu keinem Konto mehr
       for (const { k, ich: _, ...x } of wartet()) if (k) merke(k, x);
-      ich = null; [ICH, SCHLOSS, TIPPS, KAUFMAIL].forEach(weg); melde();
+      ich = null; [ICH, SCHLOSS, TIPPS, KAUFMAIL, WER].forEach(weg); melde();
     },
     // Ohne Konto loslegen. Was eine andere Person hier noch nicht gesendet hat, bleibt verdeckt liegen
-    ohneKonto() { ich = null; docs = {}; werdeLokal(); [ICH, KOPIE, ZU, SCHLOSS, TIPPS, KAUFMAIL].forEach(weg); wartet().forEach(setze); melde(); },
+    ohneKonto() { ich = null; docs = {}; werdeLokal(); [ICH, KOPIE, ZU, SCHLOSS, TIPPS, KAUFMAIL, WER].forEach(weg); wartet().forEach(setze); melde(); },
     // Bestandteile einer Mahlzeit als { teile: [...] }
     zerlege: (text, sprache) => ruf('POST', '/mahlzeit', { text, sprache }, 10000),
     // Aufnahme als Base64 in Text, als { text }
