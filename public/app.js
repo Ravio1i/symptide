@@ -28,6 +28,7 @@ const I = {
   mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
   fahrt: '<path d="M4.500 21L10 5M19.500 21L14 5M12 21v-3.500M12 13.500v-2.500M12 7.500V6"/>',
   erledigt: '<circle cx="12" cy="12" r="8.5"/><path d="M8.300 12.300l2.500 2.500 4.900-5.200"/>',
+  birne: '<path d="M9 17.500h6M10 20.500h4"/><path d="M9 17.500c0-2.200-3-3.700-3-7.500a6 6 0 0 1 12 0c0 3.800-3 5.300-3 7.500"/>',
   lupe: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L20.500 20.500"/>',
   tropfen: '<path d="M12 3.500c3.500 4.300 5.500 7.200 5.500 10.200a5.500 5.500 0 0 1-11 0c0-3 2-5.900 5.500-10.200z"/>',
 };
@@ -170,13 +171,23 @@ function mehr(e) {
 const tippZu = e => {
   if (Tagebuch.ist(e)) return buchKarte(e);
   const n = buecher.get(e.id), m = n?.marken.find(m => m.id === e.id), s = m && Tagebuch.satz(n.note, m).map(E);
-  return tippWissen(e) + sternZu(e) + (s ? `<button type="button" class="tipp" data-imbuch="${E(e.id)}"><span>„${s[0]}<strong>${s[1]}</strong>${s[2]}“</span><b>${T`Im Tagebuch zeigen`}</b></button>` : ''); };
-// Vom offenen Eintrag gleich zu seinem Sternbild
-const sternZu = e => Sterne.von({ sterne: [] }, e, e.kind === 'essen' ? essen(e) : undefined).length ? `<button type="button" class="tipp zustern" data-ehimmel="${E(e.id)}"><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="${Sterne.spitz(8)}"/></svg><b>${T`Was oft dazu kommt`}</b>${icon('re')}</button>` : '';
+  return tippWissen(e) + (s ? `<button type="button" class="tipp" data-imbuch="${E(e.id)}"><span>„${s[0]}<strong>${s[1]}</strong>${s[2]}“</span><b>${T`Im Tagebuch zeigen`}</b></button>` : ''); };
+// Unter dem offenen Eintrag: ein Knopf für den Tipp, einer zum Sternbild. Der Tipp selbst erscheint erst beim Antippen
+const hatStern = e => Sterne.von({ sterne: [] }, e, e.kind === 'essen' ? essen(e) : undefined).length;
+const knoepfe = (e, tipp) => tipp || hatStern(e) ? `<span class="dazu">${tipp ? `<button type="button" class="rund rahmen" data-tippauf="${E(e.id)}" aria-expanded="${S.tipp === e.id}" aria-label="${T`Tipp`}">${icon('birne')}</button>` : ''}${hatStern(e) ? `<button type="button" class="rund rahmen" data-ehimmel="${E(e.id)}" aria-label="${T`Was oft dazu kommt`}"><svg class="i stz" viewBox="-12 -12 24 24" aria-hidden="true"><path d="${Sterne.spitz(10)}"/></svg></button>` : ''}</span>` : '';
+const tippVon = e => imLauf(Z.tag(e.t)) && G.warnung(e) ? { zu: G.ZEICHEN, text: T`Das kann in der Schwangerschaft ein Warnzeichen sein.`, ernst: true } : Nachschlag.tipp(e);
+const wissenKarte = t => `<button type="button" class="tipp${t.ernst ? ' ernst' : ''}" data-wissen="${E(t.zu)}"><span>${E(t.text)}</span><b>${T`Mehr dazu`}</b></button>`;
 const tippWissen = e => {
   // Nur abgehakt, obwohl ein Eintrag dazugehört
   if (e.kind === 'erledigt') return Erinnern.istEintrag(e) ? `<button type="button" class="tipp" data-nachtragen="${E(e.id)}"><span>${T`Dazu ist noch nichts eingetragen.`}</span><b>${T`Jetzt nachtragen`}</b></button>` : '';
-  const t = imLauf(Z.tag(e.t)) && G.warnung(e) ? { zu: G.ZEICHEN, text: T`Das kann in der Schwangerschaft ein Warnzeichen sein.`, ernst: true } : Nachschlag.tipp(e); return t ? `<button type="button" class="tipp${t.ernst ? ' ernst' : ''}" data-wissen="${E(t.zu)}"><span>${E(t.text)}</span><b>${T`Mehr dazu`}</b></button>` : ''; };
+  const t = tippVon(e); return knoepfe(e, t && !t.ernst) + (t && (t.ernst || S.tipp === e.id) ? wissenKarte(t) : ''); }; // Warnungen stehen immer da
+// Zeigt den Tipp unter den Knöpfen und nimmt ihn wieder weg
+function tippAuf(k) {
+  const e = log().find(e => e.id === k.dataset.tippauf), t = e && tippVon(e); if (!t) return;
+  const auf = S.tipp !== e.id, z = k.parentNode; S.tipp = auf ? e.id : null; k.setAttribute('aria-expanded', auf);
+  if (!auf) return z.parentNode.querySelector('.tipp[data-wissen]')?.remove();
+  z.insertAdjacentHTML('afterend', wissenKarte(t)); z.nextElementSibling.scrollIntoView({ block: 'nearest', behavior: ruhig() ? 'auto' : 'smooth' });
+}
 const stift = e => `<button type="button" class="rund rahmen stift" data-edit="${E(e.id)}" aria-label="${T`${E(wort(e))} bearbeiten`}">${icon('stift')}</button>`;
 // Der Anfang eines längeren Textes in einer Zeile, den Rest kürzt app.css
 const anfang_ = t => String(t ?? '').slice(0, 120).replace(/\s+/g, ' ').trim();
@@ -232,8 +243,8 @@ function imTagebuch(id) { const n = buecher.get(id); if (!n) return; zumEintrag(
 // Auf- und Zuklappen ohne neu zu zeichnen, damit es weich läuft und nichts springt
 function klappe(id) {
   const hol = x => x && document.querySelector(`[data-e="${CSS.escape(x)}"]`), alt = hol(S.wahl), auf = S.wahl !== id && hol(id), e = auf && log().find(x => x.id === id);
-  if (alt) { alt.classList.remove('wahl'); alt.setAttribute('aria-expanded', false); alt.parentNode.querySelectorAll('.stift,.tipp,.tbuch').forEach(x => x.remove()); }
-  S.wahl = e ? id : null; if (!e) return;
+  if (alt) { alt.classList.remove('wahl'); alt.setAttribute('aria-expanded', false); alt.parentNode.querySelectorAll('.stift,.dazu,.tipp,.tbuch').forEach(x => x.remove()); }
+  S.tipp = null; S.wahl = e ? id : null; if (!e) return;
   if (!auf.querySelector('.auf')) auf.insertAdjacentHTML('beforeend', mehr(e));
   auf.offsetWidth; auf.classList.add('wahl'); auf.setAttribute('aria-expanded', true); auf.parentNode.insertAdjacentHTML('beforeend', stift(e) + tippZu(e));
   setTimeout(() => { if (S.wahl === id) auf.parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 280);
@@ -2696,6 +2707,7 @@ addEventListener('click', async ev => {
   else if (d.als) wortAls(d.als);
   else if ('behalt' in d) { Object.assign(B.buch, { behalten: !B.buch.behalten, hand: true }); k.setAttribute('aria-checked', B.buch.behalten); stelleFuss(); }
   else if ('buchweg' in d) buchWeg(!!d.buchweg);
+  else if (d.tippauf) tippAuf(k);
   else if (d.imbuch) imTagebuch(d.imbuch);
   else if ('buchalle' in d) buchBlatt();
   else if (d.buchmehr) { const pos = $('.binnen').scrollTop; buchBlatt(+d.buchmehr); $('.binnen').scrollTop = pos; }

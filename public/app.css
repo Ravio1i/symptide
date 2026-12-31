@@ -917,7 +917,7 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 #hkarte .card{padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;background:var(--sheet)}#hkarte .c{margin-top:10px}#hkarte .paar{width:100%}#hkarte .reihe+.cap{margin-top:10px}#hkarte .reihe{gap:7px}
 .rundum .seite[hidden]{display:none}.rundum #hfeld{margin-top:44px}.seite{top:-26px!important}
 #htitel:focus{outline:0}.hmehr{display:flex;margin:0 auto!important}
-/* Vom offenen Eintrag zu seinem Sternbild, und die Bestandteile einer Mahlzeit in einer Reihe */
-.tipp.zustern{flex-direction:row;align-items:center;gap:8px;min-height:44px}.zustern svg{width:16px;height:16px;flex:none}.zustern path{fill:var(--stern)}.zustern svg:last-child{margin-left:auto;color:var(--ac)}.zustern svg:last-child path{fill:none}
+/* Knöpfe unter dem offenen Eintrag für Tipp und Sternbild, und die Bestandteile einer Mahlzeit in einer Reihe */
+.dazu{display:flex;gap:8px;margin-top:8px;animation:tippda .26s ease-out}.dazu .rund{width:40px;height:40px;color:var(--ac)}.dazu .rund:after{content:"";position:absolute;inset:-3px}.dazu .rund{position:relative}.dazu .rund svg{width:20px;height:20px}.dazu+.tipp{scroll-margin-bottom:64px}.dazu .stz path{fill:var(--stern);stroke:none}.dazu [aria-expanded=true]{border-color:var(--ac);background:color-mix(in srgb,var(--bg) 80%,var(--ac))}
 #hteile{flex:none;flex-wrap:nowrap;overflow-x:auto;padding:12px 24px 0;scrollbar-width:none}#hteile:empty{display:none}#hteile .c{flex:none}
 @media (max-height:600px){.rundum .hsatz{display:none}}

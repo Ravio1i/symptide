@@ -82,7 +82,7 @@ test('Sternenhimmel: ein Eintrag führt zu seinen Sternen, auch wenn es noch kei
   for (const k of ['sex', 'stimmung', 'notiz', 'unslip', 'erledigt', 'periode']) assert.deepEqual(von(e(1, 9, k, 'x')), [], k);
   assert.deepEqual(St.von({ sterne: [{ key: 'e|pizza', name: 'Pizza, Salat', roh: 'Pizza', fach: 'essen', mit: ['salat'] }] }, e(1, 9, 'essen', 'x'), ['Salat', 'Pizza']).map(x => x.name), ['Pizza, Salat']); // fast immer zusammen gegessen
   const a = St.allein({ key: 'e|x' }, 390, 400); assert.deepEqual([a.sterne.length, a.linien.length, a.sterne[0].px], [1, 0, 195]);
-  assert.match(app, /return tippWissen\(e\) \+ sternZu\(e\)/); assert.match(app, /else if \('ehimmel' in d\) sternAuf\(d\.ehimmel\);\n  else if \(!k\.closest/);
+  assert.match(app, /data-ehimmel="\$\{E\(e\.id\)\}" aria-label/); assert.match(app, /else if \('ehimmel' in d\) sternAuf\(d\.ehimmel\);\n  else if \(!k\.closest/);
 });
 test('Sternenhimmel: Verdauung hat je Zustand einen Stern, die Zustände stehen nie miteinander da', () => {
   const st = (i, h, typ) => e(i, h, 'stuhl', 'Verdauung', { typ }), key = typ => St.von(N, st(1, 9, typ)).map(x => x.key).join();
@@ -93,6 +93,10 @@ test('Sternenhimmel: Verdauung hat je Zustand einen Stern, die Zustände stehen 
   assert.ok(n.paare.every(p => !['hart', 'geformt', 'weich'].includes(p.x) || !['hart', 'geformt', 'weich'].includes(p.y)));
   const v = S.vorrat(l, { text: x => x.name, dinge: x => [{ ...M.stuhl(M.zustand(x) || 'hart'), auch: 'Verdauung' }] }); assert.deepEqual(S.finde('verdauung', v, H).namen.map(x => x.name).sort(), ['Geformter Stuhlgang', 'Harter Stuhlgang', 'Weicher Stuhlgang']);
   assert.ok(M(l, H, {}).every(x => !/Geformter/.test(x.was + x.wann))); // der Rückblick bleibt, wie er war
+});
+test('Offener Eintrag: Tipp und Sternbild sind zwei Knöpfe, der Tipp kommt erst beim Antippen, Warnungen stehen immer da', () => {
+  assert.match(app, /knoepfe\(e, t && !t\.ernst\) \+ \(t && \(t\.ernst \|\| S\.tipp === e\.id\) \? wissenKarte\(t\) : ''\)/);
+  assert.match(app, /else if \(d\.tippauf\) tippAuf\(k\)/); assert.match(app, /'\.stift,\.dazu,\.tipp,\.tbuch'/); assert.match(app, /S\.tipp = null; S\.wahl = e \? id : null/);
 });
 // Ein Netz mit vielen Sternen, ohne Rechnung dahinter
 const gross = (n => ({ sterne: Array.from({ length: n }, (_, i) => ({ key: 's|' + i, name: i % 3 ? 'Symptom ' + i : 'Ein sehr langer eigener Name ' + i, roh: 'x', fach: 'k', tage: 20 + i })), paare: Array.from({ length: n }, (_, i) => [1, 2, 5].flatMap(d => { const j = (i + d) % n, a = 10 + (i * 7 + d) % 9; return [{ x: 's|' + i, y: 's|' + j, a, n: 20, c: 2, o: 100, vorher: (i % 3) / 2, danach: 1 - (i % 3) / 2, dauer: 36e5 }, { x: 's|' + j, y: 's|' + i, a, n: 20, c: 2, o: 100, vorher: 1 - (i % 3) / 2, danach: (i % 3) / 2, dauer: 36e5 }]; })).flat() }))(24);
