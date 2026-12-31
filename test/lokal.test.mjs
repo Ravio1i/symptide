@@ -227,3 +227,9 @@ test('Abmelden vergisst den Vertrag, auch wenn die Einträge auf dem Gerät blei
   assert.match(app, /await db\.abmelden\(\); vergissMuster\(\); vertragWeg\(\); if \(!db\.lokal\(\)\) return tuer\(\);/); assert.match(app, /kWege = null; vertragWeg\(\);/);
   assert.match(app, /function vertragWeg\(\) \{ kVertrag = kPrem = null; kUnklar = false; vertragT = 0; vertragLauf\+\+; \}/);
 });
+test('Ist Premium an, steht in den Einstellungen ein Haken statt eines Satzes, vorgelesen wird es weiter', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), f = app.match(/const premAn = .*/)[0];
+  const t = vm.runInNewContext(`const T = s => s[0], icon = n => '<svg data-i="' + n + '"/>'; ${f} premAn()`);
+  assert.match(t, /data-konto="premium"/); assert.match(t, /<span class="vh">, Ist an<\/span>/); assert.match(t, /data-i="erledigt"/); assert.doesNotMatch(t, /class="cap"/);
+  assert.match(app, /ki\(\)\.stufe === 'voll' \? premAn\(\) : ez\('data-konto="premium"'/);
+});
