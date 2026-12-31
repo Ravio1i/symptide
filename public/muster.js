@@ -190,7 +190,7 @@ globalThis.Muster = (() => {
         return [{ x: x.key, y: y.key, a, n: nx, c: ny - a, o: n - nx, vorher: vor, danach: nach, dauer }, { x: y.key, y: x.key, a, n: ny, c: nx - a, o: n - ny, vorher: nach, danach: vor, dauer }];
       }), drin = new Set(paare.map(p => p.x));
       const fach = { s: x => x.art === 'gefuehl' ? 'g' : 'k', e: () => 'essen', m: () => 'med', a: () => 'aktiv' };
-      return { sterne: l.filter(x => drin.has(x.key)).map(x => ({ key: x.key, roh: x.roh, name: x.name, mit: !!x.mit, fach: fach[x.key[0]](x), tage: x.tage.size })), paare, seit: tage[0] };
+      return { sterne: l.filter(x => drin.has(x.key)).map(x => ({ key: x.key, roh: x.roh, name: x.name, mit: (x.mit || []).map(n => n.toLowerCase()), fach: fach[x.key[0]](x), tage: x.tage.size })), paare, seit: tage[0] };
     }
     return fertig.map(q => ({
       was: q.y.name, wann: q.oftMit ? T`${q.wann} (oft zusammen mit ${q.oftMit.slice(0, 2).join(', ')})` : q.wann, mit: [q.a, q.n], ohne: [q.c, q.o], uhr: !!q.uhr, med: !!q.x.med,

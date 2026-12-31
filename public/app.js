@@ -170,7 +170,9 @@ function mehr(e) {
 const tippZu = e => {
   if (Tagebuch.ist(e)) return buchKarte(e);
   const n = buecher.get(e.id), m = n?.marken.find(m => m.id === e.id), s = m && Tagebuch.satz(n.note, m).map(E);
-  return tippWissen(e) + (s ? `<button type="button" class="tipp" data-imbuch="${E(e.id)}"><span>„${s[0]}<strong>${s[1]}</strong>${s[2]}“</span><b>${T`Im Tagebuch zeigen`}</b></button>` : ''); };
+  return tippWissen(e) + sternZu(e) + (s ? `<button type="button" class="tipp" data-imbuch="${E(e.id)}"><span>„${s[0]}<strong>${s[1]}</strong>${s[2]}“</span><b>${T`Im Tagebuch zeigen`}</b></button>` : ''); };
+// Vom offenen Eintrag gleich zu seinem Sternbild
+const sternZu = e => Sterne.von({ sterne: [] }, e, e.kind === 'essen' ? essen(e) : undefined).length ? `<button type="button" class="tipp zustern" data-ehimmel="${E(e.id)}"><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="${Sterne.spitz(8)}"/></svg><b>${T`Was oft dazu kommt`}</b>${icon('re')}</button>` : '';
 const tippWissen = e => {
   // Nur abgehakt, obwohl ein Eintrag dazugehört
   if (e.kind === 'erledigt') return Erinnern.istEintrag(e) ? `<button type="button" class="tipp" data-nachtragen="${E(e.id)}"><span>${T`Dazu ist noch nichts eingetragen.`}</span><b>${T`Jetzt nachtragen`}</b></button>` : '';
@@ -591,6 +593,8 @@ function vorrat() {
 let nStand = [], nDa = null;
 const netz = () => { const k = musterKey(); if (!gleich(nStand, k)) { nDa = Muster.amTag(log(), heute(), { perioden: mitZyklus() ? perioden() : {}, zeiten: zeiten(), teile: essen, stimmen: stimmen() }); nStand = k; } return nDa; };
 const nStern = key => netz().sterne.find(s => s.key === key);
+// Auch wer noch kein Sternbild hat, steht mit seinen Tagen da. Gezählt wird wie im Netz
+const umStern = o => nStern(o.key) || { ...o.stern, tage: new Set(log().filter(e => Z.tag(e.t) >= netz().seit && Z.tag(e.t) <= heute() && Sterne.von(netz(), e, e.kind === 'essen' ? essen(e) : undefined).some(x => x.key === o.key)).map(e => Z.tag(e.t))).size };
 const tageN = n => n === 1 ? T`1 Tag` : T`${n} Tage`, langDatum = fmt({ weekday: 'long', day: 'numeric', month: 'long' }), ohneZeit = e => ['periode', 'krank'].includes(e.kind);
 
 function zeig(o, merke = true) {
@@ -609,7 +613,13 @@ function zeig(o, merke = true) {
 function sucheAn() {
   if (rede) redeFertig(); S.wahl = null; merkeDim(); weg = []; zeig({ v: 'suche', q: '', fokus: true }, false);
 }
-function sucheEnde(fokus) { if (!ort) return; zeig(null, false); if (fokus) $('#lupein')?.focus({ preventScroll: true }); }
+// Aus einem Eintrag: Hat eine Mahlzeit mehrere Bestandteile, beginnt es mit dem, zu dem es am meisten gibt
+function sternAuf(id) {
+  const e = log().find(e => e.id === id); if (!e) return; if (rede) redeFertig();
+  const l = Sterne.von(netz(), e, e.kind === 'essen' ? essen(e) : undefined).map(x => ({ ...x, name: x.key[0] === 's' || x.key[0] === 'a' ? nenne(x.roh) : x.name })), viel = x => Sterne.nachbarn(netz(), x.key).length; if (!l.length) return;
+  const x = l.reduce((a, b) => viel(b) > viel(a) ? b : a); zeig({ v: 'um', key: x.key, stern: x, teile: l, von: id });
+}
+function sucheEnde(fokus) { if (!ort) return; const von = ort.von; zeig(null, false); if (fokus) (von && app.querySelector(`[data-e="${CSS.escape(von)}"]`) || $('#lupein'))?.focus({ preventScroll: true }); }
 function sucheZurueck() {
   if (ort.wahl) { const w = ort.wahl; ort.wahl = null; hWahl(); return H?.st.get(w)?.el.focus({ preventScroll: true }); }
   const o = weg.pop(); if (o) zeig({ ...o, fokus: false }, false); else sucheEnde(true);
@@ -686,7 +696,8 @@ function zeigeSuche() {
     if (!f.tage.length) return setz(`<p class="body">${T`Das kam bisher nie am selben Tag vor.`}</p>`, T`Das kam bisher nie am selben Tag vor.`);
     ort.treffer = f.treffer.map(e => e.id); ort.name = n.join(' + ');
     const je = new Map(); for (const e of f.treffer) { const t = Z.tag(e.t); je.set(t, [e, ...(je.get(t) || [])]); }
-    const zl = f.tage.slice(0, max).flatMap(t => [ueberschrift(tagKurz(Z.datum(t)) + (t.slice(0, 4) === heute().slice(0, 4) ? '' : ' ' + t.slice(0, 4))), ...je.get(t).map(e => ohneZeit(e) ? trefferZeile(e, true, false) : zeile(e, 0, false, D.vorn))]);
+    const offen = S.wahl; S.wahl = null; // der Eintrag, der in der Timeline noch offen ist, steht hier zugeklappt
+    const zl = f.tage.slice(0, max).flatMap(t => [ueberschrift(tagKurz(Z.datum(t)) + (t.slice(0, 4) === heute().slice(0, 4) ? '' : ' ' + t.slice(0, 4))), ...je.get(t).map(e => ohneZeit(e) ? trefferZeile(e, true, false) : zeile(e, 0, false, D.vorn))]); S.wahl = offen;
     return setz(`<div><h2 class="rsatz">${titel}</h2><p class="cap">${E(n.join(' + '))}. ${T`Zuletzt am ${lang(Z.datum(f.tage[0]))}.`}</p></div><div class="slinie">${luecken(zl)}</div>${mehrKnopf(f.tage.length - max, T`${f.tage.length - max} weitere`)}`, titel);
   }
   const name1 = n => n.k === 'notiz' ? T`In Notizen` : n.name;
@@ -729,15 +740,16 @@ let H = null, hBild = 0;
 const befinden = x => x.fach === 'k' || x.fach === 'g', sternBild = x => befinden(x) ? '' : dimBild(x.fach === 'med' ? mittelArt(x.roh) : x.fach);
 const dauerWort = ms => { const h = ms / 36e5; return h < .75 ? T`etwa eine halbe Stunde` : h < 1.5 ? T`etwa eine Stunde` : T`etwa ${Math.round(h)} Stunden`; };
 function himmelBild() {
-  const um = ort.v === 'um', N = netz(); if (um ? !Sterne.nachbarn(N, ort.key).length : !N.paare.length) return sucheZurueck(); // inzwischen gelöscht
+  const um = ort.v === 'um', N = netz(), allein = um && !Sterne.nachbarn(N, ort.key).length; if (um ? allein && !ort.stern : !N.paare.length) return sucheZurueck(); // inzwischen gelöscht
   const neu = !H || !$('#hfeld'); ort.stand = musterKey(); document.body.classList.add('mitmeer'); sFeld.setAttribute('aria-label', T`Sternenhimmel`);
-  if (neu) sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<h1 class="h1" id="htitel" tabindex="-1"></h1></div><p class="cap hsatz" id="hsatz"></p><div id="hfeld"><svg id="hlin" aria-hidden="true"></svg><span class="seite lab" id="hv">${T`meist vorher`}</span><span class="seite lab" id="hn">${T`meist danach`}</span><div id="hst"></div></div><div id="hkarte" role="status"></div>`;
+  if (neu) sFeld.innerHTML = `<div class="skopf">${zurueckKnopf()}<h1 class="h1" id="htitel" tabindex="-1"></h1></div><p class="cap hsatz" id="hsatz"></p><div class="reihe" id="hteile" role="group" aria-label="${T`Auswahl`}"></div><div id="hfeld"><svg id="hlin" aria-hidden="true"></svg><span class="seite lab" id="hv">${T`meist vorher`}</span><span class="seite lab" id="hn">${T`meist danach`}</span><div id="hst"></div></div><div id="hkarte" role="status"></div>`;
   H = { st: neu ? new Map() : H.st, war: neu ? null : H.war, linien: [] }; sFeld.classList.toggle('rundum', um);
-  const x = um && nStern(ort.key), titel = um ? T`Rund um ${x.name}` : T`Sternenhimmel`;
-  $('#htitel').textContent = titel; $('#hsatz').textContent = um ? T`Je näher ein Stern, desto öfter am selben Tag.` : T`Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.`;
+  const x = um && umStern(ort), titel = um ? T`Rund um ${x.name}` : T`Sternenhimmel`;
+  $('#htitel').textContent = titel; $('#hsatz').textContent = allein ? '' : um ? T`Je näher ein Stern, desto öfter am selben Tag.` : T`Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.`;
+  $('#hteile').innerHTML = um && ort.teile?.length > 1 ? ort.teile.map(t => `<button type="button" class="c${t.key === ort.key ? ' on' : ''}" aria-pressed="${t.key === ort.key}" data-hdran="${E(t.key)}">${E(t.name)}</button>`).join('') : '';
   const f = $('#hfeld'), B = f.clientWidth, hoch = f.clientHeight;
   if (!um && ort.teil) ort.teil = Math.min(ort.teil, Sterne.uebersicht(N, B, hoch).seiten - 1); // mehr Platz heißt weniger Seiten
-  const g = um ? Sterne.rundum(N, ort.key, B, hoch) : Sterne.uebersicht(N, B, hoch, ort.teil || 0), da = new Set(g.sterne.map(s => s.x.key)), von = um && H.st.get(ort.key);
+  const g = allein ? Sterne.allein(x, B, hoch) : um ? Sterne.rundum(N, ort.key, B, hoch) : Sterne.uebersicht(N, B, hoch, ort.teil || 0), da = new Set(g.sterne.map(s => s.x.key)), von = um && H.st.get(ort.key);
   H.seiten = g.seiten || 1; if (!da.has(ort.wahl)) ort.wahl = null; // der gewählte Stern kann nach einem Abgleich fehlen
   for (const [k, s] of H.st) if (!da.has(k)) { const e = s.el; e.classList.add('fort'); e.inert = true; setTimeout(() => e.remove(), 350); H.st.delete(k); }
   g.sterne.forEach((s, i) => {
@@ -776,14 +788,16 @@ function hTakt(zeit) {
 function hKarte() {
   const f = $('#hkarte'), N = netz();
   if (ort.v !== 'um') { f.innerHTML = H.seiten > 1 ? `<button type="button" class="c hmehr" data-hteil>${(ort.teil || 0) + 1 < H.seiten ? T`Weitere Sternbilder` : T`Zurück zu den häufigsten`}</button>` : ''; return; }
-  const x = nStern(ort.key);
-  if (!ort.wahl) { f.innerHTML = `<div class="card"><b class="h3">${T`An ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen`}</b><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Tippe auf einen Stern für mehr.`}</p><button type="button" class="c" data-sfrage="${E(x.name.split(', ')[0])}">${T`Alle Einträge`}</button></div>`; return; }
+  const x = umStern(ort), alle = `<button type="button" class="c" data-sfrage="${E(x.name.split(', ')[0])}">${T`Alle Einträge`}</button>`;
+  if (!Sterne.nachbarn(N, ort.key).length) { f.innerHTML = `<div class="card"><b class="h3">${T`Noch kein Sternbild`}</b><p class="cap">${x.tage ? T`Seit dem ${lang(Z.datum(N.seit))} an ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen.` : T`Seit dem ${lang(Z.datum(N.seit))} nicht eingetragen.`} ${T`Andere Sterne kommen dazu, wenn etwas an mindestens 5 Tagen aus 3 Wochen zusammen vorkommt und deutlich öfter als sonst.`}</p>${alle}</div>`; return; }
+  if (!ort.wahl) { f.innerHTML = `<div class="card"><b class="h3">${T`An ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen`}</b><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Tippe auf einen Stern für mehr.`}</p>${alle}</div>`; return; }
   const p = Sterne.nachbarn(N, ort.key).find(p => p.y === ort.wahl), y = nStern(ort.wahl), wo = Sterne.lage(p), z = (a, n, w, kl = '') => `<span>${w}</span><i class="anteil${kl}" data-stil="--a:${(100 * a / n).toFixed(1)}%"></i><span class="num">${T`${a} von ${n} Tagen`}</span>`;
   f.innerHTML = `<div class="card"><b class="h3">${E(y.name)}</b><span class="cap">${wo === 'v' ? T`meist vorher, ${dauerWort(p.dauer)} vor ${E(x.name)}` : wo === 'n' ? T`meist danach, ${dauerWort(p.dauer)} nach ${E(x.name)}` : T`ohne feste Reihenfolge`}</span><div class="paar">${z(p.a, p.n, T`dann`)}${z(p.c, p.o, T`sonst`, ' ohne')}</div><div class="reihe"><button type="button" class="c" data-sfrage="${E(T`${x.name.split(', ')[0]} und ${y.name.split(', ')[0]}`)}">${T`Tage ansehen`}</button><button type="button" class="c" data-hmitte="${E(ort.wahl)}">${T`In die Mitte`}</button></div><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Muss nicht die Ursache sein.`}${[x, y].some(s => s.fach === 'med') ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p></div>`; stile(f);
 }
 // Alle Knöpfe der Suche. Sagt, ob einer davon gemeint war
 function sucheKlick(d, k) {
   if ('lupe' in d) sucheAn();
+  else if ('ehimmel' in d) sternAuf(d.ehimmel);
   else if (!k.closest('.ueber,#tleiste')) return false;
   else if ('sweg' in d) sucheZurueck();
   else if ('szu' in d) sucheEnde(true);
@@ -795,6 +809,7 @@ function sucheKlick(d, k) {
   else if ('shimmel' in d) zeig({ v: 'himmel' });
   else if ('sum' in d) zeig({ v: 'um', key: d.sum });
   else if ('sfrage' in d) zeig({ v: 'suche', q: d.sfrage });
+  else if ('hdran' in d) { const x = ort.teile.find(t => t.key === d.hdran); zeig({ ...ort, key: x.key, stern: x, wahl: null }, false); $(`[data-hdran="${CSS.escape(x.key)}"]`)?.focus({ preventScroll: true }); }
   else if ('hmitte' in d) { ort.wahl = null; zeig({ v: 'um', key: d.hmitte }); }
   else if ('hteil' in d) zeig({ v: 'himmel', teil: ((ort.teil || 0) + 1) % H.seiten }, false);
   else if ('stern' in d) { if (ort.v === 'himmel') zeig({ v: 'um', key: d.stern }); else { ort.wahl = d.stern === ort.key || d.stern === ort.wahl ? null : d.stern; hWahl(); } }

@@ -75,6 +75,15 @@ test('Sternenhimmel: Zufall, wenige Tage und eine einzige Woche ergeben nichts, 
   for (let n = 0; n < 12; n++) falsch += M.amTag(tage.slice(0, 120).flatMap(i => { const m = r() < .4 ? .4 : 1.2; return [e(i, 9, 'essen', 'x', { teile: ['Milch', 'Brot', 'Käse', 'Reis'].filter(() => r() < .3).concat('Wasser') }), ...sy.filter(() => r() < .15 * m).map(x => s(i, 6 + r() * 16, x))]; }), H, {}).paare.length;
   assert.ok(falsch <= 2, String(falsch)); // ein Paar steht in beiden Richtungen da
 });
+test('Sternenhimmel: ein Eintrag führt zu seinen Sternen, auch wenn es noch kein Sternbild gibt', () => {
+  const von = (x, t) => St.von(N, x, t).map(x => x.key);
+  assert.deepEqual(von(s(1, 9, ' kopfschmerzen ')), ['s|kopfschmerzen']); assert.deepEqual(von(e(1, 9, 'med', 'Testmittel')), ['m|testmittel']); assert.deepEqual(von(e(1, 9, 'aktiv', 'Yoga')), ['a|yoga']);
+  assert.deepEqual(von(e(1, 9, 'essen', 'x'), ['Tomatensuppe', 'Brot', 'brot', '']), ['e|tomatensuppe', 'e|brot']); assert.equal(St.von(N, s(1, 9, 'Reizbar', 'g'))[0].fach, 'g');
+  for (const k of ['sex', 'stuhl', 'stimmung', 'notiz', 'unslip', 'erledigt', 'periode']) assert.deepEqual(von(e(1, 9, k, 'x')), [], k);
+  assert.deepEqual(St.von({ sterne: [{ key: 'e|pizza', name: 'Pizza, Salat', roh: 'Pizza', fach: 'essen', mit: ['salat'] }] }, e(1, 9, 'essen', 'x'), ['Salat', 'Pizza']).map(x => x.name), ['Pizza, Salat']); // fast immer zusammen gegessen
+  const a = St.allein({ key: 'e|x' }, 390, 400); assert.deepEqual([a.sterne.length, a.linien.length, a.sterne[0].px], [1, 0, 195]);
+  assert.match(app, /return tippWissen\(e\) \+ sternZu\(e\)/); assert.match(app, /else if \('ehimmel' in d\) sternAuf\(d\.ehimmel\);\n  else if \(!k\.closest/);
+});
 // Ein Netz mit vielen Sternen, ohne Rechnung dahinter
 const gross = (n => ({ sterne: Array.from({ length: n }, (_, i) => ({ key: 's|' + i, name: i % 3 ? 'Symptom ' + i : 'Ein sehr langer eigener Name ' + i, roh: 'x', fach: 'k', tage: 20 + i })), paare: Array.from({ length: n }, (_, i) => [1, 2, 5].flatMap(d => { const j = (i + d) % n, a = 10 + (i * 7 + d) % 9; return [{ x: 's|' + i, y: 's|' + j, a, n: 20, c: 2, o: 100, vorher: (i % 3) / 2, danach: 1 - (i % 3) / 2, dauer: 36e5 }, { x: 's|' + j, y: 's|' + i, a, n: 20, c: 2, o: 100, vorher: 1 - (i % 3) / 2, danach: (i % 3) / 2, dauer: 36e5 }]; })).flat() }))(24);
 test('Sternenhimmel: höchstens fünf Sterne je Bild, alles bleibt im Feld, dieselben Einträge ergeben dasselbe Bild', () => {
