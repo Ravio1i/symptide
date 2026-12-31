@@ -169,3 +169,20 @@ test('Im Kalender ist die Phase das Muster der Linie, die Farbe gehört der Stim
   // Kein style-Attribut: die Seite erlaubt nur Stile aus der Datei
   assert.ok(!/const launen[^\n]*style=/.test(js));
 });
+
+test('Ende der Testphase: je eine Karte zwei Tage vorher und danach, weggetippt für immer und nie nach einem bezahlten Premium', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), TAG = 864e5, jetzt = Date.now();
+  const phase = new Function(js.match(/const testPhase = .*/)[0] + ' return testPhase;')(), test = tage => ({ stufe: 'test', bis: jetzt + tage * TAG }), basis = tage => ({ stufe: 'basis', bis: jetzt - tage * TAG });
+  for (const [k, gesehen, soll] of [[null, null, ''], [{ stufe: 'test' }, null, ''], [{ stufe: 'voll' }, null, ''], [test(3), null, ''], [test(2), null, 'bald'], [test(1), { bald: true }, ''], [basis(0), { bald: true }, 'ende'], [basis(13), null, 'ende'], [basis(1), { ende: true }, ''], [basis(15), null, '']])
+    assert.equal(phase(k, gesehen, jetzt), soll, JSON.stringify([k, gesehen]));
+  // Nie neben einer anderen Karte, und der Tipp des Tages wartet
+  assert.match(js, /const testJetzt = \(\) => rueckAngebot\(\) \|\| musterOffen\(\) \|\| mahnInnen\(\) \|\| einbauKarte\(false\) \|\| Krank\.laeuft\(krankAlle\(\), heute\(\)\)\.some\(s => !krIstZu\(s\)\) \? ''/); assert.match(js, /tippStand = x\?\.id; return x && !testJetzt\(\) \?/);
+  assert.match(js, /db\.ergaenze\('meta\/ki', \{ testkarte: \{ \[d\.testan \|\| d\.testweg\]: true \} \}\)/);
+});
+test('Ist das Erzählen für heute verbraucht, führt ein Knopf zu Premium und der Text bleibt als Entwurf', () => {
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), f = js.match(/function premiumMitEntwurf\(\) \{[\s\S]*?\n}/)[0];
+  const lauf = b => new Function('B', `let entwurf = null, grund; const davor = () => Object.assign(B.davor, { wort: B.text }), neuerB = () => ({ kind: 'symptom' }), hatInhalt = () => !!B.wort, premiumBlatt = g => { grund = g; }; ${f} premiumMitEntwurf(); return [grund, entwurf?.b.wort ?? null, entwurf?.b.wstand ?? null, ...(entwurf?.b.zeitFest ? [entwurf.b.t] : [])];`)(b);
+  assert.deepEqual(lauf({ kind: 'frei', text: 'Kopfweh' }), ['erzaehlen', 'Kopfweh', '']); assert.deepEqual(lauf({ kind: 'frei', text: 'Kopfweh', davor: { kind: 'symptom' } }), ['erzaehlen', 'Kopfweh', '']);
+  assert.deepEqual(lauf({ kind: 'symptom', wort: 'Kopfweh', wstand: 'grenze' }), ['erzaehlen', 'Kopfweh', '']); assert.deepEqual(lauf({ kind: 'frei', text: ' ' }), ['erzaehlen', null, null]);
+  assert.deepEqual(lauf({ kind: 'frei', text: 'Kopfweh', t: 'gestern', zeitFest: true }), ['erzaehlen', 'Kopfweh', '', 'gestern'], 'eine selbst gewählte Zeit bleibt');
+});

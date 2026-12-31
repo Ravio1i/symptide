@@ -29,7 +29,7 @@ export async function stufe(env, ich, jetzt = Date.now()) {
   let ab = await lies();
   if (ab == null) { await env.DB.prepare('INSERT OR IGNORE INTO ki_test(nutzer, ab) SELECT ?1, ?2 WHERE EXISTS(SELECT 1 FROM einwilligungen WHERE nutzer=?1)').bind(ich, jetzt).run(); ab = await lies(); }
   const bis = (ab ?? jetzt) + grenzen(env).tage * TAG;
-  return bis > jetzt ? { stufe: 'test', ...(ab != null && { bis }) } : { stufe: 'basis' };
+  return { stufe: bis > jetzt ? 'test' : 'basis', ...(ab != null && { bis }) };
 }
 // Was die App anzeigt: Stufe, Grenzen, was übrig ist und wann es wieder von vorn beginnt. null, solange es keine Grenzen gibt
 export async function stand(env, ich, jetzt = Date.now()) {
