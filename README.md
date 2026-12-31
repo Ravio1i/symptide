@@ -8,7 +8,7 @@ Symptoms, feelings, medication, bowel movements, meals and sex on one timeline, 
 - `public/zyklus.js` phase calculation (ovulation about 14 days before the next period, length from the last cycles). An estimate, not for contraception
 - `public/rueckblick.js` computes week and cycle. `zeilen` and `ausblick` may go to the AI, `bild` is only for the drawing in the app
 - `public/muster.js` looks for connections between all kinds of entries for the review (same day, day after, up to 12 hours after food or medication, cycle, weekday, time of day). Runs only on the device, nothing of it goes to the AI. The rules against chance findings are in ADR-0011
-- `public/suche.js` search in your own entries via the button at the bottom right of the timeline: names, a time ("last week", "in November") or two things on the same day, tolerant of typos. Runs only on the device, without AI
+- `public/suche.js` search in your own entries via the button at the bottom right of the timeline or straight from an open entry: names, a time ("last week", "in November") or two things on the same day, tolerant of typos. Runs only on the device, without AI
 - `public/sterne.js` star sky: arranges what often happened on the same day (`Muster.amTag`) as constellations. Opened from the search or straight from an entry. Around one star, the left shows what was mostly logged before, the right what mostly came after. Drawn in `app.js`, rules in ADR-0032
 - `public/daten.js` choices, colours, texts. `public/bristol.js` is built with `node werkzeug/bristol.mjs > public/bristol.js`
 - `public/wellen.js` draws the waves of the timeline: one per day and the sea under "Jetzt" (now)

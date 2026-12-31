@@ -97,14 +97,18 @@ test('Startbildschirm: Karte erst mit einem Eintrag, nur mit einem Weg, nie nebe
   assert.ok(m.shortcuts.length >= 1 && m.shortcuts.length <= 3); assert.equal(m.shortcuts[0].url, '/#eintragen');
 });
 
-// Issue 67: „mittracken“ war das einzige halbe englische Wort der App, und der Drift-Knopf war ohne Wort nicht zu erraten
-test('Der Zyklus wird dazugenommen, der Drift-Knopf trägt seinen Namen', () => {
+// Issue 67: „mittracken“ war das einzige halbe englische Wort der App, und der Drift-Knopf war ohne Wort nicht zu erraten.
+// Seit Suche daneben steht, zeigen beide nur ihr Zeichen und den Namen bei langem Druck (Wunsch des Inhabers)
+test('Der Zyklus wird dazugenommen, Drift und Suche zeigen ihren Namen bei langem Druck', () => {
   const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), en = readFileSync(new URL('../public/englisch.js', import.meta.url), 'utf8');
   for (const t of [js, en]) assert.doesNotMatch(t, /mittrack/);
   assert.match(js, /T`Möchtest du deinen Zyklus dazunehmen\?`/); assert.match(js, /T`Zyklus wieder herausnehmen`/);
-  // Das Wort steht sichtbar im Knopf, vorgelesen wird weiter der ganze Satz
+  // Vorgelesen wird der Name immer, zu sehen ist er bei langem Druck, mit der Maus und mit der Tastatur
   assert.match(js, /id="fahrtein" data-fahrt aria-label="\$\{T`Drift: durch deine Vergangenheit fahren`\}">\$\{icon\('fahrt'\)\}<span aria-hidden="true">Drift<\/span><\/button>/);
-  assert.match(css, /#fahrtein\{[^}]*min-width:44px;height:44px;[^}]*display:flex;[^}]*font-size:var\(--t1\)/);
+  assert.match(js, /id="lupein" data-lupe aria-label="\$\{T`Suche`\}">\$\{icon\('lupe'\)\}<span aria-hidden="true">\$\{T`Suche`\}<\/span><\/button>/);
+  for (const id of ['fahrtein', 'lupein']) assert.match(css, new RegExp(`#${id}\\{[^}]*min-width:44px;height:44px;[^}]*display:flex;[^}]*font-size:var\\(--t1\\)`));
+  assert.match(css, /:is\(#lupein,#fahrtein\) span\{max-width:0;[^}]*opacity:0/); assert.match(css, /:is\(\.mitwort,:focus-visible\) span\{max-width:120px;[^}]*opacity:1/);
+  assert.match(js, /k\.classList\.add\('mitwort'\)/); assert.match(js, /#nachfrage,#fahrtein,#lupein'\)\) \{ lief = false; return/); // Loslassen nach langem Druck öffnet nichts
 });
 
 // „Ja, mit Zyklus“ am Anfang tat nichts mehr: Das Ja der Rückfrage hieß auch data-ja und stand in der Kette davor

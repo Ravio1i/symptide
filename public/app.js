@@ -172,9 +172,10 @@ const tippZu = e => {
   if (Tagebuch.ist(e)) return buchKarte(e);
   const n = buecher.get(e.id), m = n?.marken.find(m => m.id === e.id), s = m && Tagebuch.satz(n.note, m).map(E);
   return tippWissen(e) + (s ? `<button type="button" class="tipp" data-imbuch="${E(e.id)}"><span>„${s[0]}<strong>${s[1]}</strong>${s[2]}“</span><b>${T`Im Tagebuch zeigen`}</b></button>` : ''); };
-// Unter dem offenen Eintrag: ein Knopf für den Tipp, einer zum Sternbild. Der Tipp selbst erscheint erst beim Antippen
+// Unter dem offenen Eintrag: ein Knopf für den Tipp, einer zum Sternbild, einer zu allen Einträgen derselben Sache. Der Tipp selbst erscheint erst beim Antippen
 const hatStern = e => Sterne.von({ sterne: [] }, e, e.kind === 'essen' ? essen(e) : undefined).length;
-const knoepfe = (e, tipp) => tipp || hatStern(e) ? `<span class="eknopf">${tipp ? `<button type="button" class="rund rahmen" data-tippauf="${E(e.id)}" aria-expanded="${S.tipp === e.id}" aria-label="${T`Tipp`}">${icon('birne')}</button>` : ''}${hatStern(e) ? `<button type="button" class="rund rahmen" data-ehimmel="${E(e.id)}" aria-label="${T`Was oft dazu kommt`}"><svg class="i stz" viewBox="-12 -12 24 24" aria-hidden="true"><path d="${Sterne.spitz(10)}"/></svg></button>` : ''}</span>` : '';
+const hatLupe = e => !['notiz', 'erledigt'].includes(e.kind) && sucheTeile(e).length > 0;
+const knoepfe = (e, tipp) => tipp || hatStern(e) || hatLupe(e) ? `<span class="eknopf">${tipp ? `<button type="button" class="rund rahmen" data-tippauf="${E(e.id)}" aria-expanded="${S.tipp === e.id}" aria-label="${T`Tipp`}">${icon('birne')}</button>` : ''}${hatStern(e) ? `<button type="button" class="rund rahmen" data-ehimmel="${E(e.id)}" aria-label="${T`Was oft dazu kommt`}"><svg class="i stz" viewBox="-12 -12 24 24" aria-hidden="true"><path d="${Sterne.spitz(10)}"/></svg></button>` : ''}${hatLupe(e) ? `<button type="button" class="rund rahmen" data-esuche="${E(e.id)}" aria-label="${T`Alle Einträge`}">${icon('lupe')}</button>` : ''}</span>` : '';
 const tippVon = e => imLauf(Z.tag(e.t)) && G.warnung(e) ? { zu: G.ZEICHEN, text: T`Das kann in der Schwangerschaft ein Warnzeichen sein.`, ernst: true } : Nachschlag.tipp(e);
 const wissenKarte = t => `<button type="button" class="tipp${t.ernst ? ' ernst' : ''}" data-wissen="${E(t.zu)}"><span>${E(t.text)}</span><b>${T`Mehr dazu`}</b></button>`;
 const tippWissen = e => {
@@ -459,7 +460,7 @@ function zeitstrahl() {
   const inhalt = `${f.html}<div class="jetzt" data-tag="${heute()}">${rueckKarte()}${musterKarte()}${mahnStand = mahnInnen()}${einbauKarte(!!(rueckAngebot() || musterOffen() || mahnStand))}${tagesTipp()}${spruchZeile()}${(l => l.length ? Krank.flutJetzt(Math.max(...l)) : '')(Krank.laeuft(krankAlle(), heute()).map(s => Krank.hoch(krankAlle()[s.id], s.von, heute()).at(-1)))}${krankJetzt()}<div class="tasten"><button type="button" class="plus${l.some(e => Z.tag(e.t) === heute()) ? '' : ' ruft'}" data-neu aria-label="${T`Eintrag hinzufügen`}">${icon('plus')}</button>${db.lokal() ? '' : `<button type="button" class="reden" data-reden aria-label="${T`Frei sprechen und ausfüllen lassen`}">${icon('mikro')}</button>`}</div><div class="lab num" id="jetzt">${T`Jetzt`} · ${uhr(new Date())}</div></div>`;
   if (alt) { $('#fluss').innerHTML = inhalt; $('.ich').innerHTML = ichInnen(); schaetze(f.hoehen, war); alt.scrollTop = unten ? alt.scrollHeight : alt.scrollHeight - rest; const b = halt && alt.querySelector(`.tagb[data-tag="${halt.t}"]`); if (b) { messe(b); halte(b, halt.y, 0); } }
   else {
-    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" id="lupein" data-lupe>${icon('lupe')}${T`Suche`}</button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
+    app.innerHTML = `<header><h1 class="h1" id="tag">${T`Heute`}</h1><div class="rechts"><span id="phase"></span>${ichBubble()}</div></header><button type="button" class="spalten lab" id="dreh" data-dreh></button><div id="vollwarn" role="alert" hidden></div><main id="strahl" tabindex="-1"><div id="fluss">${inhalt}</div></main><button type="button" id="fahrtein" data-fahrt aria-label="${T`Drift: durch deine Vergangenheit fahren`}">${icon('fahrt')}<span aria-hidden="true">Drift</span></button><button type="button" id="lupein" data-lupe aria-label="${T`Suche`}">${icon('lupe')}<span aria-hidden="true">${T`Suche`}</span></button><button type="button" class="c" id="runter">${icon('ab')}${T`Jetzt`}</button>${nav()}`;
     schaetze(f.hoehen); const s = $('#strahl'); s.scrollTop = s.scrollHeight;
     s.addEventListener('scroll', () => { rahmen ||= requestAnimationFrame(() => { rahmen = 0; schau(true); }); }, { passive: true });
     drehZug(s);
@@ -652,6 +653,12 @@ function sternAuf(id) {
   const l = Sterne.von(netz(), e, e.kind === 'essen' ? essen(e) : undefined).map(x => ({ ...x, name: /^[sa]\|/.test(x.key) ? nenne(x.roh) : x.name })), viel = x => Sterne.nachbarn(netz(), x.key).length; if (!l.length) return;
   const x = l.reduce((a, b) => viel(b) > viel(a) ? b : a); zeig({ v: 'um', key: x.key, stern: x, teile: l, von: id });
 }
+// Aus einem Eintrag zu allen derselben Sache. Eine Mahlzeit beginnt mit dem ersten Bestandteil, die anderen stehen daneben zur Wahl
+const sucheTeile = e => [...new Map(sDinge(e).filter(x => String(x.name || '').trim()).map(x => [x.roh.toLowerCase().trim(), x.name])).entries()].map(([key, name]) => ({ key, name }));
+function sucheVon(id) {
+  const e = log().find(e => e.id === id), l = e ? sucheTeile(e) : []; if (!l.length) return; if (rede) redeFertig();
+  zeig({ v: 'suche', q: l[0].name, nur: l[0].key, teile: l, von: id });
+}
 function sucheEnde(fokus) { if (!ort) return; const von = ort.von; zeig(null, false); if (fokus) (von && app.querySelector(`[data-e="${CSS.escape(von)}"]`) || $('#lupein'))?.focus({ preventScroll: true }); }
 function sucheZurueck() {
   if (ort.wahl) { const w = ort.wahl; ort.wahl = null; hWahl(); return H?.st.get(w)?.el.focus({ preventScroll: true }); }
@@ -741,7 +748,8 @@ function zeigeSuche() {
   const viele = f.namen.length > 1, nur = viele && f.namen.find(n => n.k === ort.nur) || null, l = nur ? f.treffer.filter(e => nur.ids.has(e.id)) : f.treffer, frage = f.teile.length ? `„${f.teile.join(' ')}“` : ort.q.trim(), name = nur ? name1(nur) : viele ? frage : name1(f.namen[0]);
   const e = l[0], n30 = new Set(l.map(x => Z.tag(x.t)).filter(t => Z.abstand(t, heute()) < 30)).size, einer = nur || !viele && f.namen[0], stern = einer && netz().sterne.find(s => s.roh.toLowerCase().trim() === einer.k); ort.treffer = l.map(x => x.id); ort.name = name;
   const zahl = l.length === 1 ? T`1 Eintrag` : T`${l.length} Einträge`;
-  setz(`${viele ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${[{ k: '', name: T`Alle` }, ...f.namen.slice(0, 5)].map(n => `<button type="button" class="c${(nur?.k || '') === n.k ? ' on' : ''}" aria-pressed="${(nur?.k || '') === n.k}" data-snur="${E(n.k)}">${E(name1(n))}</button>`).join('')}</div>` : ''}
+  const wahl = ort.teile?.length > 1 ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${ort.teile.map((t, i) => `<button type="button" class="c${ort.nur === t.key ? ' on' : ''}" aria-pressed="${ort.nur === t.key}" data-steil="${i}">${E(t.name)}</button>`).join('')}</div>` : '';
+  setz(`${wahl || (viele ? `<div class="reihe" role="group" aria-label="${T`Auswahl`}">${[{ k: '', name: T`Alle` }, ...f.namen.filter((n, i) => i < 5 || n === nur)].map(n => `<button type="button" class="c${(nur?.k || '') === n.k ? ' on' : ''}" aria-pressed="${(nur?.k || '') === n.k}" data-snur="${E(n.k)}">${E(name1(n))}</button>`).join('')}</div>` : '')}
   <div><div class="lab">${T`${E(name)}, zuletzt`}</div><h2 class="h1 santwort">${vorTagen(Z.tag(e.t))}</h2><p class="cap">${sWann(e)}</p></div>
   ${f.wie ? `<p class="cap">${zahl} ${wieWort(f)}</p>` : `<div>${jahrWelle(l)}<p class="cap">${T`An ${n30} von 30 Tagen. Je höher, desto öfter.`}</p></div>`}
   ${stern ? himmelKarte(stern.key) : ''}${trefferLinie(l, viele && !nur, max)}${mehrKnopf(l.length - max, T`${l.length - max} weitere`)}`, `${name}: ${zahl}. ${vorTagen(Z.tag(e.t))}`);
@@ -831,11 +839,13 @@ function hKarte() {
 function sucheKlick(d, k) {
   if ('lupe' in d) sucheAn();
   else if ('ehimmel' in d) sternAuf(d.ehimmel);
+  else if ('esuche' in d) sucheVon(d.esuche);
   else if (!k.closest('.ueber,#tleiste')) return false;
   else if ('sweg' in d) sucheZurueck();
   else if ('szu' in d) sucheEnde(true);
   else if ('slauf' in d) { ort.nr += +d.slauf; zumTreffer(); }
-  else if ('sfrag' in d) { Object.assign(ort, { q: d.sfrag, nur: null, max: 0 }); $('#sfrage').value = d.sfrag; zeigeSuche(); $('#serg').scrollTop = 0; $('#sfrage').focus({ preventScroll: true }); if (matchMedia('(pointer:coarse)').matches) $('#sfrage').blur(); }
+  else if ('sfrag' in d) { Object.assign(ort, { q: d.sfrag, nur: null, teile: null, max: 0 }); $('#sfrage').value = d.sfrag; zeigeSuche(); $('#serg').scrollTop = 0; $('#sfrage').focus({ preventScroll: true }); if (matchMedia('(pointer:coarse)').matches) $('#sfrage').blur(); }
+  else if ('steil' in d) { const t = ort.teile[d.steil]; Object.assign(ort, { q: t.name, nur: t.key, max: 0 }); $('#sfrage').value = t.name; zeigeSuche(); $(`[data-steil="${d.steil}"]`)?.focus({ preventScroll: true }); }
   else if ('snur' in d) { ort.nur = d.snur; ort.max = 0; zeigeSuche(); $(`[data-snur="${CSS.escape(d.snur)}"]`)?.focus({ preventScroll: true }); }
   else if ('smehr' in d) { const n = $('#serg').querySelectorAll('[data-shin],[data-e]').length; ort.max = (ort.max || MEHR) + 40; zeigeSuche(); $('#serg').querySelectorAll('[data-shin],[data-e]')[n]?.focus({ preventScroll: true }); }
   else if ('shin' in d || 'e' in d) { const id = d.shin || d.e; zeig({ v: 'treffer', liste: ort.treffer, nr: ort.treffer.indexOf(id), name: ort.name }); }
@@ -848,7 +858,7 @@ function sucheKlick(d, k) {
   else if ('stern' in d) { if (ort.v === 'himmel') zeig({ v: 'um', key: d.stern }); else { ort.wahl = d.stern === ort.key || d.stern === ort.wahl ? null : d.stern; hWahl(); } }
   return true;
 }
-document.addEventListener('input', ev => { if (ev.target.id !== 'sfrage') return; Object.assign(ort, { q: ev.target.value, nur: null, max: 0 }); zeigeSuche(); $('#serg').scrollTop = 0; });
+document.addEventListener('input', ev => { if (ev.target.id !== 'sfrage') return; Object.assign(ort, { q: ev.target.value, nur: null, teile: null, max: 0 }); zeigeSuche(); $('#serg').scrollTop = 0; });
 document.addEventListener('keydown', ev => {
   if (!ort || blatt.open || Schloss.zu()) return;
   if (ev.key === 'Enter' && ev.target.id === 'sfrage') ev.target.blur(); else if (ev.key === 'Escape') { ev.preventDefault(); sucheZurueck(); }
@@ -2701,7 +2711,7 @@ addEventListener('keydown', e => {
 });
 let halten = 0, lief = false;
 addEventListener('click', async ev => {
-  if (lief && ev.detail && ev.target.closest('[data-e],[data-eig],#nachfrage')) { lief = false; return ev.preventDefault(); } // Loslassen nach langem Druck
+  if (lief && ev.detail && ev.target.closest('[data-e],[data-eig],#nachfrage,#fahrtein,#lupein')) { lief = false; return ev.preventDefault(); } // Loslassen nach langem Druck
   if (performance.now() - drehZeit < 350 && ev.detail && ev.target.closest('#strahl')) return ev.preventDefault(); // Loslassen nach dem Drehen
   if (ev.target === nachfrage) return nachfrage.close();
   if (ev.target === blatt && !blatt.classList.contains('konto')) return zu(); // Fläche neben dem Blatt
@@ -2965,6 +2975,18 @@ app.addEventListener('pointerdown', ev => {
   halten = setTimeout(() => { lief = true; navigator.vibrate?.(12); los_(); kontoBlatt('mond', true); }, 480);
 });
 app.addEventListener('contextmenu', ev => { if (ev.target.closest('.ich')) ev.preventDefault(); });
+// Drift und Suche zeigen nur ihr Zeichen. Langer Druck zeigt den Namen, ohne etwas zu öffnen, und kurz nach dem Loslassen geht er wieder
+let wortWeg = 0;
+app.addEventListener('pointerdown', ev => {
+  const k = ev.target.closest('#fahrtein,#lupein'); if (!k || ev.button) return;
+  start = [ev.clientX, ev.clientY];
+  halten = setTimeout(() => {
+    lief = true; navigator.vibrate?.(12); clearTimeout(wortWeg); app.querySelectorAll('.mitwort').forEach(x => x.classList.remove('mitwort')); k.classList.add('mitwort');
+    const los = () => { for (const w of ['pointerup', 'pointercancel']) removeEventListener(w, los); wortWeg = setTimeout(() => k.classList.remove('mitwort'), 1500); };
+    for (const w of ['pointerup', 'pointercancel']) addEventListener(w, los);
+  }, 420);
+});
+app.addEventListener('contextmenu', ev => { if (ev.target.closest('#fahrtein,#lupein')) ev.preventDefault(); });
 // Langer Druck auf ein eigenes Symptom fragt nach, ob es aus der Auswahl soll. Einträge im Zeitstrahl bleiben
 blatt.addEventListener('pointerdown', ev => {
   const e = ev.target.closest('[data-eig]'); lief = false; if (!e || ev.button) return;

@@ -82,7 +82,7 @@ test('Sternenhimmel: ein Eintrag führt zu seinen Sternen, auch wenn es noch kei
   for (const k of ['sex', 'stimmung', 'notiz', 'unslip', 'erledigt', 'periode']) assert.deepEqual(von(e(1, 9, k, 'x')), [], k);
   assert.deepEqual(St.von({ sterne: [{ key: 'e|pizza', name: 'Pizza, Salat', roh: 'Pizza', fach: 'essen', mit: ['salat'] }] }, e(1, 9, 'essen', 'x'), ['Salat', 'Pizza']).map(x => x.name), ['Pizza, Salat']); // fast immer zusammen gegessen
   const a = St.allein({ key: 'e|x' }, 390, 400); assert.deepEqual([a.sterne.length, a.linien.length, a.sterne[0].px], [1, 0, 195]);
-  assert.match(app, /data-ehimmel="\$\{E\(e\.id\)\}" aria-label/); assert.match(app, /else if \('ehimmel' in d\) sternAuf\(d\.ehimmel\);\n  else if \(!k\.closest/);
+  assert.match(app, /data-ehimmel="\$\{E\(e\.id\)\}" aria-label/); assert.match(app, /else if \('ehimmel' in d\) sternAuf\(d\.ehimmel\);/);
 });
 test('Sternenhimmel: Verdauung hat je Zustand einen Stern, die Zustände stehen nie miteinander da', () => {
   const st = (i, h, typ) => e(i, h, 'stuhl', 'Verdauung', { typ }), key = typ => St.von(N, st(1, 9, typ)).map(x => x.key).join();
@@ -94,8 +94,9 @@ test('Sternenhimmel: Verdauung hat je Zustand einen Stern, die Zustände stehen 
   const v = S.vorrat(l, { text: x => x.name, dinge: x => [{ ...M.stuhl(M.zustand(x) || 'hart'), auch: 'Verdauung' }] }); assert.deepEqual(S.finde('verdauung', v, H).namen.map(x => x.name).sort(), ['Geformter Stuhlgang', 'Harter Stuhlgang', 'Weicher Stuhlgang']);
   assert.ok(M(l, H, {}).every(x => !/Geformter/.test(x.was + x.wann))); // der Rückblick bleibt, wie er war
 });
-test('Offener Eintrag: Tipp und Sternbild sind zwei Knöpfe, der Tipp kommt erst beim Antippen, Warnungen stehen immer da', () => {
+test('Offener Eintrag: Tipp, Sternbild und Suche sind kleine Knöpfe, der Tipp kommt erst beim Antippen, Warnungen stehen immer da', () => {
   assert.match(app, /knoepfe\(e, t && !t\.ernst\) \+ \(t && \(t\.ernst \|\| S\.tipp === e\.id\) \? wissenKarte\(t\) : ''\)/);
+  assert.match(app, /data-esuche="\$\{E\(e\.id\)\}" aria-label/); assert.match(app, /else if \('esuche' in d\) sucheVon\(d\.esuche\);\n  else if \(!k\.closest/);
   assert.match(app, /else if \(d\.tippauf\) tippAuf\(k\)/); assert.match(app, /'\.stift,\.eknopf,\.tipp,\.tbuch'/); assert.match(app, /S\.tipp = null; S\.wahl = e \? id : null/);
 });
 test('Drift, Jetzt und Suche machen beim Blättern zurück Platz und kommen Richtung heute wieder', () => {
@@ -114,7 +115,7 @@ test('Suche und Himmel geben keiner Klasse, die es in der App schon gab, einen n
   const css = lies('app.css').replace(/\r/g, ''), i = css.indexOf('/* Suche und Sternenhimmel'), ohne = x => x.replace(/\/\*[^]*?\*\//g, ''); assert.ok(i > 0);
   const vorher = new Set([...ohne(css.slice(0, i)).matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1])); assert.ok(vorher.has('seite'));
   const wahl = [...ohne(css.slice(i)).matchAll(/([^{}]+)\{/g)].flatMap(m => m[1].split(',')).map(x => x.trim());
-  assert.deepEqual(wahl.filter(x => /^\.[\w-]+(:[\w-]+)*$/.test(x) && vorher.has(x.match(/^\.([\w-]+)/)[1])), []);
+  assert.deepEqual(wahl.filter(x => /^[a-z]*(\.[\w-]+)+(:[\w-]+)*$/.test(x) && [...x.matchAll(/\.([\w-]+)/g)].every(m => vorher.has(m[1]))), []);
 });
 // Ein Netz mit vielen Sternen, ohne Rechnung dahinter
 const gross = (n => ({ sterne: Array.from({ length: n }, (_, i) => ({ key: 's|' + i, name: i % 3 ? 'Symptom ' + i : 'Ein sehr langer eigener Name ' + i, roh: 'x', fach: 'k', tage: 20 + i })), paare: Array.from({ length: n }, (_, i) => [1, 2, 5].flatMap(d => { const j = (i + d) % n, a = 10 + (i * 7 + d) % 9; return [{ x: 's|' + i, y: 's|' + j, a, n: 20, c: 2, o: 100, vorher: (i % 3) / 2, danach: 1 - (i % 3) / 2, dauer: 36e5 }, { x: 's|' + j, y: 's|' + i, a, n: 20, c: 2, o: 100, vorher: 1 - (i % 3) / 2, danach: (i % 3) / 2, dauer: 36e5 }]; })).flat() }))(24);
