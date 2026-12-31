@@ -381,6 +381,10 @@ const EINBAU_ZU = 'tide-einbau', einbauWeg = (hatFrage, ua, finger) => hatFrage 
 const einbauZeigen = (weg, installiert, zu, eintraege, andere) => !!weg && !installiert && !zu && eintraege > 0 && !andere;
 const einbauZu = () => { try { return !!localStorage.getItem(EINBAU_ZU); } catch (_) { return true; } }, merkeEinbau = () => { try { localStorage.setItem(EINBAU_ZU, '1'); } catch (_) {} };
 const installiert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Aus dem Play Store geöffnet (android/, ADR-0033)? Dort darf Premium nicht über Mollie verkauft werden. Gemerkt je Gerät, weil Mitteilungen ohne
+// ?store=play öffnen. Im normalen Browser gilt das Gemerkte nicht, obwohl er sich den Speicher mit der App teilt: Dort bleibt der Kauf möglich
+const LADEN = 'tide-laden', inLaden = () => { try { return !!sessionStorage.getItem(LADEN) || !!localStorage.getItem(LADEN) && installiert(); } catch (_) { return false; } };
+const merkeLaden = () => { try { sessionStorage.setItem(LADEN, '1'); localStorage.setItem(LADEN, '1'); } catch (_) {} };
 const einbauKarte = andere => { const weg = einbauWeg(!!einbau, navigator.userAgent, navigator.maxTouchPoints); return einbauZeigen(weg, installiert(), einbauZu(), log().length, andere) ? `<div class="card mahn" role="group" aria-label="${T`Als App installieren`}"><p class="body"><b>${T`Leg Symptide auf den Startbildschirm.`}</b> ${weg === 'iphone' ? T`Tippe im Browser auf Teilen, dann auf "Zum Home-Bildschirm". Melde dich danach dort an.` : T`Dann ist es einen Tipp entfernt.`}</p><div class="reihe">${weg === 'frage' ? `<button type="button" class="c on" data-einbauan>${T`Installieren`}</button>` : ''}<button type="button" class="c" data-einbauweg>${weg === 'frage' ? T`Jetzt nicht` : T`Verstanden`}</button></div></div>` : ''; };
 const mahnInnen = () => Erinnern.faellig(meta('erinnern'), log()).map(x => `<div class="card mahn" role="group" aria-label="${T`Erinnerung ${E(mittel(x))}`}"><div class="mkopf"><button type="button" class="mauf" data-mahn="${E(x.id)}" aria-label="${T`${E(mittel(x))}, Eintrag öffnen`}"><b><span class="num">${x.am && x.am < heute() ? Wann.tagText(x.am) + ' ' : ''}${x.um}</span> ${E(mittel(x))}</b>${icon('re')}</button><button type="button" class="rund" data-merk="${E(x.id)}" aria-label="${T`Erinnerung ändern`}">${icon('stift')}</button></div><div class="reihe"><button type="button" class="c on" ${Erinnern.istEintrag(x) ? 'data-mahn' : 'data-genommen'}="${E(x.id)}">${Erinnern.istEintrag(x) ? T`Eintragen` : x.art === 'frei' ? T`Erledigt` : T`Hab ich genommen`}</button>${x.stunden ? '' : `<button type="button" class="c" data-spaeter="${E(x.id)}">${T`Später`}</button>`}<button type="button" class="c" data-heutenicht="${E(x.id)}">${T`Heute nicht`}</button></div></div>`).join('');
 // Ein Tipp kommt allein, nie neben einer anderen Karte, erst nach dem ersten Eintrag und nicht in der Schwangerschaft. Nie als Mitteilung.
@@ -2463,10 +2467,10 @@ function premiumSeite(zurueck) {
     : (x.frei ? frei(x.frei) : v ? '' : stufe)
     + (x.wartet && !v ? `<div class="card infos"><b>${T`Zahlung noch nicht bestätigt`}</b><span class="cap">${T`Hast du bezahlt, dauert es manchmal einen Moment. Hast du abgebrochen, wurde nichts abgebucht.`}</span><div class="reihe"><button type="button" class="c" data-nachsehen>${T`Nachsehen`}</button></div></div>` : '')
     + (v ? `<div class="card infos"><b>${T`Premium ist an`}</b><span class="cap">${v.plan === 'jahr' || v.stand === 'gekuendigt' ? T`Läuft bis ${premTag(v.bis)} und endet dann.` : T`Nächste Zahlung am ${premTag(v.bis)}.`}</span><span class="cap">${T`Vertragsnummer ${E(v.nummer)}`}</span></div>` : '') + (v && db.lokal() ? vertragWarnung() : '')
-    + (x.kaufbar && !db.lokal() ? wahl() : '') + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
+    + (!x.kaufbar || db.lokal() ? '' : inLaden() ? `<div class="card infos"><b>${T`Hier kannst du Premium nicht kaufen`}</b><span class="cap">${T`In der App aus dem Play Store geht das nicht. Hast du Premium schon, gilt es auch hier.`}</span></div>` : wahl()) + einloesen + (db.ich().betreiber ? `<div class="card block">${ez('data-konto="geschenke"', T`Geschenkcodes erstellen`, T`Nur für dich als Betreiber`, 're')}</div>` : '');
   const links = kuendbar ? `<p class="cap recht"><a href="/kuendigen${v ? '?nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Verträge hier kündigen`}</a> · <a href="/kuendigen?art=widerruf${v ? '&nr=' + encodeURIComponent(v.nummer) : ''}" target="_blank" rel="noopener">${T`Vertrag widerrufen`}</a></p>` : '';
   pruefeKuendbar();
-  oeffne('Premium', '', was + innen + links, x?.kaufbar && !db.lokal() ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
+  oeffne('Premium', '', was + innen + links, x?.kaufbar && !db.lokal() && !inLaden() ? `<button type="button" class="btn" data-bestellen>${T`Weiter`}</button>` : '', zurueck);
 }
 // Nur für den Betreiber. Die Seite zeigt weder Personen noch, ob ein Code eingelöst ist
 function geschenkSeite(zurueck) {
@@ -2638,7 +2642,7 @@ function kontoBlatt(seite = '', direkt = false) {
   if (Object.hasOwn(APPS, seite)) return syncSeite(seite, block, zurueck);
   if (seite === 'premium') return premiumSeite(zurueck);
   if (seite === 'geschenke') return geschenkSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
-  if (seite === 'bestellen') return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
+  if (seite === 'bestellen' && !inLaden()) return bestellSeite(zurueck.replace('data-konto', 'data-konto="premium"'));
   if (seite === 'zugang') return oeffne(T`Anmeldung und Geräte`, '', `${ohneWeg() ? `<p class="body">${T`Verbinde Apple, Google oder deine E-Mail. Sonst kommst du nach dem Abmelden oder mit einem neuen Handy nicht mehr in dein Konto.`}</p>` : ''}${werBlock(block)}${wegeBlock(block)}${block(ez('data-passkey', T`Passkey einrichten`, T`Anmelden mit Fingerabdruck oder Gesicht`)
     + ez('data-andere', T`Andere Geräte abmelden`, T`Entfernt auch Passkeys`))}${block(ez('data-raus', T`Abmelden`, db.lokal() ? T`Deine Einträge bleiben auf diesem Gerät` : ''))}`, '', zurueck);
   // Ohne offene Frage nach der Einwilligung führt der Pfeil zurück in die Einstellungen
@@ -3117,6 +3121,7 @@ async function anfang() {
 }
 // Kommt aus sw.js, wenn jemand auf eine Mitteilung tippt: als Anker bei einer neuen Seite, als Nachricht bei einer offenen
 // Eine Adresse kann jede fremde Seite verlinken, darum öffnet der Anker nur die Karten. Abhaken kann allein die Nachricht von sw.js
+if (new URLSearchParams(location.search).get('store') === 'play') { merkeLaden(); history.replaceState(null, '', '/' + location.hash); }
 if (location.hash === '#erinnerung') { S.push = true; history.replaceState(null, '', '/' + location.search); }
 // Kurzbefehl am App-Symbol (manifest.webmanifest, shortcuts): öffnet gleich das Blatt zum Eintragen
 if (location.hash === '#eintragen') { S.kurz = true; history.replaceState(null, '', '/' + location.search); }

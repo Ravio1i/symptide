@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name" translatable="false">Symptide</string>
+    <!-- store=play: daran erkennt die App, dass sie aus dem Play Store kommt (ADR-0033) -->
+    <string name="start" translatable="false">https://app.sympti.de/?store=play</string>
+    <string name="eintragen">Eintragen</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://app.sympti.de\"}}]</string>
+    <color name="nacht">#14113A</color>
+</resources>

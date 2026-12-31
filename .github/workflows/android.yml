@@ -1,0 +1,69 @@
+# Baut die Hülle für den Play Store (android/, ADR-0033). Die App selbst kommt immer von app.sympti.de, darum braucht ein
+# Release hier nichts Neues: gebaut wird nur, wenn sich an der Hülle etwas ändert.
+# Von Hand (Run workflow) entsteht die signierte Datei zum Hochladen in die Play Console. Hochladen macht der Inhaber.
+name: android
+
+on:
+  pull_request:
+    paths: ["android/**", "public/icon-mask.png", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Name der Version, zum Beispiel 1.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GRADLE_VERSION: "8.13"
+      GRADLE_SHA256: "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Java 17 und das Android SDK sind auf dem Runner schon da
+      - name: Gradle installieren
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          echo "$GRADLE_SHA256  gradle.zip" | sha256sum -c -
+          unzip -q gradle.zip
+          echo "$RUNNER_TEMP/gradle-$GRADLE_VERSION/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      - name: Prüfen, ob sie sich bauen lässt
+        if: github.event_name == 'pull_request'
+        run: gradle -p android --no-daemon lintRelease assembleDebug bundleRelease
+
+      # Der Schlüssel zum Hochladen liegt nur in den Secrets. Fehlt er, wird der Lauf rot
+      - name: Signiert bauen
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
+          ANDROID_VERSION: ${{ inputs.version }}
+          ANDROID_NUMMER: ${{ github.run_number }}
+        run: |
+          [ -n "$KEYSTORE" ] && [ -n "$ANDROID_KEYSTORE_PASSWORT" ] || { echo "::error::Die Secrets ANDROID_KEYSTORE und ANDROID_KEYSTORE_PASSWORT fehlen (README, Abschnitt Play Store)"; exit 1; }
+          export ANDROID_KEYSTORE_DATEI="$RUNNER_TEMP/hochladen.jks"
+          echo "$KEYSTORE" | base64 -d > "$ANDROID_KEYSTORE_DATEI"
+          gradle -p android --no-daemon bundleRelease
+          rm "$ANDROID_KEYSTORE_DATEI"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: symptide-android
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14

@@ -106,6 +106,17 @@ Gift codes: whoever is in the table `betreiber` can create them in the app under
 
 To stop selling, delete `PREMIUM`, not `MOLLIE_KEY`: cancelling, withdrawing and running subscriptions need the key.
 
+### Play Store
+
+`android/` is a shell without code of its own (ADR-0033): a Trusted Web Activity that opens app.sympti.de in Chrome. New versions of the app reach it at once, so it is only built again when something in `android/` changes. Every pull request that touches it checks that it still builds.
+
+- Package name `de.sympti.app`. It can never change after the first upload
+- Build: Actions > `android` > Run workflow with a version name. The signed file is in the artifact `symptide-android`, upload it by hand in the Play Console
+- Upload key, once: `keytool -genkeypair -keystore symptide.jks -alias symptide -keyalg RSA -keysize 4096 -validity 10000`. Keep the file and the password in a password manager, never in the repository. Then `base64 < symptide.jks | gh secret set ANDROID_KEYSTORE --repo trashures/symptide` and `gh secret set ANDROID_KEYSTORE_PASSWORT --repo trashures/symptide`
+- After the first upload, put the SHA-256 fingerprint of the **app signing key** (Play Console, app integrity) into `public/.well-known/assetlinks.json` and release it. Until then the app shows an address bar
+- Premium is not sold inside it: the app opens with `?store=play` and then hides the purchase (`inLaden` in `public/app.js`). Existing Premium works
+- Account deletion for the store listing: https://get.sympti.de/konto-loeschen/ and https://get.sympti.de/en/delete-account/
+
 ### One-time setup
 
 Already done, listed here in case it has to be set up again:

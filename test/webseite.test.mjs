@@ -58,7 +58,7 @@ test('Der Regler geht durch dieselben Phasen und Namen wie die App', async () =>
 });
 
 test('Jede Seite gibt es auf Deutsch und Englisch, gleich aufgebaut und miteinander verlinkt', () => {
-  const paare = [['', 'en/'], ['impressum/', 'en/legal-notice/'], ['datenschutz/', 'en/privacy/'], ['preise/', 'en/prices/']];
+  const paare = [['', 'en/'], ['impressum/', 'en/legal-notice/'], ['datenschutz/', 'en/privacy/'], ['preise/', 'en/prices/'], ['konto-loeschen/', 'en/delete-account/']];
   assert.deepEqual(seiten.toSorted(), paare.flat().map(p => p + 'index.html').toSorted());
   // Verglichen werden die Elemente in ihrer Reihenfolge und die Links nach draußen. So fällt auf, wenn ein Absatz nur in einer Sprache dazukommt
   const bau = t => [...t.matchAll(/<(\w+)|href="(https:\/\/(?!get\.sympti)[^"]+|mailto:[^"]+|\/los)"/g)].map(x => x[1] || x[2]);

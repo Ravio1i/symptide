@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bild beim Start. Linie und Punkte wie in werkzeug/icons.mjs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="160dp" android:viewportWidth="372" android:viewportHeight="372">
+    <group android:translateX="-70" android:translateY="-68">
+        <path android:strokeColor="#B3A6FF" android:strokeWidth="20" android:strokeLineCap="round"
+            android:pathData="M256,84C256,136 326,144 326,196C326,248 186,258 186,312C186,366 256,370 256,392" />
+        <path android:fillColor="#FFFFFF" android:pathData="M304,196a22,22 0,1 1,44 0a22,22 0,1 1,-44 0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M164,312a22,22 0,1 1,44 0a22,22 0,1 1,-44 0z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M214,392a42,42 0,1 1,84 0a42,42 0,1 1,-84 0z" />
+    </group>
+</vector>

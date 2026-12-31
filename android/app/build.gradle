@@ -1,0 +1,47 @@
+// Die Hülle für den Play Store (ADR-0033). Sie enthält keinen eigenen Code: Sie öffnet app.sympti.de über Chrome als Trusted Web Activity
+plugins { id 'com.android.application' version '8.13.0' }
+
+def geheim = { name -> System.getenv(name) ?: null }
+
+android {
+    namespace 'de.sympti.app'
+    compileSdk 36
+    defaultConfig {
+        // Steht nach dem ersten Hochladen für immer fest
+        applicationId 'de.sympti.app'
+        minSdk 26
+        targetSdk 36
+        // Muss bei jedem Hochladen steigen, der Workflow nimmt seine laufende Nummer
+        versionCode((geheim('ANDROID_NUMMER') ?: '1') as int)
+        versionName geheim('ANDROID_VERSION') ?: '0.0.0'
+    }
+    signingConfigs {
+        if (geheim('ANDROID_KEYSTORE_DATEI')) hochladen {
+            storeFile file(geheim('ANDROID_KEYSTORE_DATEI'))
+            storePassword geheim('ANDROID_KEYSTORE_PASSWORT')
+            keyAlias 'symptide'
+            keyPassword geheim('ANDROID_KEYSTORE_PASSWORT')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            signingConfig signingConfigs.findByName('hochladen')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets { main { res.srcDirs += layout.buildDirectory.dir('icon').get().asFile } }
+}
+
+// Das Icon gibt es nur einmal, in public/
+def icon = tasks.register('icon', Copy) {
+    from '../../public/icon-mask.png'
+    rename { 'icon_mask.png' }
+    into layout.buildDirectory.dir('icon/drawable-nodpi')
+}
+tasks.named('preBuild') { dependsOn icon }
+
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
