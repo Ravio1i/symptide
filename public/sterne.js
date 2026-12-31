@@ -6,8 +6,8 @@ globalThis.Sterne = (() => {
   const breit = x => schild(x).length * 7.6 + 24; // ungefähre Breite eines Namens mit Zeichen davor
   // Vier Spitzen, wie die Sterne in der Drift
   const spitz = r => `M0 ${-r}Q0 0 ${r} 0Q0 0 0 ${r}Q0 0 ${-r} 0Q0 0 0 ${-r}z`;
-  // Von x aus gesehen: war y meist vorher da (v), danach (n) oder mal so, mal so (m)?
-  const lage = p => p.vorher >= .65 ? 'v' : p.vorher <= .35 ? 'n' : 'm';
+  // Von x aus gesehen: war y meist vorher da (v), danach (n) oder ohne feste Reihenfolge (m)? Gleichzeitig Eingetragenes ist weder vorher noch danach
+  const lage = p => p.vorher >= .65 ? 'v' : p.danach >= .65 ? 'n' : 'm';
   const nachbarn = (netz, key) => netz.paare.filter(p => p.x === key).sort((a, b) => b.a / b.n - a.a / a.n || (a.y < b.y ? -1 : 1)).slice(0, 6);
 
   const schneidet = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };

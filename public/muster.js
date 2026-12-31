@@ -168,7 +168,7 @@ globalThis.Muster = (() => {
     }
     // Was oft am selben Tag vorkommt, ohne zu sagen, was woraus folgt: Symptome und Gefühle untereinander und mit Essen, Mitteln und
     // Aktivitäten. Sex, Verdauung und Stimmung bleiben dem Rückblick. Jedes Paar wird einmal geprüft und steht in beiden Richtungen da:
-    // { x, y, a von n Tagen mit x, sonst c von o, vorher: Anteil der Tage, an denen y zuerst da war, dauer: üblicher Abstand in Millisekunden }
+    // { x, y, a von n Tagen mit x, sonst c von o, vorher und danach: Anteil der Tage, an denen y zuerst da war oder später kam, dauer: üblicher Abstand in Millisekunden }
     function amSelbenTag() {
       const l = X.filter(x => /^[sema]\|/.test(x.key)), roh_ = []; let k = 1;
       l.forEach((x, i) => l.slice(i + 1).forEach(y => {
@@ -186,8 +186,8 @@ globalThis.Muster = (() => {
       }));
       while (roh_.filter(q => q.kleinst <= IRRTUM / k).length > k) k++;
       const paare = roh_.filter(q => q.klar && q.p <= IRRTUM / k).flatMap(({ x, y, a, nx, ny, n }) => {
-        const ab = [...x.tage].flatMap(([t, z]) => y.tage.has(t) ? [y.tage.get(t)[0] - z[0]] : []).sort((p, q) => p - q), vor = ab.filter(d => d < 0).length / a, dauer = Math.abs(ab[ab.length >> 1]);
-        return [{ x: x.key, y: y.key, a, n: nx, c: ny - a, o: n - nx, vorher: vor, dauer }, { x: y.key, y: x.key, a, n: ny, c: nx - a, o: n - ny, vorher: ab.filter(d => d > 0).length / a, dauer }];
+        const ab = [...x.tage].flatMap(([t, z]) => y.tage.has(t) ? [y.tage.get(t)[0] - z[0]] : []).sort((p, q) => p - q), vor = ab.filter(d => d < 0).length / a, nach = ab.filter(d => d > 0).length / a, dauer = Math.abs(ab[ab.length >> 1]);
+        return [{ x: x.key, y: y.key, a, n: nx, c: ny - a, o: n - nx, vorher: vor, danach: nach, dauer }, { x: y.key, y: x.key, a, n: ny, c: nx - a, o: n - ny, vorher: nach, danach: vor, dauer }];
       }), drin = new Set(paare.map(p => p.x));
       const fach = { s: x => x.art === 'gefuehl' ? 'g' : 'k', e: () => 'essen', m: () => 'med', a: () => 'aktiv' };
       return { sterne: l.filter(x => drin.has(x.key)).map(x => ({ key: x.key, roh: x.roh, name: x.name, mit: !!x.mit, fach: fach[x.key[0]](x), tage: x.tage.size })), paare, seit: tage[0] };

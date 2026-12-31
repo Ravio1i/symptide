@@ -617,7 +617,7 @@ function sucheZurueck() {
 // Kommt etwas von einem anderen Gerät dazu, zieht nach, was gerade offen ist
 function sucheFrisch() {
   if (!ort || gleich(ort.stand || [], musterKey())) return;
-  if (ort.v === 'treffer') { const da = new Set(vorrat().l.map(x => x.e.id)), jetzt = ort.liste[ort.nr]; ort.liste = ort.liste.filter(id => da.has(id)); ort.stand = musterKey(); if (!ort.liste.length) return sucheEnde(); ort.nr = Math.max(0, ort.liste.indexOf(jetzt)); return leisteText(); }
+  if (ort.v === 'treffer') { const da = new Set(vorrat().l.map(x => x.e.id)), jetzt = ort.liste[ort.nr]; ort.liste = ort.liste.filter(id => da.has(id)); ort.stand = musterKey(); if (!ort.liste.length) return sucheEnde(); const nr = ort.liste.indexOf(jetzt); if (nr >= 0) { ort.nr = nr; return leisteText(); } ort.nr = Math.min(ort.nr, ort.liste.length - 1); return zumTreffer(); }
   if (ort.v === 'suche') return zeigeSuche();
   himmelBild();
 }
@@ -730,8 +730,10 @@ function himmelBild() {
   H = { st: neu ? new Map() : H.st, war: neu ? null : H.war, linien: [] }; sFeld.classList.toggle('rundum', um);
   const x = um && nStern(ort.key), titel = um ? T`Rund um ${x.name}` : T`Sternenhimmel`;
   $('#htitel').textContent = titel; $('#hsatz').textContent = um ? T`Je näher ein Stern, desto öfter am selben Tag.` : T`Eine Linie heißt: oft am selben Tag. Muss nicht die Ursache sein.`;
-  const f = $('#hfeld'), B = f.clientWidth, hoch = f.clientHeight, g = um ? Sterne.rundum(N, ort.key, B, hoch) : Sterne.uebersicht(N, B, hoch, ort.teil || 0), da = new Set(g.sterne.map(s => s.x.key)), von = um && H.st.get(ort.key);
-  H.seiten = g.seiten || 1;
+  const f = $('#hfeld'), B = f.clientWidth, hoch = f.clientHeight;
+  if (!um && ort.teil) ort.teil = Math.min(ort.teil, Sterne.uebersicht(N, B, hoch).seiten - 1); // mehr Platz heißt weniger Seiten
+  const g = um ? Sterne.rundum(N, ort.key, B, hoch) : Sterne.uebersicht(N, B, hoch, ort.teil || 0), da = new Set(g.sterne.map(s => s.x.key)), von = um && H.st.get(ort.key);
+  H.seiten = g.seiten || 1; if (!da.has(ort.wahl)) ort.wahl = null; // der gewählte Stern kann nach einem Abgleich fehlen
   for (const [k, s] of H.st) if (!da.has(k)) { const e = s.el; e.classList.add('fort'); e.inert = true; setTimeout(() => e.remove(), 350); H.st.delete(k); }
   g.sterne.forEach((s, i) => {
     let q = H.st.get(s.x.key); const viel = Math.min(1, s.x.tage / 60);
@@ -744,7 +746,7 @@ function himmelBild() {
     e.className = `stern wo-${s.wo}${s.mitte ? ' mitten' : ''}${e.classList.contains('fort') ? ' fort' : ''}`; $('#hst').append(e); // die Reihenfolge mit der Tabtaste folgt dem Bild
     e.querySelector('circle').setAttribute('r', s.mitte ? 34 : 13 + 9 * viel); e.querySelector('path').setAttribute('d', Sterne.spitz(s.mitte ? 15 : 7 + 5 * viel)); e.querySelector('circle').style.animationDelay = -(i * .9) + 's';
     e.querySelector('small').textContent = s.p ? tageN(s.p.a) : '';
-    e.setAttribute('aria-label', s.p ? T`${s.x.name}, an ${s.p.a} von ${s.p.n} Tagen mit ${x.name}` + ', ' + { v: T`meist vorher`, n: T`meist danach`, m: T`mal vorher, mal danach` }[Sterne.lage(s.p)] : `${s.x.name}, ${tageN(s.x.tage)}`);
+    e.setAttribute('aria-label', s.p ? T`${s.x.name}, an ${s.p.a} von ${s.p.n} Tagen mit ${x.name}` + ', ' + { v: T`meist vorher`, n: T`meist danach`, m: T`ohne feste Reihenfolge` }[Sterne.lage(s.p)] : `${s.x.name}, ${tageN(s.x.tage)}`);
   });
   if (um) for (const [id, w] of [['#hv', 'v'], ['#hn', 'n']]) $(id).hidden = !g.sterne.some(s => s.p && Sterne.lage(s.p) === w);
   H.linien = g.linien; $('#hlin').setAttribute('viewBox', `0 0 ${B} ${hoch}`);
@@ -772,7 +774,7 @@ function hKarte() {
   const x = nStern(ort.key);
   if (!ort.wahl) { f.innerHTML = `<div class="card"><b class="h3">${T`An ${x.tage === 1 ? T`einem Tag` : T`${x.tage} Tagen`} eingetragen`}</b><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Tippe auf einen Stern für mehr.`}</p><button type="button" class="c" data-sfrage="${E(x.name.split(', ')[0])}">${T`Alle Einträge`}</button></div>`; return; }
   const p = Sterne.nachbarn(N, ort.key).find(p => p.y === ort.wahl), y = nStern(ort.wahl), wo = Sterne.lage(p), z = (a, n, w, kl = '') => `<span>${w}</span><i class="anteil${kl}" data-stil="--a:${(100 * a / n).toFixed(1)}%"></i><span class="num">${T`${a} von ${n} Tagen`}</span>`;
-  f.innerHTML = `<div class="card"><b class="h3">${E(y.name)}</b><span class="cap">${wo === 'v' ? T`meist vorher, ${dauerWort(p.dauer)} vor ${E(x.name)}` : wo === 'n' ? T`meist danach, ${dauerWort(p.dauer)} nach ${E(x.name)}` : T`mal vor, mal nach ${E(x.name)}`}</span><div class="paar">${z(p.a, p.n, T`dann`)}${z(p.c, p.o, T`sonst`, ' ohne')}</div><div class="reihe"><button type="button" class="c" data-sfrage="${E(T`${x.name.split(', ')[0]} und ${y.name.split(', ')[0]}`)}">${T`Tage ansehen`}</button><button type="button" class="c" data-hmitte="${E(ort.wahl)}">${T`In die Mitte`}</button></div><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Muss nicht die Ursache sein.`}${[x, y].some(s => s.fach === 'med') ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p></div>`; stile(f);
+  f.innerHTML = `<div class="card"><b class="h3">${E(y.name)}</b><span class="cap">${wo === 'v' ? T`meist vorher, ${dauerWort(p.dauer)} vor ${E(x.name)}` : wo === 'n' ? T`meist danach, ${dauerWort(p.dauer)} nach ${E(x.name)}` : T`ohne feste Reihenfolge`}</span><div class="paar">${z(p.a, p.n, T`dann`)}${z(p.c, p.o, T`sonst`, ' ohne')}</div><div class="reihe"><button type="button" class="c" data-sfrage="${E(T`${x.name.split(', ')[0]} und ${y.name.split(', ')[0]}`)}">${T`Tage ansehen`}</button><button type="button" class="c" data-hmitte="${E(ort.wahl)}">${T`In die Mitte`}</button></div><p class="cap">${T`Seit dem ${lang(Z.datum(N.seit))}.`} ${T`Muss nicht die Ursache sein.`}${[x, y].some(s => s.fach === 'med') ? ' ' + T`Setz Medikamente deswegen nicht ab, frag in deiner Praxis.` : ''}</p></div>`; stile(f);
 }
 // Alle Knöpfe der Suche. Sagt, ob einer davon gemeint war
 function sucheKlick(d, k) {
@@ -1132,6 +1134,7 @@ const blattRaus = () => setTimeout(() => { if (!blatt.open && history.state?.bla
 const sucheRein = () => { if (!history.state?.blatt && !history.state?.suche) history.pushState({ suche: 1 }, ''); };
 const sucheRaus = () => setTimeout(() => { if (!ort && !blatt.open && history.state?.suche && !geht) { geht = true; history.back(); } });
 addEventListener('popstate', () => {
+  if (geht && S.da) merkTab(); // der Reiter kann inzwischen gewechselt haben, der alte Anker darf ihn nicht zurückholen
   if (geht && ort) sucheRein();
   if (geht) { geht = false; if (blatt.open) blattRein(); return; } // inzwischen ist ein neues Blatt offen: Es braucht seinen Eintrag wieder
   if (!blatt.open && ort) { sucheZurueck(); if (ort) sucheRein(); return; }

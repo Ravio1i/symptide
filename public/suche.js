@@ -42,7 +42,7 @@ globalThis.Suche = (() => {
   //   treffer: die Einträge, namen: [{ k, name }] worum es geht (k 'notiz' heißt: steht nur in Notizen), sonst: der letzte Treffer außerhalb des Zeitraums
   //   oder tage: Tage, an denen alles Gesuchte vorkam, mit den Einträgen dazu, das Neueste zuerst
   function finde(frage, v, heute, sprache = 'de') {
-    const { rest, von, bis, wie } = zeitraum(frage, heute, sprache), teile = worte(rest).filter(w => !FUELL[sprache].has(w)); if (!teile.length && !wie) return null;
+    const { rest, von, bis, wie } = zeitraum(frage, heute, sprache), glieder = worte(rest).join(' ').split(/ (?:und|and) /).map(g => worte(g).filter(w => !FUELL[sprache].has(w))).filter(g => g.length), teile = glieder.flat(); if (!teile.length && !wie) return null;
     const hat = (x, t) => x.w.some(w => w.startsWith(t));
     teile.forEach((t, i) => {
       if (v.l.some(x => hat(x, t))) return;
@@ -53,9 +53,12 @@ globalThis.Suche = (() => {
       if (best) teile[i] = best;
     });
     const l = von ? v.l.filter(x => x.tag >= von && x.tag <= bis) : v.l, treffer = l.filter(x => teile.every(t => hat(x, t))), kopf = { teile, von, bis, wie };
-    if (!treffer.length && teile.length > 1) {
-      const je = teile.map(t => new Set(l.filter(x => hat(x, t)).map(x => x.tag))), tage = [...je[0]].filter(d => je.every(s => s.has(d))).sort().reverse(), da = new Set(tage);
-      if (tage.length || !wie && je.every(s => s.size)) return { ...kopf, tage, treffer: l.filter(x => da.has(x.tag) && teile.some(t => hat(x, t))).map(x => x.e).reverse(), namen: teile.map(t => l.flatMap(x => x.d).find(d => d.w.some(w => w.startsWith(t)))?.name || t) };
+    // „Pizza und Blähbauch“ meint den Tag, auch wenn beides einmal in einer Notiz steht. Ein Name, in dem selbst „und“ vorkommt, bleibt ein Name
+    const beides = glieder.length > 1 && !v.l.some(x => x.d.some(d => teile.every(t => d.w.some(w => w.startsWith(t)))));
+    let i = 0; const gruppen = beides ? glieder.map(g => teile.slice(i, i += g.length)) : teile.map(t => [t]), alle = (w, g) => g.every(t => w.some(x => x.startsWith(t)));
+    if (gruppen.length > 1 && (beides || !treffer.length)) {
+      const je = gruppen.map(g => new Set(l.filter(x => alle(x.w, g)).map(x => x.tag))), tage = [...je[0]].filter(d => je.every(s => s.has(d))).sort().reverse(), da = new Set(tage);
+      if (tage.length || !wie && je.every(s => s.size)) return { ...kopf, tage, treffer: l.filter(x => da.has(x.tag) && gruppen.some(g => alle(x.w, g))).map(x => x.e).reverse(), namen: gruppen.map(g => l.flatMap(x => x.d).find(d => alle(d.w, g))?.name || l.find(x => x.d.length && alle(x.w, g))?.d[0].name || g.join(' ')) };
     }
     const sonst = !treffer.length && wie ? v.l.findLast(x => teile.every(t => hat(x, t))) : null, namen = new Map();
     const merke = (x, k, name) => { const n = namen.get(k) || { k, name, zahl: 0, ids: new Set() }; n.zahl++; n.ids.add(x.e.id); namen.set(k, n); };
