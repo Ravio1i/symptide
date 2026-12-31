@@ -196,18 +196,27 @@ let dimJetzt = D.vorn, suppJetzt = {};
 const istSupp = name => { const k = mittelKey(name); return Object.hasOwn(suppJetzt, k) && suppJetzt[k] === true; };
 function merkeDim() { buecher = Tagebuch.woher(log()); suppJetzt = meta('supplemente'); dimJetzt = D.an(meta('seiten')).find(x => x.id === S.seite) || D.vorn; S.seite = dimJetzt.id; } // vorn, falls es die Seite nicht mehr gibt
 const mitPerioden = (l, x, ab) => x.l === 'per' || x.r === 'per' ? [...l, ...D.perTage(perioden(), ab, heute())].sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0) : l;
-function zeile(e, ab, erst, x = dimJetzt) {
+// Der Faden zum Tagebuch, Stück für Stück je Zeile: So passt er immer, auch wenn ein Eintrag aufklappt oder umbricht
+const fadenStueck = f => { const x = s => 16 + 11 * s, svg = (k, d) => `<svg class="tbf ${k}" data-tb="${E(f.buch)}" viewBox="0 0 32 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
+  return !f.eigen ? svg('ganz', `M${x(f.oben)} 0V100`) : (f.oben ? svg('oben', `M${x(f.oben)} 0C${x(f.oben)} 60 16 55 16 100`) : '') + (f.unten ? svg('unten', `M16 0C16 45 ${x(f.unten)} 40 ${x(f.unten)} 100`) : ''); };
+// Ist ein Tagebuch oder ein Eintrag daraus offen, leuchtet sein Faden, und was nicht dazugehört, tritt zurück
+function fadenAn() {
+  const n = S.wahl && (buecher.get(S.wahl)?.id || S.wahl);
+  for (const z of app.querySelectorAll('#strahl .z:has(.tbf)')) { let an = false; for (const f of z.querySelectorAll('.tbf')) { const da = f.dataset.tb === n; f.classList.toggle('an', da); an ||= da; } z.classList.toggle('fremd', an && buecher.get(z.dataset.id)?.id !== n && z.dataset.id !== n); }
+}
+function zeile(e, ab, erst, x = dimJetzt, fd = []) {
   // Gedreht steht nur die Dimension der Seite links und rechts, alles andere bleibt als Punkt auf der Linie
   const o = x.id === 0 ? null : D.ort(e, x, istSupp);
   if (o === '') return `<div class="z punkt${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="bead"></span></div>`;
   if (e.kind === 'periode') return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="platz ${o === 'g' ? 'pg' : 'pk'}"><button type="button" class="chip ${o}" data-zyklus><span class="kz">${icon('tropfen')}<span>${T`Periode`}</span><small>${T`Tag ${e.nr}`}</small></span></button></span><span class="bead"></span></div>`;
   const w = S.wahl === e.id, g = o ? o === 'g' : e.side === 'g', name = wort(e), eigen = ['symptom', 'stuhl', 'unslip'].includes(e.kind), teil = eigen || !!o, lv = eigen && e.level ? ' lv' + +e.level : ''; // Einheiten aus Unslip stehen auf der Körper-Seite
-  const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${e.kind !== 'notiz' && (e.note || e.tags || buecher.has(e.id)) ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : e.tags ? T`mit Details` : T`aus dem Tagebuch`}">${icon('notiz')}</span>` : ''}</small>`;
+  const amFaden = fd.some(f => f.eigen), nurFaden = amFaden && e.kind !== 'notiz' && !e.note && !e.tags;
+  const zeit = `<small><span class="num">${uhr(new Date(e.t))}</span>${nurFaden ? `<span class="vh">${T`aus dem Tagebuch`}</span>` : e.kind !== 'notiz' && (e.note || e.tags || buecher.has(e.id)) ? `<span class="hat" role="img" aria-label="${e.note ? T`mit Notiz` : e.tags ? T`mit Details` : T`aus dem Tagebuch`}">${icon('notiz')}</span>` : ''}</small>`;
   const bild = e.kind === 'stimmung' ? gesicht(e.level) : eigen ? '' : icon(bildVon(e));
   const kopf = e.kind === 'essen' ? `${e.art ? `<span class="art">${E(T(e.art))}</span>` : ''}<span class="was${e.art ? ' leise' : ''}${e.art || essen(e).length > 1 ? ' zu' : ''}">${E(name)}</span>`
     : e.kind === 'stuhl' && o && Number.isInteger(+e.typ) ? `<span class="art">${name}</span><span class="was leise zu">${T(D.bristolKurz[e.typ - 1])}</span>`
     : e.kind === 'notiz' ? `<span class="art">${name}</span><span class="was leise zu">${E(anfang_(e.note))}</span>` : `<span>${E(name)}${e.dose ? ' ' + E(e.dose) : ''}</span>`;
-  return `<div class="z ab${ab}${erst ? ' erst' : ''}" data-id="${E(e.id)}"><span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
+  return `<div class="z ab${ab}${erst ? ' erst' : ''}${amFaden ? ' tbz' : ''}" data-id="${E(e.id)}">${fd.map(fadenStueck).join('')}<span class="platz ${teil ? (g ? 'pg' : 'pk') + lv : 'pm'}"><button type="button" class="${teil ? `chip ${g ? 'g' : 'k'}${lv}${Math.max(...name.split(/\s/).map(x => x.length)) > 11 ? ' lang' : ''}` : 'tag mitte eintrag'}${w ? ' wahl' : ''}${S.neu?.includes(e.id) ? ' neu' : ''}" data-e="${E(e.id)}" aria-expanded="${w}"><span class="kz">${bild}${kopf}${zeit}</span>${w ? mehr(e) : ''}</button>${w ? stift(e) + tippZu(e) : ''}</span>${teil ? '<span class="bead"></span>' : ''}</div>`;
 }
 // Tagebuch: der Text mit seinen Stellen (tagebuch.js). Jede Art hat eine Farbe, ein Zeichen davor und einen Strich darunter, damit es nicht nur an der Farbe hängt.
 // buecher sagt, aus welchem Tagebuch ein Eintrag kommt, und gilt wie dimJetzt für ein Zeichnen
@@ -241,7 +250,8 @@ function zumEintrag(ids) {
 }
 function imTagebuch(id) { const n = buecher.get(id); if (!n) return; zumEintrag([n.id]); app.querySelectorAll('.tbuch .mk').forEach(x => x.classList.toggle('an', x.dataset.mk.split(' ').includes(id))); }
 // Auf- und Zuklappen ohne neu zu zeichnen, damit es weich läuft und nichts springt
-function klappe(id) {
+function klappe(id) { klappeUm(id); fadenAn(); }
+function klappeUm(id) {
   const hol = x => x && document.querySelector(`[data-e="${CSS.escape(x)}"]`), alt = hol(S.wahl), auf = S.wahl !== id && hol(id), e = auf && log().find(x => x.id === id);
   if (alt) { alt.classList.remove('wahl'); alt.setAttribute('aria-expanded', false); alt.parentNode.querySelectorAll('.stift,.eknopf,.tipp,.tbuch').forEach(x => x.remove()); }
   S.tipp = null; S.wahl = e ? id : null; if (!e) return;
@@ -277,10 +287,11 @@ function fluss(l) {
     if (s_.includes(t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode beginnt`}</button>`);
     const krMarke = (x, text) => mitte(t, '', `<button type="button" class="tag mitte kra" data-krauf="${E(x.id)}">${icon('krank')}${text}</button>`);
     for (const x of kr) if (x.von === t && x.id !== 'unslip') krMarke(x, x.schub ? T`${E(nenne(x.name))}: Schub beginnt` : T`${E(nenne(x.name))} beginnt`);
+    const fd = S.seite === D.vorn.id ? Tagebuch.faeden(je[t]) : null; // gedreht sind die Einträge anders verteilt, dort bleibt das kleine Zeichen
     je[t].forEach((e, i) => {
       const min = i ? (new Date(e.t) - new Date(je[t][i - 1].t)) / 6e4 : 60;
       const ab = min < 20 ? 0 : min < 75 ? 1 : min < 200 ? 2 : min < 420 ? 3 : 4;
-      h += zeile(e, ab, erst); erst = false; hoch += S.seite && !D.ort(e, dimJetzt, istSupp) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? 30 : e.kind === 'stimmung' ? 28 : 26) + [8, 14, 24, 38, 54][ab];
+      h += zeile(e, ab, erst, dimJetzt, fd?.get(e.id)); erst = false; hoch += S.seite && !D.ort(e, dimJetzt, istSupp) ? 11 : (e.level > 2 && e.kind === 'symptom' ? 32 : S.seite || ['symptom', 'stuhl', 'unslip'].includes(e.kind) ? 30 : e.kind === 'stimmung' ? 28 : 26) + [8, 14, 24, 38, 54][ab];
     });
     if (s_.some(s => p[s].ende === t && s !== t)) mitte(t, '', `<button type="button" class="tag mitte per" data-zyklus>${icon('tropfen')}${T`Periode endet`}</button>`);
     for (const x of kr) if (x.bis === t) krMarke(x, x.schub ? T`${E(nenne(x.name))}: Schub vorbei` : T`${E(nenne(x.name))} vorbei`);
@@ -455,7 +466,7 @@ function zeitstrahl() {
   }
   zeigeVoll();
   $('#fahrtein').hidden = $('#lupein').hidden = !l.length;
-  drehKopf();
+  drehKopf(); fadenAn();
   // Die wahren Höhen einer neuen Seite kommen erst beim Zeichnen dazu. Wer unten bei Jetzt stand, bleibt darum noch ein paar Bilder lang dort,
   // außer ein Sprung zu einem Tag (halte) kommt dazwischen
   if (unten && frisch) { let n = 4; const nr = ++halteNr, tief = () => { const s = $('#strahl'); if (s && nr === halteNr && n--) { s.scrollTop = s.scrollHeight; requestAnimationFrame(tief); } }; tief(); }

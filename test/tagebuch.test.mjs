@@ -77,3 +77,26 @@ test('Aktivität erkennt der Server auch nach „gestern abend“', () => {
   const g = t => Aktiv.de.finde(` ${t} `).map(x => [x.name, x.wann]); assert.deepEqual(g('ich war gestern abend im gym'), [['Gym', 'gestern abend']]); assert.deepEqual(g('gestern abend war er im gym'), []);
   assert.deepEqual(Aktiv.en.finde(' i was yesterday evening at the gym ').map(x => x.name), ['Gym']);
 });
+test('Faden: verbindet das Tagebuch mit seinen Einträgen, zieht an fremden vorbei und endet am letzten', () => {
+  const m = id => ({ von: 0, bis: 1, id }), n = (id, ...ids) => ({ id, kind: 'notiz', note: 'Test', marken: ids.map(m) }), e = id => ({ id, kind: 'symptom' });
+  const f = B.faeden([e('davor'), e('a'), e('fremd'), e('b'), n('n', 'a', 'b', 'anderer Tag'), e('danach')]), kurz = id => f.get(id)?.map(x => [x.eigen, x.oben, x.unten]);
+  assert.deepEqual(kurz('a'), [[true, 0, -1]]); assert.deepEqual(kurz('fremd'), [[false, -1, -1]], 'zieht auf derselben Seite vorbei');
+  assert.deepEqual(kurz('b'), [[true, -1, 1]], 'pendelt'); assert.deepEqual(kurz('n'), [[true, 1, 0]]); assert.equal(f.has('davor') || f.has('danach'), false);
+  assert.equal(B.faeden([e('a'), n('n', 'weg')]).size, 0, 'ohne Eintrag am selben Tag kein Faden'); assert.equal(B.faeden([e('a'), { id: 'n', kind: 'notiz', note: 'Test' }]).size, 0);
+  const g = B.faeden([n('n', 'b'), e('b'), e('c')]); assert.deepEqual(g.get('n').map(x => [x.oben, x.unten]), [[0, -1]], 'das Tagebuch kann auch zuerst kommen');
+});
+test('Faden: Zwei Tagebücher nebeneinander behalten je ihre Seite', () => {
+  const n = (id, ...ids) => ({ id, kind: 'notiz', note: 'Test', marken: ids.map(id => ({ von: 0, bis: 1, id })) }), e = id => ({ id, kind: 'symptom' });
+  const f = B.faeden([e('a'), e('b'), n('x', 'a'), n('y', 'b')]), seiten = b => new Set([...f.values()].flat().filter(s => s.buch === b).flatMap(s => [s.oben, s.unten]).filter(Boolean));
+  assert.deepEqual([...seiten('x')], [1]); assert.deepEqual([...seiten('y')], [-1]);
+});
+test('Faden: Die Stücke zweier Zeilen treffen sich auf derselben Seite, am Eintrag führt er auf die Linie', () => {
+  const stueck = new Function('E', js.match(/const fadenStueck = [\s\S]*?\n.*;\n?/)[0] + 'return fadenStueck;')(String), d = f => [...stueck({ buch: 'n', ...f }).matchAll(/ d="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(d({ eigen: false, oben: -1, unten: -1 }), ['M5 0V100']);
+  const [oben, unten] = d({ eigen: true, oben: -1, unten: 1 }); assert.match(oben, /^M5 0C.* 16 100$/); assert.match(unten, /^M16 0C.* 27 100$/);
+  assert.equal(d({ eigen: true, oben: 0, unten: -1 }).length, 1, 'am ersten Eintrag beginnt er erst');
+});
+test('Faden: Was dazugehört, trägt die Farbe des Fadens, auch Pillen in der Mitte ohne Perle', () => {
+  const css = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8');
+  for (const wo of ['.z.tbz .platz+.bead', '.z.tbz .mitte:not(.wahl)']) assert.match(css.split(wo + '{')[1].split('}')[0], /border[^;]*var\(--buch\)/, wo);
+});

@@ -30,7 +30,7 @@ globalThis.Nacht = (() => {
   }
   const D = DATEN, tag = structuredClone({ phasen: D.phasen, schwanger: D.schwanger, stimmen: D.stimmen, stimmung: D.stimmung });
   const misch = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
-  const VARIABLEN = ['hell', 'mute', 'voll', 'warn', 'sw', 'fm', 'ff', 'fo', 'fl', 'g1', 'g2', 'g3', 'g4', 'g5', 'ruhe', 'ruheac'];
+  const VARIABLEN = ['hell', 'mute', 'voll', 'warn', 'sw', 'fm', 'ff', 'fo', 'fl', 'g1', 'g2', 'g3', 'g4', 'g5', 'ruhe', 'ruheac', 'buch'];
   let stufe = '', karte = {};
   function setze(neu) {
     if (neu === stufe) return false; stufe = neu; const f = FARBEN[neu];
@@ -40,7 +40,7 @@ globalThis.Nacht = (() => {
     Object.assign(D.stimmung, tag.stimmung, f?.stimmung);
     karte = f ? { '#ffffff': f.hell, '#D5D1EC': f.leise, '#D9D4F5': misch(f.leise, f.hell, .4), '#FFE9B8': f.phasen.o[1], '#FFF6DF': misch(f.phasen.o[1], f.hell, .4), '#FF9DB0': f.phasen.m[1], '#CDDEFF': f.hell, '#14113A': f.phasen.l[0], '#B3A6FF': f.phasen.l[1] } : {};
     if (globalThis.document) {
-      const w = document.documentElement, v = f ? [f.hell, f.leise, f.voll, f.warn, f.schwanger[0][1], ...['m', 'f', 'o', 'l'].map(k => f.phasen[k][1]), ...f.stimmen, ...f.phasen.l] : [];
+      const w = document.documentElement, v = f ? [f.hell, f.leise, f.voll, f.warn, f.schwanger[0][1], ...['m', 'f', 'o', 'l'].map(k => f.phasen[k][1]), ...f.stimmen, ...f.phasen.l, f.stimmen[1]] : [];
       VARIABLEN.forEach((k, i) => v[i] ? w.style.setProperty('--' + k, v[i]) : w.style.removeProperty('--' + k));
       if (f) w.dataset.nacht = neu; else delete w.dataset.nacht;
       dispatchEvent(new Event('nachtwechsel'));
