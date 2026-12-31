@@ -13,8 +13,9 @@ Die Suche versteht Fragen mit festen Regeln auf dem Gerät, ohne KI, und speiche
 ## Konsequenzen
 
 - Mit wenigen Einträgen bleibt der Himmel leer, das steht dann da.
-- Mindestens ein Symptom oder Gefühl gehört zu jedem Paar. Sex, Verdauung und Stimmung stehen nur im Rückblick.
+- Mindestens ein Symptom, Gefühl oder eine Verdauung gehört zu jedem Paar. Verdauung hat je Zustand einen Stern: hart (bis Typ 2), geformt und weich (ab Typ 6), verglichen nur mit Tagen, an denen Verdauung eingetragen ist. Sex und Stimmung stehen nur im Rückblick.
 - Der Himmel zählt das letzte halbe Jahr, die Suche alles. Darum steht im Himmel, seit wann gezählt wird.
+- Jeder Eintrag mit Symptom, Mittel, Essen, Verdauung oder Aktivität führt direkt zu seinem Stern. Ist noch nichts gesichert, steht er allein da, mit der Regel, ab wann andere dazukommen, statt mit schwachen Vermutungen.
 - Dieselben Einträge ergeben immer dasselbe Bild.
 - Die Frage nach dem Medizinprodukt aus ADR-0011 (Issue #6) gilt auch hier.
 

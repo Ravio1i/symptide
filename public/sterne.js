@@ -2,13 +2,28 @@
 // Dieselben Einträge ergeben immer dasselbe Bild, gewürfelt wird darum mit festem Anfang
 globalThis.Sterne = (() => {
   const wuerfel = s => () => (s = s * 16807 % 2147483647) / 2147483647;
-  const LANG = 18, schild = x => { const n = x.name; return n.length > LANG ? n.slice(0, LANG - 1).trimEnd() + '…' : n; };
+  const LANG = 19, schild = x => { const n = x.name; return n.length > LANG ? n.slice(0, LANG - 1).trimEnd() + '…' : n; };
   const breit = x => schild(x).length * 7.6 + 24; // ungefähre Breite eines Namens mit Zeichen davor
   // Vier Spitzen, wie die Sterne in der Drift
   const spitz = r => `M0 ${-r}Q0 0 ${r} 0Q0 0 0 ${r}Q0 0 ${-r} 0Q0 0 0 ${-r}z`;
   // Von x aus gesehen: war y meist vorher da (v), danach (n) oder ohne feste Reihenfolge (m)? Gleichzeitig Eingetragenes ist weder vorher noch danach
   const lage = p => p.vorher >= .65 ? 'v' : p.danach >= .65 ? 'n' : 'm';
   const nachbarn = (netz, key) => netz.paare.filter(p => p.x === key).sort((a, b) => b.a / b.n - a.a / a.n || (a.y < b.y ? -1 : 1)).slice(0, 6);
+
+  // Welche Sterne ein Eintrag hat: { key, name, roh, fach }, eine Mahlzeit je Bestandteil einen, Verdauung je nach Zustand. Was fast immer zusammen gegessen wird, teilt sich einen.
+  // Leer heißt: Diese Art kommt im Sternenhimmel nicht vor. Einen Eintrag im Netz muss es dazu noch nicht geben
+  function von(netz, e, teile = [e.name]) {
+    const z = Muster.zustand(e); if (z) return [{ key: z, ...Muster.stuhl(z), fach: 'stuhl' }];
+    const art = { symptom: 's', med: 'm', essen: 'e', aktiv: 'a' }[e.kind]; if (!art) return [];
+    const fach = { s: e.side === 'g' ? 'g' : 'k', m: 'med', e: 'essen', a: 'aktiv' }[art], l = new Map();
+    for (const roh of (art === 'e' ? teile : [e.name]).map(n => String(n || '').trim()).filter(Boolean)) {
+      const n = roh.toLowerCase(), da = netz.sterne.find(s => s.key === art + '|' + n || art === 'e' && s.fach === 'essen' && s.mit.includes(n)), key = da ? da.key : art + '|' + n;
+      if (!l.has(key)) l.set(key, da ? { key, name: da.name, roh: da.roh, fach: da.fach } : { key, name: roh, roh, fach });
+    }
+    return [...l.values()];
+  }
+  // Ein Stern, zu dem noch nichts oft genug vorkam
+  const allein = (x, B, H) => ({ sterne: [{ x, px: B / 2, py: H * .46, mitte: true, wo: 'u' }], linien: [], achse: B / 2, cy: H * .46 });
 
   const schneidet = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
   const durch = (k, a, b) => { const p = [[k.x, k.y], [k.x + k.b, k.y], [k.x + k.b, k.y + k.h], [k.x, k.y + k.h]], drin = q => q[0] > k.x && q[0] < k.x + k.b && q[1] > k.y && q[1] < k.y + k.h; return drin(a) || drin(b) || p.some((q, i) => schneidet(q, p[(i + 1) % 4], a, b)); };
@@ -92,5 +107,5 @@ globalThis.Sterne = (() => {
   }
   // Gerechnet wird je Netz und Größe nur einmal
   const da = new WeakMap(), einmal = f => (netz, ...x) => { const k = f.name + x.join('|'), m = da.get(netz) || new Map(); da.set(netz, m); if (!m.has(k)) m.set(k, f(netz, ...x)); return m.get(k); };
-  return { uebersicht: einmal(uebersicht), rundum: einmal(rundum), bilder, nachbarn, lage, schild, spitz };
+  return { uebersicht: einmal(uebersicht), rundum: einmal(rundum), von, allein, bilder, nachbarn, lage, schild, spitz };
 })();

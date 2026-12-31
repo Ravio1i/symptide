@@ -40,6 +40,10 @@ globalThis.Muster = (() => {
   const WTAGE = [() => T`sonntags`, () => T`montags`, () => T`dienstags`, () => T`mittwochs`, () => T`donnerstags`, () => T`freitags`, () => T`samstags`];
   const PHASEN = { m: () => T`während der Periode`, f: () => T`in der Follikelphase`, o: () => T`rund um den Eisprung`, l: () => T`in der frühen Lutealphase`, v: () => T`in der Woche vor der Periode` };
 
+  // Verdauung je nach Zustand, Grenzen nach der Bristol-Skala: der gespeicherte Name und der angezeigte
+  const STUHL = { hart: ['Harter Stuhlgang', () => T`Harter Stuhlgang`], geformt: ['Geformter Stuhlgang', () => T`Geformter Stuhlgang`], weich: ['Weicher Stuhlgang', () => T`Weicher Stuhlgang`] };
+  const zustand = e => e.kind !== 'stuhl' || !(e.typ >= 1 && e.typ <= 7) ? '' : e.typ <= 2 ? 'hart' : e.typ >= 6 ? 'weich' : 'geformt';
+
   // Vor, in und nach einer Schwangerschaft ist vieles anders, gemischt ergäbe das falsche Funde
   const beginn = (heute, zeiten = []) => zeiten.map(v => v.ende ? Z.plus(v.ende, 1) : v.beginn).filter(s => s <= heute).concat(Z.plus(heute, 1 - TAGE)).sort().at(-1);
   // Ab wann gezählt wird, null heißt: das volle halbe Jahr
@@ -70,7 +74,8 @@ globalThis.Muster = (() => {
         if (e.level <= 2 || e.level >= 4) { const tief = e.level <= 2; merke(e, tief ? 'tief' : 'hoch', T`Stimmung ${tief ? stimmen[1] : stimmen[3]} oder ${tief ? stimmen[0] : stimmen[4]}`, { x: true, y: true, feld: 'stimmung', art: 'gefuehl', wurzel: 'stimmung' }); }
       } else if (e.kind === 'stuhl') {
         imFeld('stuhl', e);
-        if (e.typ <= 2 || e.typ >= 6) merke(e, e.typ <= 2 ? 'hart' : 'weich', e.typ <= 2 ? T`Harter Stuhlgang` : T`Weicher Stuhlgang`, { x: true, y: true, feld: 'stuhl', wurzel: 'stuhl' });
+        const z = zustand(e); // was dazwischen liegt, zählt nur im Sternenhimmel
+        if (z && (nurTag || z !== 'geformt')) merke(e, z, STUHL[z][1](), { x: true, y: true, feld: 'stuhl', wurzel: 'stuhl', roh: STUHL[z][0] });
       } else if (e.kind === 'essen') {
         imFeld('essen', e);
         for (const t of new Map(teile(e).map(t => [t.trim().toLowerCase(), t.trim()]))) if (t[0]) merke(e, 'e|' + t[0], t[1], { x: true, danach: true, feld: 'essen', wurzel: 'e|' + t[0], roh: t[1] });
@@ -166,13 +171,13 @@ globalThis.Muster = (() => {
       const g = q.x.danach && fertig.find(z => z.x.danach && z.y === q.y && z.wann !== q.wann && oft(z.x, q.x));
       if (g) (g.oftMit ||= []).push(q.x.name); else fertig.push(q);
     }
-    // Was oft am selben Tag vorkommt, ohne zu sagen, was woraus folgt: Symptome und Gefühle untereinander und mit Essen, Mitteln und
-    // Aktivitäten. Sex, Verdauung und Stimmung bleiben dem Rückblick. Jedes Paar wird einmal geprüft und steht in beiden Richtungen da:
+    // Was oft am selben Tag vorkommt, ohne zu sagen, was woraus folgt: Symptome, Gefühle und Verdauung untereinander und mit Essen, Mitteln
+    // und Aktivitäten. Sex und Stimmung bleiben dem Rückblick. Jedes Paar wird einmal geprüft und steht in beiden Richtungen da:
     // { x, y, a von n Tagen mit x, sonst c von o, vorher und danach: Anteil der Tage, an denen y zuerst da war oder später kam, dauer: üblicher Abstand in Millisekunden }
     function amSelbenTag() {
-      const l = X.filter(x => /^[sema]\|/.test(x.key)), roh_ = []; let k = 1;
+      const l = X.filter(x => /^[sema]\|/.test(x.key) || STUHL[x.key]), befund = x => x.key.startsWith('s|') || !!STUHL[x.key], roh_ = []; let k = 1;
       l.forEach((x, i) => l.slice(i + 1).forEach(y => {
-        if (!x.key.startsWith('s|') && !y.key.startsWith('s|')) return; // sonst stünde da nur, was man zusammen isst oder nimmt
+        if (!befund(x) && !befund(y) || x.wurzel === y.wurzel) return; // sonst stünde da nur, was man zusammen isst oder nimmt
         const s = new Map(), wochen = new Set(); let a = 0, nx = 0, ny = 0, n = 0;
         for (const t of tage) {
           const p = da(x, t), q = da(y, t); if (p === null || q === null) continue;
@@ -190,12 +195,12 @@ globalThis.Muster = (() => {
         return [{ x: x.key, y: y.key, a, n: nx, c: ny - a, o: n - nx, vorher: vor, danach: nach, dauer }, { x: y.key, y: x.key, a, n: ny, c: nx - a, o: n - ny, vorher: nach, danach: vor, dauer }];
       }), drin = new Set(paare.map(p => p.x));
       const fach = { s: x => x.art === 'gefuehl' ? 'g' : 'k', e: () => 'essen', m: () => 'med', a: () => 'aktiv' };
-      return { sterne: l.filter(x => drin.has(x.key)).map(x => ({ key: x.key, roh: x.roh, name: x.name, mit: !!x.mit, fach: fach[x.key[0]](x), tage: x.tage.size })), paare, seit: tage[0] };
+      return { sterne: l.filter(x => drin.has(x.key)).map(x => ({ key: x.key, roh: x.roh, name: x.name, mit: (x.mit || []).map(n => n.toLowerCase()), fach: STUHL[x.key] ? 'stuhl' : fach[x.key[0]](x), tage: x.tage.size })), paare, seit: tage[0] };
     }
     return fertig.map(q => ({
       was: q.y.name, wann: q.oftMit ? T`${q.wann} (oft zusammen mit ${q.oftMit.slice(0, 2).join(', ')})` : q.wann, mit: [q.a, q.n], ohne: [q.c, q.o], uhr: !!q.uhr, med: !!q.x.med,
       zahl: q.uhr ? T`${q.a} von ${q.n} Mal, anderes ${q.c} von ${q.o} Mal` : T`an ${q.a} von ${q.n} Tagen, sonst an ${q.c} von ${q.o}`,
     }));
   }
-  return Object.assign((roh, heute, o) => rechne(roh, heute, o), { seit, neu, amTag: (roh, heute, o) => rechne(roh, heute, o, true) });
+  return Object.assign((roh, heute, o) => rechne(roh, heute, o), { seit, neu, zustand, stuhl: z => ({ roh: STUHL[z][0], name: STUHL[z][1]() }), amTag: (roh, heute, o) => rechne(roh, heute, o, true) });
 })();

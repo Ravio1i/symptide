@@ -915,6 +915,9 @@ body:has(#blatt.konto[open]) #meer{opacity:0;visibility:hidden}
 .seite{position:absolute;top:0;opacity:0;transition:opacity .4s;font-weight:500}.rundum .seite{opacity:1}#hv{right:calc(50% + 14px)}#hn{left:calc(50% + 14px)}
 #hkarte{position:absolute;left:24px;right:24px;bottom:calc(24px + env(safe-area-inset-bottom))}
 #hkarte .card{padding:12px 14px;display:flex;flex-direction:column;align-items:flex-start;background:var(--sheet)}#hkarte .c{margin-top:10px}#hkarte .paar{width:100%}#hkarte .reihe+.cap{margin-top:10px}#hkarte .reihe{gap:7px}
-.rundum #hfeld{margin-top:44px}.seite{top:-26px!important}
+.rundum .seite[hidden]{display:none}.rundum #hfeld{margin-top:44px}.seite{top:-26px!important}
 #htitel:focus{outline:0}.hmehr{display:flex;margin:0 auto!important}
+/* Vom offenen Eintrag zu seinem Sternbild, und die Bestandteile einer Mahlzeit in einer Reihe */
+.tipp.zustern{flex-direction:row;align-items:center;gap:8px;min-height:44px}.zustern svg{width:16px;height:16px;flex:none}.zustern path{fill:var(--stern)}.zustern svg:last-child{margin-left:auto;color:var(--ac)}.zustern svg:last-child path{fill:none}
+#hteile{flex:none;flex-wrap:nowrap;overflow-x:auto;padding:12px 24px 0;scrollbar-width:none}#hteile:empty{display:none}#hteile .c{flex:none}
 @media (max-height:600px){.rundum .hsatz{display:none}}
