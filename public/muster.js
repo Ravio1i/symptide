@@ -3,6 +3,7 @@
 // Wer viele Paare vergleicht, findet immer Zufallstreffer. Gezeigt wird deshalb nur, was oft vorkam, sich über Wochen
 // verteilt und auch dann noch auffällt, wenn man die Zahl der Vergleiche einrechnet. Eine Ursache ist es trotzdem nicht.
 // einstellung: { perioden, zeiten (Schwangerschaften), teile: Lebensmittel eines Eintrags, stimmen }
+// Muster.amTag liefert mit denselben Regeln, was oft am selben Tag vorkommt, für den Sternenhimmel (sterne.js, ADR-0032)
 // Ergebnis: [{ was, wann, zahl, mit: [Treffer, Tage], ohne: [Treffer, Tage], uhr, med }], das Deutlichste zuerst, Uhrzeiten am Schluss
 globalThis.Muster = (() => {
   // Was ist seit dem letzten Mal dazugekommen? Gemerkt werden nur kurze Kennzahlen, keine Wörter aus den Einträgen.
@@ -43,11 +44,11 @@ globalThis.Muster = (() => {
   const beginn = (heute, zeiten = []) => zeiten.map(v => v.ende ? Z.plus(v.ende, 1) : v.beginn).filter(s => s <= heute).concat(Z.plus(heute, 1 - TAGE)).sort().at(-1);
   // Ab wann gezählt wird, null heißt: das volle halbe Jahr
   const seit = (log, heute, zeiten) => { const b = beginn(heute, zeiten), t = log.filter(e => !['erledigt', 'notiz'].includes(e.kind)).map(e => Z.tag(e.t)).filter(t => t >= b).sort()[0] || b; return Z.abstand(t, heute) >= TAGE - 7 ? null : t; };
-  return Object.assign(function (roh, heute, { perioden = {}, zeiten = [], teile = e => e.teile || [e.name], stimmen = [] } = {}) {
+  function rechne(roh, heute, { perioden = {}, zeiten = [], teile = e => e.teile || [e.name], stimmen = [] } = {}, nurTag = false) {
     const start = beginn(heute, zeiten), log = roh.filter(e => !['erledigt', 'notiz'].includes(e.kind)); // Abgehaktes sagt nichts über das Befinden, und Notizen wertet die App nicht aus
     const alle = log.map(e => ({ ...e, ms: +new Date(e.t), tag: Z.tag(e.t) })).filter(e => e.tag >= start && e.tag <= heute);
     const tage = [...new Set(alle.map(e => e.tag))].sort(), aktiv = new Set(tage);
-    if (tage.length < 14) return [];
+    if (tage.length < 14) return nurTag ? { sterne: [], paare: [], seit: tage[0] || heute } : [];
 
     // Merkmale: wann kam etwas vor (Tag -> Zeitpunkte) und an welchen Tagen wäre es aufgefallen (feld).
     // Ob Käse etwas ausmacht, sagt nur ein Vergleich mit Tagen, an denen anderes Essen eingetragen ist
@@ -61,7 +62,7 @@ globalThis.Muster = (() => {
     for (const e of alle) {
       const k = String(e.name || '').trim().toLowerCase();
       if (e.kind === 'symptom') {
-        const n = nenne(e.name), mehr = { y: true, x: true, art: e.side === 'g' ? 'gefuehl' : 'koerper', wurzel: 's|' + k };
+        const n = nenne(e.name), mehr = { y: true, x: true, art: e.side === 'g' ? 'gefuehl' : 'koerper', wurzel: 's|' + k, roh: e.name };
         merke(e, 's|' + k, n, mehr);
         if (e.level === 3) merke(e, 's3|' + k, T`${n}, stark`, { ...mehr, x: false, stark: true });
       } else if (e.kind === 'stimmung') {
@@ -72,10 +73,10 @@ globalThis.Muster = (() => {
         if (e.typ <= 2 || e.typ >= 6) merke(e, e.typ <= 2 ? 'hart' : 'weich', e.typ <= 2 ? T`Harter Stuhlgang` : T`Weicher Stuhlgang`, { x: true, y: true, feld: 'stuhl', wurzel: 'stuhl' });
       } else if (e.kind === 'essen') {
         imFeld('essen', e);
-        for (const t of new Map(teile(e).map(t => [t.trim().toLowerCase(), t.trim()]))) if (t[0]) merke(e, 'e|' + t[0], t[1], { x: true, danach: true, feld: 'essen', wurzel: 'e|' + t[0] });
-      } else if (e.kind === 'med' && k) merke(e, 'm|' + k, e.name, { x: true, danach: true, med: true, wurzel: 'm|' + k });
+        for (const t of new Map(teile(e).map(t => [t.trim().toLowerCase(), t.trim()]))) if (t[0]) merke(e, 'e|' + t[0], t[1], { x: true, danach: true, feld: 'essen', wurzel: 'e|' + t[0], roh: t[1] });
+      } else if (e.kind === 'med' && k) merke(e, 'm|' + k, e.name, { x: true, danach: true, med: true, wurzel: 'm|' + k, roh: e.name });
       else if (e.kind === 'unslip' && k) merke(e, 'u|' + k, e.name, { x: true, danach: true, wurzel: 'u|' + k });
-      else if (e.kind === 'aktiv' && k) merke(e, 'a|' + k, nenne(e.name), { x: true, danach: true, wurzel: 'a|' + k });
+      else if (e.kind === 'aktiv' && k) merke(e, 'a|' + k, nenne(e.name), { x: true, danach: true, wurzel: 'a|' + k, roh: e.name });
       else if (e.kind === 'sex') {
         merke(e, 'sex', T`Sex`, { x: true, y: true, wurzel: 'sex' });
         if (e.lust) { imFeld('lust', e); if (e.lust === 3) merke(e, 'lust', T`Viel Lust`, { y: true, feld: 'lust', wurzel: 'sex' }); }
@@ -109,11 +110,13 @@ globalThis.Muster = (() => {
     const wieviel = {}, jeArt = {}; for (const e of alle) { wieviel[e.tag] = (wieviel[e.tag] || 0) + 1; const k = e.kind + e.tag; jeArt[k] = (jeArt[k] || 0) + 1; }
     // Einträge des Tages, die weder x noch y sind. Bei Essen, Stimmung und Verdauung zählt die ganze Art nicht mit, sonst lägen Tage mit und ohne x in verschiedenen Schichten
     const eigene = (f, t) => ['essen', 'stimmung', 'stuhl'].includes(f.feld) ? jeArt[f.feld + t] || 0 : f.tage.get(t)?.length || 0;
+    const da = (f, t) => feld[f.feld]?.has(t) ? f.tage.has(t) : null;
     const mitte = tage[tage.length >> 1], viel = Object.values(wieviel).sort((a, b) => a - b)[tage.length >> 1];
     const schicht = (x, y, t) => {
       const p = phase.get(t), rest = wieviel[t] - eigene(x, t) - eigene(y, t);
       return (x.gruppe === 'phase' ? '' : p === 'm' || p === 'v' ? p : '-') + (t < mitte ? 0 : 1) + (rest >= viel ? 1 : 0);
     };
+    if (nurTag) return amSelbenTag();
     const paare = [];
     // hat(t) (x an dem Tag) und hit(t) (y dazu) liefern true, false oder null (zählt nicht)
     function pruefe(x, y, wann, hat, hit) {
@@ -128,7 +131,6 @@ globalThis.Muster = (() => {
       if (n < MIN_X || o < MIN_X || a + c < MIN) return;
       paare.push({ x, y, wann, a, n, c, o, ...zufall(s.values(), a), klar: a >= MIN && wochen.size >= WOCHEN && a / n - c / o >= .2 && a / n >= 1.5 * c / o });
     }
-    const da = (f, t) => feld[f.feld]?.has(t) ? f.tage.has(t) : null;
     for (const x of X) for (const y of Y) {
       if (x.wurzel && x.wurzel === y.wurzel) continue;
       if (x.danach) {
@@ -164,9 +166,36 @@ globalThis.Muster = (() => {
       const g = q.x.danach && fertig.find(z => z.x.danach && z.y === q.y && z.wann !== q.wann && oft(z.x, q.x));
       if (g) (g.oftMit ||= []).push(q.x.name); else fertig.push(q);
     }
+    // Was oft am selben Tag vorkommt, ohne zu sagen, was woraus folgt: Symptome und Gefühle untereinander und mit Essen, Mitteln und
+    // Aktivitäten. Sex, Verdauung und Stimmung bleiben dem Rückblick. Jedes Paar wird einmal geprüft und steht in beiden Richtungen da:
+    // { x, y, a von n Tagen mit x, sonst c von o, vorher: Anteil der Tage, an denen y zuerst da war, dauer: üblicher Abstand in Millisekunden }
+    function amSelbenTag() {
+      const l = X.filter(x => /^[sema]\|/.test(x.key)), roh_ = []; let k = 1;
+      l.forEach((x, i) => l.slice(i + 1).forEach(y => {
+        if (!x.key.startsWith('s|') && !y.key.startsWith('s|')) return; // sonst stünde da nur, was man zusammen isst oder nimmt
+        const s = new Map(), wochen = new Set(); let a = 0, nx = 0, ny = 0, n = 0;
+        for (const t of tage) {
+          const p = da(x, t), q = da(y, t); if (p === null || q === null) continue;
+          const w = schicht(x, y, t), z = s.get(w) || [0, 0, 0]; s.set(w, z);
+          n++; z[0]++; if (p) { nx++; z[1]++; } if (q) { ny++; z[2]++; }
+          if (p && q) { a++; wochen.add(Math.floor(Z.abstand(start, t) / 7)); }
+        }
+        if (Math.min(nx, ny, n - nx, n - ny) < MIN_X) return;
+        const klar = (u, v) => a / u - (v - a) / (n - u) >= .2 && a / u >= 1.5 * (v - a) / (n - u);
+        roh_.push({ x, y, a, nx, ny, n, ...zufall(s.values(), a), klar: a >= MIN && wochen.size >= WOCHEN && (klar(nx, ny) || klar(ny, nx)) });
+      }));
+      while (roh_.filter(q => q.kleinst <= IRRTUM / k).length > k) k++;
+      const paare = roh_.filter(q => q.klar && q.p <= IRRTUM / k).flatMap(({ x, y, a, nx, ny, n }) => {
+        const ab = [...x.tage].flatMap(([t, z]) => y.tage.has(t) ? [y.tage.get(t)[0] - z[0]] : []).sort((p, q) => p - q), vor = ab.filter(d => d < 0).length / a, dauer = Math.abs(ab[ab.length >> 1]);
+        return [{ x: x.key, y: y.key, a, n: nx, c: ny - a, o: n - nx, vorher: vor, dauer }, { x: y.key, y: x.key, a, n: ny, c: nx - a, o: n - ny, vorher: ab.filter(d => d > 0).length / a, dauer }];
+      }), drin = new Set(paare.map(p => p.x));
+      const fach = { s: x => x.art === 'gefuehl' ? 'g' : 'k', e: () => 'essen', m: () => 'med', a: () => 'aktiv' };
+      return { sterne: l.filter(x => drin.has(x.key)).map(x => ({ key: x.key, roh: x.roh, name: x.name, mit: !!x.mit, fach: fach[x.key[0]](x), tage: x.tage.size })), paare, seit: tage[0] };
+    }
     return fertig.map(q => ({
       was: q.y.name, wann: q.oftMit ? T`${q.wann} (oft zusammen mit ${q.oftMit.slice(0, 2).join(', ')})` : q.wann, mit: [q.a, q.n], ohne: [q.c, q.o], uhr: !!q.uhr, med: !!q.x.med,
       zahl: q.uhr ? T`${q.a} von ${q.n} Mal, anderes ${q.c} von ${q.o} Mal` : T`an ${q.a} von ${q.n} Tagen, sonst an ${q.c} von ${q.o}`,
     }));
-  }, { seit, neu });
+  }
+  return Object.assign((roh, heute, o) => rechne(roh, heute, o), { seit, neu, amTag: (roh, heute, o) => rechne(roh, heute, o, true) });
 })();
